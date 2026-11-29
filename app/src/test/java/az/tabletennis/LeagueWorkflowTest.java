@@ -17,6 +17,8 @@ import android.widget.ListView;
 import android.widget.TextView;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -394,6 +396,58 @@ public class LeagueWorkflowTest extends ProductUiScenario {
 
         // assert
         assertThat(visibleText()).contains(HISTORICAL_SEASON, "3–6", "Qadir İbrahimov", "Nurlan Paşayev\nQadir İbrahimov");
+    }
+
+    @Test public void pagingAfterRecreationKeepsTheUpdateTimeOfTheRefreshThatFinishedFirst() throws Exception {
+        // arrange
+        website.put(INDEX_PATH, index().replace(season(677, LATEST_SEASON, "Finished"), ""));
+        website.put(HISTORICAL_PATH, historical());
+        String path = LeagueFixtures.RESULTS_2025;
+        website.put(path, LeagueFixtures.firstResults());
+        website.put(path + "?page=2", LeagueFixtures.secondResults());
+
+        // act
+        openLeagues();
+
+        // assert
+        awaitText("SUPERNOVA");
+
+        // act
+        openResults();
+
+        // assert
+        awaitText("3–6");
+        String before = updateTime();
+        assertThat(before).startsWith("Son uğurlu yenilənmə: ");
+
+        // arrange
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(2));
+        var requested = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        responses.put(path, () -> {
+            requested.countDown();
+            try { release.await(10, TimeUnit.SECONDS); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            return new MockResponse().setBody(LeagueFixtures.firstResults().replace("3-6", "4-5"));
+        });
+        try {
+            // act
+            activity().findViewById(R.id.refresh).performClick();
+
+            // assert
+            assertThat(requested.await(5, TimeUnit.SECONDS)).isTrue();
+
+            // act
+            recreateProductScreen();
+            clickText("Daha çox yüklə");
+        } finally {
+            release.countDown();
+        }
+
+        // assert
+        awaitText("EVEREST");
+        assertThat(visibleText()).contains("4–5");
+        assertThat(updateTime()).startsWith("Son uğurlu yenilənmə: ").isNotEqualTo(before);
     }
 
     private void openResults() throws Exception {

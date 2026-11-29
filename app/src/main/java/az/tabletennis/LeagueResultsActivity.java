@@ -10,7 +10,6 @@ public final class LeagueResultsActivity extends SavedScreen<LeagueResultsSource
     private static final String SEASON_ID = "seasonId";
     private static final String SEASON_NAME = "seasonName";
     private EventCatalog.Event season;
-    private String storeKey;
 
     static Intent open(Activity context, LeagueSource.Season season) {
         return new Intent(context, LeagueResultsActivity.class)
@@ -26,20 +25,14 @@ public final class LeagueResultsActivity extends SavedScreen<LeagueResultsSource
             return;
         }
         season = new EventCatalog.Event(id, name);
-        storeKey = "league-results-" + id;
-        select(storeKey, LeagueResultsSource.Results.class);
+        select("league-results-" + id, LeagueResultsSource.Results.class);
     }
 
     @Override protected int detailTitle() { return R.string.league_results; }
 
     @Override protected CompletableFuture<SavedData<LeagueResultsSource.Results>> request(
             LeagueResultsSource.Results previous, boolean more) {
-        return fetch(() -> {
-            // The worker may have finished another request after this Activity was recreated.
-            var stored = new SavedDataStore<>(application, storeKey, LeagueResultsSource.Results.class).read();
-            var latest = stored == null ? previous : stored.value;
-            return new LeagueResultsSource(application.websiteClient()).load(season, latest, more);
-        }, more);
+        return fetchFromLatest(latest -> new LeagueResultsSource(application.websiteClient()).load(season, latest, more), more);
     }
 
     @Override protected void render(LeagueResultsSource.Results results) {
