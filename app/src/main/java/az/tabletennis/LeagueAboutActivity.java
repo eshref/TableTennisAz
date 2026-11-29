@@ -1,6 +1,6 @@
 package az.tabletennis;
 
-import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -16,7 +16,7 @@ public final class LeagueAboutActivity extends SavedScreen<LeagueAboutSource.Inf
     private long seasonId;
     private String seasonName;
 
-    static Intent open(Activity context, LeagueSource.Season season) {
+    static Intent open(Context context, LeagueSource.Season season) {
         return new Intent(context, LeagueAboutActivity.class)
                 .putExtra(SEASON_ID, season.id()).putExtra(SEASON_NAME, season.name());
     }
@@ -36,8 +36,9 @@ public final class LeagueAboutActivity extends SavedScreen<LeagueAboutSource.Inf
 
     @Override protected void onResume() {
         super.onResume();
-        // Information saved by older installations has no photo publication metadata.
-        if (saved != null && saved.value.photos() == null && application.isOnline()) refresh(false);
+        // Older installations saved season information without all media publication metadata.
+        if (saved != null && (saved.value.photos() == null || saved.value.media() == null)
+                && application.isOnline()) refresh(false);
     }
 
     @Override protected CompletableFuture<SavedData<LeagueAboutSource.Information>> request(
@@ -63,6 +64,17 @@ public final class LeagueAboutActivity extends SavedScreen<LeagueAboutSource.Inf
             facts.setBackground(Presentation.shape(this, R.color.surface));
             facts.setPadding(dp(12), dp(6), dp(12), dp(6));
             content.addView(facts, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        if (information.media() != null) {
+            int count = information.media().size();
+            for (int i = 0; i < count; i++) {
+                var media = information.media().get(i);
+                String label = getString(media.kind() == LeagueMedia.Kind.CHANNEL
+                        ? R.string.league_youtube_channel : R.string.league_watch_video);
+                if (count > 1) label = getString(R.string.league_media_number, label, i + 1);
+                content.addView(button(label, () -> startActivity(LeagueMediaActivity.open(this, seasonName, media))));
+            }
         }
 
         if (!information.descriptionHtml().isEmpty()) {

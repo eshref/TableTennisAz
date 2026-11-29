@@ -780,6 +780,78 @@ public class LeagueWorkflowTest extends ProductUiScenario {
                 .endsWith("Stolüstü tennisi təbliğ etmək."));
     }
 
+    @Test public void publishedChannelOpensInsideTheAppAndBackRestoresTheSeason() throws Exception {
+        // arrange
+        website.put(INDEX_PATH, index().replace(season(260, HISTORICAL_SEASON, "Finished"),
+                season(252, LeagueFixtures.SEASON_2024, "Finished")));
+        website.put(LATEST_PATH, latest());
+        website.put("/events/252", LeagueFixtures.seasonWithChannel());
+        openLeagues();
+        awaitText(LATEST_SEASON);
+        clickText(LATEST_SEASON);
+        selectSeason(1);
+        awaitText("BTTC N1");
+        openAbout();
+        awaitText("19.01.2024");
+
+        // act
+        clickText("YouTube kanalı");
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains("Kanal", "https://www.youtube.com/@bakutabletennisclub917");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Liqa haqqında", LeagueFixtures.SEASON_2024, "19.01.2024");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains(LeagueFixtures.SEASON_2024, "BTTC N1");
+    }
+
+    @Test public void specificVideosOpenThePlayerAndAnUnavailableClipHasAUsableReturn() throws Exception {
+        // arrange
+        givenHistoricalStandings();
+        website.put(HISTORICAL_PATH, LeagueFixtures.seasonWithVideos());
+        openAbout();
+        awaitText("09.12.2024");
+
+        // act
+        clickText("Videoya bax 1");
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains("Video", HISTORICAL_SEASON)
+                .doesNotContain("Kanal", "Videonu açmaq mümkün olmadı.");
+        assertThat(activity().<android.view.View>findViewById(R.id.league_media_web))
+                .isInstanceOf(android.webkit.WebView.class);
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Liqa haqqında", HISTORICAL_SEASON, "Videoya bax 2")
+                .doesNotContain("Videoya bax 3");
+
+        // act
+        clickText("Videoya bax 2");
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains("Video", HISTORICAL_SEASON, "Videonu açmaq mümkün olmadı.");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Liqa haqqında", HISTORICAL_SEASON, "Videoya bax 2");
+    }
+
     private void openAbout() throws Exception {
         clickText("Liqa haqqında");
         followNavigation();

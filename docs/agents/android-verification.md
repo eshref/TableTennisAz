@@ -25,7 +25,7 @@ its own evidence.
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
 | Rankings, app menu, or shared UI | `native-acceptance` | `NativeAcceptanceDeviceTest` |
 | Üz-üzə singles and doubles search and return from match details | `head-to-head` | `HeadToHeadDeviceTest` |
-| Liqalar menu, season standings, inline roster, season information, photo gallery and enlargement, season results, team fixture details, and the upcoming schedule including retry and Back | `leagues` | `LeagueDeviceTest` |
+| Liqalar menu, season standings, inline roster, season information, photo gallery and enlargement, video and channel navigation, season results, team fixture details, and the upcoming schedule including retry and Back | `leagues` | `LeagueDeviceTest` |
 
 The `head-to-head` journey completes comparisons and retries an unavailable
 index in standard light. It then disables networking and force-stops the app
@@ -83,12 +83,24 @@ details over HTTPS on emulator loopback in each configuration. The
 and venue. The gallery captures show a photo from the second page, its enlarged
 view, and the return to the gallery. The journey also captures an unavailable
 photo and season information for a season with zero photos.
+The media captures show the dedicated video player, an unavailable video, the
+2024 channel browser, and both returns to the originating season information.
 
 For a pinned doubles profile run, set `app_revision` to the full app commit SHA.
 The summary records the app and verifier revisions. To test failure evidence,
 enable `fail_after_history_checkpoint`. The light journey fails after the host
 validates both history PNGs. The images remain downloadable and the later
 configurations show `not-run`.
+
+## Live league video
+
+Dispatch **Android** with `live_league_video` enabled. The test opens a
+fixture-backed season on an API 36 Google APIs emulator and plays the YouTube
+clip published on match 12327 in the installed app. It checks that the
+provider's playback position advances after tapping Play. The
+`live-league-video` artifact contains the instrumentation result, provider log,
+and the playing screen or the last screen reached on failure.
+[Android Actions](https://github.com/eshref/TableTennisAz/actions/workflows/android.yml)
 
 ## Live website check
 

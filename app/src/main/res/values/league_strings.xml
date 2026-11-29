@@ -25,6 +25,15 @@
     <string name="league_photos_empty">Şəkillər mövcud deyil.</string>
     <string name="league_photo_loading">Şəkil yüklənir…</string>
     <string name="league_photo_unavailable">Şəkil yüklənmədi.</string>
+    <string name="league_youtube_channel">YouTube kanalı</string>
+    <string name="league_watch_video">Videoya bax</string>
+    <string name="league_media_number">%1$s %2$d</string>
+    <string name="league_channel">Kanal</string>
+    <string name="league_video">Video</string>
+    <string name="league_media_loading">Yüklənir…</string>
+    <string name="league_channel_unavailable">Kanalı açmaq mümkün olmadı.</string>
+    <string name="league_video_unavailable">Videonu açmaq mümkün olmadı.</string>
+    <string name="league_video_playing">Video oynadılır</string>
     <string name="league_start_date">Başlama tarixi</string>
     <string name="league_end_date">Bitmə tarixi</string>
     <string name="league_player_count">Oyunçu sayı</string>

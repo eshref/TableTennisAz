@@ -19,6 +19,7 @@ final class LeagueFixtures {
     static final String UNAVAILABLE_THUMBNAIL = "/uploads/422-small.jpg";
     static final String UNAVAILABLE_PHOTO = "/uploads/422.jpg";
     static final String SEASON_2024 = "Komanda liqası 2024";
+    static final String CHANNEL_2024 = "https://www.youtube.com/@bakutabletennisclub917";
     static final String MIXED_FIXTURE = "17 Apr. 2025 · TƏHSİL 3–6 VİTTA";
 
     static String index(String... inProgress) {
@@ -132,6 +133,28 @@ final class LeagueFixtures {
                 <div class="tournament-start-date"><span>Başlama tarixi</span><span>19.01.2024</span></div>
                 """, photos(photo(351, "/uploads/351.jpg", "/uploads/351.jpg")),
                 team("BTTC N1", 20, 10, 2, 49, 36, ""));
+    }
+
+    static String seasonWithChannel() {
+        return withMedia(seasonWithInlinePhotos(), "<div data-external-media='" + CHANNEL_2024 + "'></div>");
+    }
+
+    static String seasonWithVideo(String id) {
+        return withMedia(historical(), """
+                <div data-external-media="&lt;iframe src=&quot;https://www.youtube.com/embed/%s?si=source&quot; title=&quot;YouTube video player&quot;&gt;&lt;/iframe&gt;"></div>
+                """.formatted(id));
+    }
+
+    static String seasonWithVideos() {
+        return withMedia(seasonWithVideo("fixtureClip"), """
+                <a href="https://www.youtube.com/watch?v=fixtureClip">Təkrar keçid</a>
+                <a href="https://www.youtube.com/watch?v=unavailable">Mövcud olmayan video</a>
+                """);
+    }
+
+    private static String withMedia(String season, String publication) {
+        return season.replace("<div class=\"team-ranking-list\">",
+                "<div class=\"youtube-box\">" + publication + "</div><div class=\"team-ranking-list\">");
     }
 
     private static String seasonPage(String season, String facts, String information, String... teams) {
