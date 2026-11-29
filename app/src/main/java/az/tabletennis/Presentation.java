@@ -1,12 +1,16 @@
 package az.tabletennis;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.view.Gravity;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.TextView;
+import androidx.core.view.ViewCompat;
 
 /** Small native-View styling primitives shared by screens as they adopt the design. */
 final class Presentation {
@@ -32,6 +36,23 @@ final class Presentation {
         view.setTextColor(context.getColor(R.color.text));
         view.setPadding(0, dp(context, 6), 0, dp(context, 6));
         return view;
+    }
+
+    static LinearLayout detailToolbar(Activity activity, String heading) {
+        var toolbar = new LinearLayout(activity);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        var back = new Button(activity);
+        action(back);
+        back.setText("‹");
+        back.setTextSize(28);
+        back.setContentDescription(activity.getString(R.string.back));
+        back.setPadding(0, 0, 0, 0);
+        back.setOnClickListener(view -> activity.finish());
+        toolbar.addView(back, new LinearLayout.LayoutParams(dp(activity, 48), -2));
+        var title = label(activity, heading, 22);
+        ViewCompat.setAccessibilityHeading(title, true);
+        toolbar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        return toolbar;
     }
 
     static void action(Button button) {

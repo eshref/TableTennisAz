@@ -126,6 +126,14 @@ final class LeagueFixtures {
         return seasonPage(season, "", "", teams);
     }
 
+    static String seasonWithInlinePhotos() {
+        return seasonPage(SEASON_2024, """
+                <div class="tournament-player-count"><span>Oyunçular</span><span>50</span></div>
+                <div class="tournament-start-date"><span>Başlama tarixi</span><span>19.01.2024</span></div>
+                """, photos(photo(351, "/uploads/351.jpg", "/uploads/351.jpg")),
+                team("BTTC N1", 20, 10, 2, 49, 36, ""));
+    }
+
     private static String seasonPage(String season, String facts, String information, String... teams) {
         return """
                 <div id="center">

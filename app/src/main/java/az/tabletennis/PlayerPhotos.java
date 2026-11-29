@@ -2,7 +2,6 @@ package az.tabletennis;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AtomicFile;
@@ -112,7 +111,7 @@ final class PlayerPhotos implements AutoCloseable {
             saved = CompletableFuture.supplyAsync(() -> {
                 Bitmap image = memory.get(id);
                 if (image == null) {
-                    try { image = decode(file(id).readFully()); }
+                    try { image = PhotoBitmap.decode(file(id).readFully(), 256); }
                     catch (IOException ignored) { /* The bundled silhouette remains usable. */ }
                 }
                 if (image != null) memory.put(id, image);
@@ -121,7 +120,7 @@ final class PlayerPhotos implements AutoCloseable {
             finished = saved.thenCompose(previous -> {
                 if (url == null) return CompletableFuture.completedFuture(previous);
                 return CompletableFuture.supplyAsync(() -> {
-                    try { return decode(client.image(url)); }
+                    try { return PhotoBitmap.decode(client.image(url), 256); }
                     catch (IOException | RuntimeException optionalFailure) { return null; }
                 }, worker).thenApplyAsync(image -> {
                     // A slow response for an older URL must not replace a newer saved portrait.
@@ -153,18 +152,6 @@ final class PlayerPhotos implements AutoCloseable {
             if (output != null) file.failWrite(output);
             throw failure;
         }
-    }
-
-    private Bitmap decode(byte[] bytes) {
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
-        if (options.outWidth <= 0 || options.outHeight <= 0
-                || (long) options.outWidth * options.outHeight > 64_000_000) return null;
-        options.inSampleSize = 1;
-        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 256) options.inSampleSize *= 2;
-        options.inJustDecodeBounds = false;
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
     }
 
     private static final class Binding {

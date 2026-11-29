@@ -658,15 +658,46 @@ public class LeagueWorkflowTest extends ProductUiScenario {
         assertThat(awaitEnlargedPhoto().getPixel(10, 10)).isEqualTo(0xff008577);
     }
 
-    private Bitmap awaitEnlargedPhoto() throws InterruptedException {
-        ImageView image = activity().findViewById(R.id.league_photo);
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (image.getDrawable() == null && System.nanoTime() < deadline) {
-            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
-            Thread.sleep(20);
+    @Test public void savedInformationFromBeforeTheGalleryKeepsItsFactsAndDiscoversInlinePhotosOnline() throws Exception {
+        // arrange
+        String season = LeagueFixtures.SEASON_2024;
+        website.put(INDEX_PATH, index().replace(season(260, HISTORICAL_SEASON, "Finished"),
+                season(252, season, "Finished")));
+        website.put(LATEST_PATH, latest());
+        website.put("/events/252", LeagueFixtures.seasonWithInlinePhotos());
+        var application = org.robolectric.RuntimeEnvironment.getApplication();
+        try (var input = getClass().getResourceAsStream("/fixtures/legacy-league-about-252");
+             var output = application.openFileOutput("saved-league-about-252", android.content.Context.MODE_PRIVATE)) {
+            input.transferTo(output);
         }
-        assertThat(image.getDrawable()).isInstanceOf(BitmapDrawable.class);
-        return ((BitmapDrawable) image.getDrawable()).getBitmap();
+        openLeagues();
+        awaitText("XƏZƏR-ŞÜA");
+        clickText(LATEST_SEASON);
+        selectSeason(1);
+        awaitText("BTTC N1");
+        FixtureApplication.online = false;
+
+        // act
+        openAbout();
+
+        // assert
+        assertThat(visibleText()).contains(season, "19.01.2024", "50",
+                "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.").doesNotContain("Şəkillər");
+
+        // arrange
+        FixtureApplication.online = true;
+
+        // act
+        back();
+        openAbout();
+        awaitText("Şəkillər");
+        clickText("Şəkillər");
+        followNavigation();
+
+        // assert
+        awaitText(season);
+        assertThat(visibleText()).contains("Qalereya").doesNotContain("Daha çox yüklə");
+        assertThat(findText(activity().getWindow().getDecorView(), "Şəkil 1")).isNotNull();
     }
 
     @Test public void aboutRetriesAndKeepsTheLastSuccessfulInformationOffline() throws Exception {
@@ -752,6 +783,17 @@ public class LeagueWorkflowTest extends ProductUiScenario {
     private void openAbout() throws Exception {
         clickText("Liqa haqqında");
         followNavigation();
+    }
+
+    private Bitmap awaitEnlargedPhoto() throws InterruptedException {
+        ImageView image = activity().findViewById(R.id.league_photo);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (image.getDrawable() == null && System.nanoTime() < deadline) {
+            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+            Thread.sleep(20);
+        }
+        assertThat(image.getDrawable()).isInstanceOf(BitmapDrawable.class);
+        return ((BitmapDrawable) image.getDrawable()).getBitmap();
     }
 
     private void givenHistoricalResults() throws Exception {

@@ -3,10 +3,7 @@ package az.tabletennis;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.Gravity;
-import android.widget.Button;
 import android.widget.LinearLayout;
-import androidx.core.view.ViewCompat;
 
 public final class LeaguePhotoActivity extends Activity {
     private LeaguePhotoView.Loader photos;
@@ -36,20 +33,7 @@ public final class LeaguePhotoActivity extends Activity {
             return insets;
         });
 
-        var toolbar = new LinearLayout(this);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        var back = new Button(this);
-        Presentation.action(back);
-        back.setText("‹");
-        back.setTextSize(28);
-        back.setContentDescription(getString(R.string.back));
-        back.setPadding(0, 0, 0, 0);
-        back.setOnClickListener(view -> finish());
-        toolbar.addView(back, new LinearLayout.LayoutParams(Presentation.dp(this, 48), -2));
-        var title = Presentation.label(this, number, 22);
-        ViewCompat.setAccessibilityHeading(title, true);
-        toolbar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        root.addView(toolbar);
+        root.addView(Presentation.detailToolbar(this, number));
         root.addView(Presentation.label(this, season, 18));
 
         var application = (RankingsApplication) getApplication();

@@ -24,3 +24,8 @@ It verifies that older match details remain readable before optional enrichment.
 match summaries held tournament stages. It contains match 601 (Kubok A against
 Kubok B, 3-0, Payız Kuboku, 14 Nov. 2026) and the loaded event page, saved at
 2026-11-15T12:00Z.
+
+`legacy-league-about-252` was serialized with the unmodified
+`LeagueAboutSource.Information` and `SavedData` classes at `8e1ee04`, before
+league photo metadata existed. It contains the 2024 season start date and
+player count, saved at 2026-11-15T12:00Z.

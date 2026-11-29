@@ -2,7 +2,6 @@ package az.tabletennis;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Rect;
 import android.util.LruCache;
 import android.view.Gravity;
@@ -107,18 +106,7 @@ final class LeaguePhotoView extends FrameLayout {
 
         private Bitmap download(String path, boolean cachedOnly) {
             try {
-                byte[] bytes = website.image(path, cachedOnly);
-                var bounds = new BitmapFactory.Options();
-                bounds.inJustDecodeBounds = true;
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0
-                        || (long) bounds.outWidth * bounds.outHeight > 64_000_000) return null;
-                bounds.inSampleSize = 1;
-                while (Math.max(bounds.outWidth, bounds.outHeight) / bounds.inSampleSize > maxDimension) {
-                    bounds.inSampleSize *= 2;
-                }
-                bounds.inJustDecodeBounds = false;
-                Bitmap image = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+                Bitmap image = PhotoBitmap.decode(website.image(path, cachedOnly), maxDimension);
                 if (image != null) cache.put(path, image);
                 return image;
             } catch (IOException failure) {
