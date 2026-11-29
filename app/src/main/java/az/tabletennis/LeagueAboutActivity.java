@@ -10,7 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.concurrent.CompletableFuture;
 
-public final class LeagueAboutActivity extends SavedScreen<LeagueAboutSource.Information> {
+public final class LeagueAboutActivity extends SavedScreen<LeagueAboutSource.Snapshot> {
     private static final String SEASON_ID = "seasonId";
     private static final String SEASON_NAME = "seasonName";
     private long seasonId;
@@ -29,24 +29,32 @@ public final class LeagueAboutActivity extends SavedScreen<LeagueAboutSource.Inf
             finish();
             return;
         }
-        select("league-about-" + seasonId, LeagueAboutSource.Information.class);
+        String key = "league-about-" + seasonId;
+        select(key, LeagueAboutSource.Snapshot.class);
+        if (saved == null) {
+            // Keep the previous serialized type readable until a successful refresh saves the new snapshot.
+            var previous = new SavedDataStore<>(this, key, LeagueAboutSource.Information.class).read();
+            if (previous != null) {
+                saved = new SavedData<>(new LeagueAboutSource.Snapshot(previous.value, null), previous.updatedAt);
+                showSaved();
+            }
+        }
     }
 
     @Override protected int detailTitle() { return R.string.league_about; }
 
     @Override protected void onResume() {
         super.onResume();
-        // Older installations saved season information without all media publication metadata.
-        if (saved != null && (saved.value.photos() == null || saved.value.media() == null)
-                && application.isOnline()) refresh(false);
+        if (saved != null && saved.value.media() == null && application.isOnline()) refresh(false);
     }
 
-    @Override protected CompletableFuture<SavedData<LeagueAboutSource.Information>> request(
-            LeagueAboutSource.Information previous, boolean more) {
+    @Override protected CompletableFuture<SavedData<LeagueAboutSource.Snapshot>> request(
+            LeagueAboutSource.Snapshot previous, boolean more) {
         return fetch(() -> new LeagueAboutSource(application.websiteClient()).load(seasonId), more);
     }
 
-    @Override protected void render(LeagueAboutSource.Information information) {
+    @Override protected void render(LeagueAboutSource.Snapshot snapshot) {
+        var information = snapshot.information();
         content.addView(heading(seasonName, 20));
         if (information.photos() != null && information.photos().hasPhotos()) {
             content.addView(button(getString(R.string.league_photos), () -> startActivity(
@@ -66,10 +74,10 @@ public final class LeagueAboutActivity extends SavedScreen<LeagueAboutSource.Inf
             content.addView(facts, new LinearLayout.LayoutParams(-1, -2));
         }
 
-        if (information.media() != null) {
-            int count = information.media().size();
+        if (snapshot.media() != null) {
+            int count = snapshot.media().size();
             for (int i = 0; i < count; i++) {
-                var media = information.media().get(i);
+                var media = snapshot.media().get(i);
                 String label = getString(media.kind() == LeagueMedia.Kind.CHANNEL
                         ? R.string.league_youtube_channel : R.string.league_watch_video);
                 if (count > 1) label = getString(R.string.league_media_number, label, i + 1);

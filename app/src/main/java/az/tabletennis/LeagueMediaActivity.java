@@ -137,6 +137,10 @@ public final class LeagueMediaActivity extends Activity {
     }
 
     private final class MediaClient extends WebViewClient {
+        @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            return ((RankingsApplication) getApplication()).localLeagueMediaResource(request.getUrl());
+        }
+
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             return request.isForMainFrame() && (video || !"https".equals(request.getUrl().getScheme()));
         }
@@ -190,7 +194,9 @@ public final class LeagueMediaActivity extends Activity {
 
     @Override protected void onPause() {
         if (web != null) {
-            if (video) web.evaluateJavascript("if (typeof player?.pauseVideo === 'function') player.pauseVideo();", null);
+            if (video) web.evaluateJavascript("""
+                    if (typeof player !== 'undefined' && player && typeof player.pauseVideo === 'function') player.pauseVideo();
+                    """, null);
             web.onPause();
         }
         super.onPause();

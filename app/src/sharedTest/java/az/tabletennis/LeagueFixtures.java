@@ -20,6 +20,7 @@ final class LeagueFixtures {
     static final String UNAVAILABLE_PHOTO = "/uploads/422.jpg";
     static final String SEASON_2024 = "Komanda liqası 2024";
     static final String CHANNEL_2024 = "https://www.youtube.com/@bakutabletennisclub917";
+    static final String VIDEO_FIXTURE_ID = "fixtureClip";
     static final String MIXED_FIXTURE = "17 Apr. 2025 · TƏHSİL 3–6 VİTTA";
 
     static String index(String... inProgress) {
@@ -43,6 +44,11 @@ final class LeagueFixtures {
                   </div>
                 </div></a></div>
                 """.formatted(id, name, status);
+    }
+
+    static String indexIncluding2024() {
+        String previous = season(260, HISTORICAL_SEASON, "Finished");
+        return index().replace(previous, previous + season(252, SEASON_2024, "Finished"));
     }
 
     static String latest() {
@@ -145,11 +151,11 @@ final class LeagueFixtures {
                 """.formatted(id));
     }
 
-    static String seasonWithVideos() {
-        return withMedia(seasonWithVideo("fixtureClip"), """
-                <a href="https://www.youtube.com/watch?v=fixtureClip">Təkrar keçid</a>
-                <a href="https://www.youtube.com/watch?v=unavailable">Mövcud olmayan video</a>
-                """);
+    static String seasonWithVideos(String unavailableId) {
+        return withMedia(seasonWithVideo(VIDEO_FIXTURE_ID), """
+                <a href="https://www.youtube.com/watch?v=%s">Təkrar keçid</a>
+                <a href="https://www.youtube.com/watch?v=%s">Mövcud olmayan video</a>
+                """.formatted(VIDEO_FIXTURE_ID, unavailableId));
     }
 
     private static String withMedia(String season, String publication) {

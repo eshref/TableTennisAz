@@ -22,6 +22,7 @@ import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
@@ -780,19 +781,41 @@ public class LeagueWorkflowTest extends ProductUiScenario {
                 .endsWith("Stolüstü tennisi təbliğ etmək."));
     }
 
-    @Test public void publishedChannelOpensInsideTheAppAndBackRestoresTheSeason() throws Exception {
+    @Test public void galleryEraCacheDiscoversThePublishedChannelAndBackRestoresTheSeason() throws Exception {
         // arrange
-        website.put(INDEX_PATH, index().replace(season(260, HISTORICAL_SEASON, "Finished"),
-                season(252, LeagueFixtures.SEASON_2024, "Finished")));
+        website.put(INDEX_PATH, LeagueFixtures.indexIncluding2024());
         website.put(LATEST_PATH, latest());
         website.put("/events/252", LeagueFixtures.seasonWithChannel());
+        var app = (RankingsApplication) org.robolectric.RuntimeEnvironment.getApplication();
+        var information = new LeagueAboutSource.Information("19.01.2024", "", "50", "",
+                new ArrayList<>(), "", "", "", new LeagueGallerySource.Publication(new ArrayList<>(), false));
+        new SavedDataStore<>(app, "league-about-252", LeagueAboutSource.Information.class)
+                .write(new SavedData<>(information, app.clock().millis()));
         openLeagues();
         awaitText(LATEST_SEASON);
         clickText(LATEST_SEASON);
-        selectSeason(1);
+        selectSeason(2);
         awaitText("BTTC N1");
+        FixtureApplication.online = false;
+
+        // act
         openAbout();
-        awaitText("19.01.2024");
+
+        // assert
+        assertThat(visibleText()).contains("19.01.2024", "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.")
+                .doesNotContain("YouTube kanalı");
+        assertThat(updateTime()).startsWith("Son uğurlu yenilənmə: ");
+
+        // arrange
+        FixtureApplication.online = true;
+        back();
+
+        // act
+        openAbout();
+
+        // assert
+        awaitText("YouTube kanalı");
+        assertThat(visibleText()).contains("19.01.2024");
 
         // act
         clickText("YouTube kanalı");
@@ -800,6 +823,8 @@ public class LeagueWorkflowTest extends ProductUiScenario {
 
         // assert
         assertThat(visibleText()).contains("Kanal", "https://www.youtube.com/@bakutabletennisclub917");
+        android.webkit.WebView browser = activity().findViewById(R.id.league_media_web);
+        assertThat(org.robolectric.Shadows.shadowOf(browser).getLastLoadedUrl()).isEqualTo(LeagueFixtures.CHANNEL_2024);
 
         // act
         back();
@@ -817,7 +842,7 @@ public class LeagueWorkflowTest extends ProductUiScenario {
     @Test public void specificVideosOpenThePlayerAndAnUnavailableClipHasAUsableReturn() throws Exception {
         // arrange
         givenHistoricalStandings();
-        website.put(HISTORICAL_PATH, LeagueFixtures.seasonWithVideos());
+        website.put(HISTORICAL_PATH, LeagueFixtures.seasonWithVideos("missing"));
         openAbout();
         awaitText("09.12.2024");
 
