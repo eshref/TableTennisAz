@@ -34,6 +34,12 @@ public final class LeagueAboutActivity extends SavedScreen<LeagueAboutSource.Inf
 
     @Override protected int detailTitle() { return R.string.league_about; }
 
+    @Override protected void onResume() {
+        super.onResume();
+        // Information saved by older installations has no photo publication metadata.
+        if (saved != null && saved.value.photos() == null && application.isOnline()) refresh(false);
+    }
+
     @Override protected CompletableFuture<SavedData<LeagueAboutSource.Information>> request(
             LeagueAboutSource.Information previous, boolean more) {
         return fetch(() -> new LeagueAboutSource(application.websiteClient()).load(seasonId), more);
@@ -41,6 +47,10 @@ public final class LeagueAboutActivity extends SavedScreen<LeagueAboutSource.Inf
 
     @Override protected void render(LeagueAboutSource.Information information) {
         content.addView(heading(seasonName, 20));
+        if (information.photos() != null && information.photos().hasPhotos()) {
+            content.addView(button(getString(R.string.league_photos), () -> startActivity(
+                    LeagueGalleryActivity.open(this, seasonId, seasonName, information.photos()))));
+        }
 
         var facts = new LinearLayout(this);
         facts.setOrientation(LinearLayout.VERTICAL);

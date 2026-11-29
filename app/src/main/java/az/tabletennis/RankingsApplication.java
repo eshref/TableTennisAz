@@ -5,16 +5,19 @@ import android.app.Application;
 import android.os.Bundle;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
+import java.io.File;
 import java.time.Clock;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import okhttp3.Cache;
 import okhttp3.HttpUrl;
 
 public class RankingsApplication extends Application {
     private PlayerPhotos photos;
+    private Cache leaguePhotoCache;
     private TournamentCatalogueRepository tournamentCatalogues;
     private TournamentAlerts tournamentAlerts;
     private final ExecutorService tournamentWorker = Executors.newSingleThreadExecutor();
@@ -58,6 +61,12 @@ public class RankingsApplication extends Application {
     PlayerPhotos photos() {
         if (photos == null) photos = new PlayerPhotos(this, websiteClient());
         return photos;
+    }
+
+    WebsiteClient leaguePhotoClient() {
+        if (leaguePhotoCache == null)
+            leaguePhotoCache = new Cache(new File(getCacheDir(), "league-photos"), 32L * 1024 * 1024);
+        return websiteClient().withCache(leaguePhotoCache);
     }
 
     @Override public void onTrimMemory(int level) {

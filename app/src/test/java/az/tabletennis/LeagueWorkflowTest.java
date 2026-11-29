@@ -13,17 +13,24 @@ import static az.tabletennis.LeagueFixtures.season;
 import static az.tabletennis.LeagueFixtures.standings;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.os.Looper;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
+import java.io.ByteArrayOutputStream;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
+import okio.Buffer;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowAlertDialog;
 
 @RunWith(RobolectricTestRunner.class)
@@ -579,7 +586,87 @@ public class LeagueWorkflowTest extends ProductUiScenario {
         awaitText("12.01.2026");
         assertThat(visibleText()).contains(LATEST_SEASON, "Başlama tarixi", "Oyunçu sayı", "46")
                 .doesNotContain("Bitmə tarixi", "Ümumi mükafat", "1-ci yer", "Mövsüm haqqında",
-                        "Keçirilmə yeri", "Finished", "Yenidən cəhd et");
+                        "Keçirilmə yeri", "Finished", "Yenidən cəhd et", "Şəkillər");
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void galleryReachesAdditionalPhotosAndBackKeepsTheGalleryAndSeason() throws Exception {
+        // arrange
+        givenHistoricalStandings();
+        website.put(LeagueFixtures.GALLERY_2025, LeagueFixtures.firstGalleryPage());
+        website.put(LeagueFixtures.GALLERY_2025 + "?page=2", LeagueFixtures.secondGalleryPage());
+        var published = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888);
+        published.eraseColor(0xff008577);
+        var encoded = new ByteArrayOutputStream();
+        published.compress(Bitmap.CompressFormat.PNG, 100, encoded);
+        responses.put(LeagueFixtures.LATER_PHOTO, () -> new MockResponse().setHeader("Content-Type", "image/png")
+                .setHeader("Cache-Control", "public, max-age=3600").setBody(new Buffer().write(encoded.toByteArray())));
+        openAbout();
+        awaitText("Bakı, Tbilisi pr. 12");
+
+        // act
+        clickText("Şəkillər");
+        followNavigation();
+
+        // assert
+        awaitText("Daha çox yüklə");
+        assertThat(findText(activity().getWindow().getDecorView(), "Şəkil 1")).isNotNull();
+
+        // act
+        clickText("Daha çox yüklə");
+
+        // assert
+        awaitText("Məlumat yeniləndi.");
+        assertThat(visibleText()).contains(HISTORICAL_SEASON).doesNotContain("Daha çox yüklə");
+        assertThat(findText(activity().getWindow().getDecorView(), "Şəkil 1")).isNotNull();
+        assertThat(findText(activity().getWindow().getDecorView(), "Şəkil 3")).isNotNull();
+
+        // act
+        clickText("Şəkil 2");
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains("Şəkil 2", HISTORICAL_SEASON).doesNotContain("Şəkil 1");
+        assertThat(requestTo(LeagueFixtures.LATER_PHOTO)).isEqualTo(LeagueFixtures.LATER_PHOTO);
+        assertThat(awaitEnlargedPhoto().getPixel(10, 10)).isEqualTo(0xff008577);
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Qalereya", HISTORICAL_SEASON);
+        assertThat(findText(activity().getWindow().getDecorView(), "Şəkil 2")).isNotNull();
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Liqa haqqında", HISTORICAL_SEASON, "Bakı, Tbilisi pr. 12", "Şəkillər");
+
+        // arrange
+        FixtureApplication.online = false;
+        responses.put(LeagueFixtures.LATER_PHOTO, () -> new MockResponse().setResponseCode(503));
+
+        // act
+        clickText("Şəkillər");
+        followNavigation();
+        clickText("Şəkil 2");
+        followNavigation();
+
+        // assert
+        assertThat(awaitEnlargedPhoto().getPixel(10, 10)).isEqualTo(0xff008577);
+    }
+
+    private Bitmap awaitEnlargedPhoto() throws InterruptedException {
+        ImageView image = activity().findViewById(R.id.league_photo);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (image.getDrawable() == null && System.nanoTime() < deadline) {
+            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+            Thread.sleep(20);
+        }
+        assertThat(image.getDrawable()).isInstanceOf(BitmapDrawable.class);
+        return ((BitmapDrawable) image.getDrawable()).getBitmap();
     }
 
     @Test public void aboutRetriesAndKeepsTheLastSuccessfulInformationOffline() throws Exception {

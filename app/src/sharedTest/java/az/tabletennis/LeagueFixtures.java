@@ -12,6 +12,12 @@ final class LeagueFixtures {
     static final String RESULTS_2024 = "/matches/results/event/252";
     static final String UPCOMING_2025 = "/matches/upcoming/event/260";
     static final String UPCOMING_2026 = "/matches/upcoming/event/677";
+    static final String GALLERY_2025 = "/images/event/260";
+    static final String FIRST_THUMBNAIL = "/uploads/514-small.jpg";
+    static final String LATER_THUMBNAIL = "/uploads/423-small.jpg";
+    static final String LATER_PHOTO = "/uploads/423.jpg";
+    static final String UNAVAILABLE_THUMBNAIL = "/uploads/422-small.jpg";
+    static final String UNAVAILABLE_PHOTO = "/uploads/422.jpg";
     static final String SEASON_2024 = "Komanda liqası 2024";
     static final String MIXED_FIXTURE = "17 Apr. 2025 · TƏHSİL 3–6 VİTTA";
 
@@ -44,7 +50,9 @@ final class LeagueFixtures {
                         <div class="tournament-start-date"><span>Başlama tarixi</span><span>12.01.2026</span></div>
                         <div class="tournament-end-date"><span>Bitmə tarixi</span><span> </span></div>
                         <div class="tournament-prize-pool"><span>Status</span><span>Finished</span></div>
-                        """, "", team("XƏZƏR-ŞÜA", 23, 10, 3, 75, 39, ""));
+                        """, """
+                        <div class="no-info"><div>Şəkillər mövcud deyil.</div></div>
+                        """, team("XƏZƏR-ŞÜA", 23, 10, 3, 75, 39, ""));
     }
 
     static String historical() {
@@ -66,11 +74,52 @@ final class LeagueFixtures {
                   <div class="location-name">Baku Table Tennis Club</div>
                   <div class="address">Bakı, Tbilisi pr. 12</div>
                 </div></div>
-                """, team("SUPERNOVA", 15, 5, 5, 49, 41,
+                """ + photos(photo(514, FIRST_THUMBNAIL, "/uploads/514.jpg"))
+                + "<div class='no-info'><a href='" + GALLERY_2025 + "'>Bütün şəkillər</a></div>",
+                team("SUPERNOVA", 15, 5, 5, 49, 41,
                         "<div class='team-rank-player'><a href='/players/74'>" + ROSTER_PLAYER + "</a></div>"
                         + "<div class='team-rank-player'>Şərmin Şirinova</div>"),
                 team("FREDOMAX 666", 15, 5, 5, 46, 44,
                         "<div class='team-rank-player'><a href='/players/22'>Elçin Mustafayev</a></div>"));
+    }
+
+    static String firstGalleryPage() {
+        return galleryPage(photo(514, FIRST_THUMBNAIL, "/uploads/514.jpg"), """
+                <ul class="pagination">
+                  <li class="disabled"><a href="/images/event/260?page=1">1</a></li>
+                  <li><a href="/images/event/260?page=2">&gt;</a></li>
+                  <li><a href="/images/event/260?page=2">Son</a></li>
+                </ul>
+                """);
+    }
+
+    static String secondGalleryPage() {
+        return galleryPage(photo(423, LATER_THUMBNAIL, LATER_PHOTO)
+                + photo(422, UNAVAILABLE_THUMBNAIL, UNAVAILABLE_PHOTO), """
+                <ul class="pagination">
+                  <li><a href="/images/event/260?page=1">&lt;</a></li>
+                  <li class="disabled"><a href="/images/event/260?page=3">&gt;</a></li>
+                </ul>
+                """);
+    }
+
+    private static String galleryPage(String entries, String pagination) {
+        return "<div id='center'><div class='divs-header-big'>Qalereya</div>"
+                + photos(entries) + pagination + "</div>";
+    }
+
+    private static String photos(String entries) {
+        return "<div class='photos-block row bs-gutter-0'>" + entries + "</div>";
+    }
+
+    private static String photo(int id, String thumbnail, String large) {
+        return """
+                <div class="photo col-6"><div class="gallery-div">
+                  <img src="%s" alt="SMALL PHOTO">
+                  <div class="photo-large-url-div" style="display:none">%s</div>
+                  <div class="photo-id-div" style="display:none">%d</div>
+                </div></div>
+                """.formatted(thumbnail, large, id);
     }
 
     static String standings(String season, String... teams) {

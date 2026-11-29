@@ -3,12 +3,14 @@ package az.tabletennis;
 import java.io.IOException;
 import java.io.ByteArrayOutputStream;
 import java.util.concurrent.TimeUnit;
+import okhttp3.Cache;
+import okhttp3.CacheControl;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 
-/** Shared production HTTPS policy for HTML, public chart JSON, and optional portraits. */
+/** Shared production HTTPS policy for HTML, public chart JSON, and images. */
 final class WebsiteClient {
     private static final String DEFAULT_PHOTO = "/assets/img/person.png";
     private final HttpUrl website;
@@ -24,6 +26,10 @@ final class WebsiteClient {
 
     HttpUrl websiteUrl() { return website; }
 
+    WebsiteClient withCache(Cache cache) {
+        return new WebsiteClient(website, client.newBuilder().cache(cache));
+    }
+
     String photoUrl(String value) {
         if (value == null || value.trim().isEmpty()) return null;
         HttpUrl url = website.resolve(value.trim());
@@ -32,21 +38,26 @@ final class WebsiteClient {
     }
 
     byte[] image(String path) throws IOException {
+        return image(path, false);
+    }
+
+    byte[] image(String path, boolean cachedOnly) throws IOException {
         HttpUrl url = website.resolve(path);
         // Inspect each redirect before requesting it, retaining the website origin/TLS policy.
         OkHttpClient images = client.newBuilder().followRedirects(false).followSslRedirects(false).build();
         for (int redirects = 0; redirects <= 5; redirects++) {
             if (!allowed(url) || DEFAULT_PHOTO.equalsIgnoreCase(url.encodedPath())) throw new IOException("Unexpected image link");
-            Request request = new Request.Builder().url(url).header("Accept", "image/*")
-                    .header("User-Agent", "Mozilla/5.0 (Linux; Android) TableTennisAz/0.1").build();
-            try (Response response = images.newCall(request).execute()) {
+            Request.Builder request = new Request.Builder().url(url).header("Accept", "image/*")
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android) TableTennisAz/0.1");
+            if (cachedOnly) request.cacheControl(CacheControl.FORCE_CACHE);
+            try (Response response = images.newCall(request.build()).execute()) {
                 if (response.isRedirect()) {
                     String location = response.header("Location");
                     url = location == null ? null : url.resolve(location);
                     continue;
                 }
                 if (!response.isSuccessful() || response.body() == null) throw new IOException("Image HTTP " + response.code());
-                // Optional portraits must not consume unbounded memory, even with a chunked response.
+                // Bound download memory even for a chunked response.
                 int limit = 5 * 1024 * 1024;
                 if (response.body().contentLength() > limit) throw new IOException("Image too large");
                 try (var input = response.body().byteStream(); var output = new ByteArrayOutputStream()) {
@@ -63,7 +74,7 @@ final class WebsiteClient {
         throw new IOException("Too many image redirects");
     }
 
-    private boolean allowed(HttpUrl url) {
+    boolean allowed(HttpUrl url) {
         return url != null && url.host().equals(website.host()) && url.port() == website.port()
                 && url.scheme().equals(website.scheme()) && url.username().isEmpty() && url.password().isEmpty();
     }
