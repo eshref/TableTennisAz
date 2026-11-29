@@ -25,7 +25,7 @@ its own evidence.
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
 | Rankings, app menu, or shared UI | `native-acceptance` | `NativeAcceptanceDeviceTest` |
 | Üz-üzə singles and doubles search and return from match details | `head-to-head` | `HeadToHeadDeviceTest` |
-| Liqalar menu, season standings, inline roster, season information, season results, team fixture details, and the upcoming schedule including retry and Back | `leagues` | `LeagueDeviceTest` |
+| Liqalar menu, season standings, inline roster, season information, photo gallery and enlargement, season results, team fixture details, and the upcoming schedule including retry and Back | `leagues` | `LeagueDeviceTest` |
 
 The `head-to-head` journey completes comparisons and retries an unavailable
 index in standard light. It then disables networking and force-stops the app
@@ -77,9 +77,12 @@ for each configuration to check offline rendering.
 The head-to-head journey serves its player directory, index shards, and match
 details over HTTPS on emulator loopback in each configuration.
 The leagues journey serves its season index, standings, rosters, season
-information, results, upcoming schedules, and linked match details over HTTPS on
-emulator loopback in each configuration. The `league-about` and
-`league-about-venue` captures show the published season facts and venue.
+information, photo gallery, results, upcoming schedules, and linked match
+details over HTTPS on emulator loopback in each configuration. The
+`league-about` and `league-about-venue` captures show the published season facts
+and venue. The gallery captures show a photo from the second page, its enlarged
+view, and the return to the gallery. The journey also captures an unavailable
+photo and season information for a season with zero photos.
 
 For a pinned doubles profile run, set `app_revision` to the full app commit SHA.
 The summary records the app and verifier revisions. To test failure evidence,

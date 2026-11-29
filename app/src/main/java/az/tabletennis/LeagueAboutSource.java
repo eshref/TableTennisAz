@@ -19,7 +19,7 @@ final class LeagueAboutSource {
     record PlacementPrize(String place, String amount) implements Serializable {}
     record Information(String start, String end, String playerCount, String totalPrize,
                        ArrayList<PlacementPrize> placementPrizes, String descriptionHtml,
-                       String venue, String address) implements Serializable {}
+                       String venue, String address, LeagueGallerySource.Publication photos) implements Serializable {}
 
     LeagueAboutSource(WebsiteClient website) { this.website = website; }
 
@@ -47,7 +47,8 @@ final class LeagueAboutSource {
         return new Information(text(header, "> .tournament-start-date > span:nth-child(2)"),
                 text(header, "> .tournament-end-date > span:nth-child(2)"),
                 text(header, "> .tournament-player-count > span:nth-child(2)"),
-                totalPrize, prizes, descriptionHtml(description), text(venue, "> .location-name"), text(venue, "> .address"));
+                totalPrize, prizes, descriptionHtml(description), text(venue, "> .location-name"),
+                text(venue, "> .address"), new LeagueGallerySource(website).publication(page, seasonId));
     }
 
     private String descriptionHtml(Element description) throws IOException {

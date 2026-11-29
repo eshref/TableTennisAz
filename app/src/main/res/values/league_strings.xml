@@ -19,6 +19,12 @@
     <string name="league_collapsed">Heyət bağlıdır</string>
     <string name="league_results">Liqa nəticələri</string>
     <string name="league_about">Liqa haqqında</string>
+    <string name="league_photos">Şəkillər</string>
+    <string name="league_gallery">Qalereya</string>
+    <string name="league_photo_number">Şəkil %1$d</string>
+    <string name="league_photos_empty">Şəkillər mövcud deyil.</string>
+    <string name="league_photo_loading">Şəkil yüklənir…</string>
+    <string name="league_photo_unavailable">Şəkil yüklənmədi.</string>
     <string name="league_start_date">Başlama tarixi</string>
     <string name="league_end_date">Bitmə tarixi</string>
     <string name="league_player_count">Oyunçu sayı</string>

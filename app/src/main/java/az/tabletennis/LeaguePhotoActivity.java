@@ -1,0 +1,50 @@
+package az.tabletennis;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.LinearLayout;
+
+public final class LeaguePhotoActivity extends Activity {
+    private LeaguePhotoView.Loader photos;
+
+    static Intent open(Activity context, String season, String title, String path) {
+        return new Intent(context, LeaguePhotoActivity.class).putExtra("season", season)
+                .putExtra("title", title).putExtra("path", path);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        String season = getIntent().getStringExtra("season");
+        String number = getIntent().getStringExtra("title");
+        if (season == null || number == null) {
+            finish();
+            return;
+        }
+        Presentation.systemBars(this);
+        var root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(getColor(R.color.background));
+        int padding = Presentation.dp(this, 16);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(padding + insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    padding + insets.getSystemWindowInsetRight(), padding + insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+
+        root.addView(Presentation.detailToolbar(this, number));
+        root.addView(Presentation.label(this, season, 18));
+
+        var application = (RankingsApplication) getApplication();
+        photos = new LeaguePhotoView.Loader(application.leaguePhotoClient(), 1600, 1);
+        var photo = new LeaguePhotoView(this, photos, getIntent().getStringExtra("path"), application.isOnline(), false);
+        root.addView(photo, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+    }
+
+    @Override protected void onDestroy() {
+        if (photos != null) photos.close();
+        super.onDestroy();
+    }
+}
