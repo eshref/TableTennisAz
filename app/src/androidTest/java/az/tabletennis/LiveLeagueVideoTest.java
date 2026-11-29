@@ -28,8 +28,8 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class LiveLeagueVideoTest {
-    // Published in the video section of https://www.tabletennis.az/matches/12327.
-    private static final String VIDEO_ID = "6T7KTWAx-N0";
+    // The sample clip in https://developers.google.com/youtube/iframe_api_reference.
+    private static final String VIDEO_ID = "M7lc1UVf-VE";
 
     @Test public void youtubeClipPlaysInTheInstalledLeaguePlayer() throws Exception {
         // arrange

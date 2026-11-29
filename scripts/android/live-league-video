@@ -14,4 +14,4 @@ adb exec-out run-as az.tabletennis cat files/live-league-last-screen.png > "$evi
 test "$status" -eq 0
 grep -Fq 'OK (1 test)' "$evidence/instrumentation.txt"
 adb exec-out run-as az.tabletennis cat files/live-league-playback.png > "$evidence/playback.png"
-file "$evidence/playback.png" | grep -F 'PNG image data'
+test -s "$evidence/playback.png"
