@@ -25,6 +25,7 @@ its own evidence.
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
 | Rankings, app menu, or shared UI | `native-acceptance` | `NativeAcceptanceDeviceTest` |
 | Üz-üzə singles and doubles search and return from match details | `head-to-head` | `HeadToHeadDeviceTest` |
+| Liqalar menu, season standings, and inline roster with return from a player profile | `leagues` | `LeagueDeviceTest` |
 
 The `head-to-head` journey completes comparisons and retries an unavailable
 index in standard light. It then disables networking and force-stops the app
@@ -75,6 +76,8 @@ journeys reuse saved data. The Results journey prepares its saved fixtures
 for each configuration to check offline rendering.
 The head-to-head journey serves its player directory, index shards, and match
 details over HTTPS on emulator loopback in each configuration.
+The leagues journey serves its season index, standings, and rosters over HTTPS
+on emulator loopback in each configuration.
 
 For a pinned doubles profile run, set `app_revision` to the full app commit SHA.
 The summary records the app and verifier revisions. To test failure evidence,
@@ -164,7 +167,7 @@ check with downloadable partial evidence. [Protect main ruleset](https://github.
 After the workflow is merged to `main`, dispatch **Publish Android release**
 from `main`. Leave **verify_only** enabled for a verification run. The
 protected `android-release` environment provides the production-signed
-candidate. Seven parallel jobs each download the
+candidate. Eight parallel jobs each download the
 same APK, check its SHA-256, and install it on a KVM-accelerated API 36 emulator.
 Each job runs preflight and one saved-fixture journey from the table above
 through all four configurations, with the same fixture and restart behavior.
@@ -175,7 +178,7 @@ on a newer commit and skips publication.
 [Release workflow](https://github.com/eshref/TableTennisAz/actions/workflows/android-release.yml)
 
 Open **Summarize signed fixture matrix** for the candidate identity and all
-28 display configurations and the additional head-to-head offline restart.
+32 display configurations and the additional head-to-head offline restart.
 A complete run reports nonzero passing instrumentation and all required PNGs
 for each. Download
 `android-signed-fixture-matrix` for `verification.md`, validated screenshots

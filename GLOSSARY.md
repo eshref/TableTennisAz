@@ -44,7 +44,19 @@ A tournament in which individual players compete for the tournament standings.
 A tournament in which doubles pairs compete for the tournament standings.
 
 **Team tournament**:
-A tournament in which team lineups compete for the tournament standings. A fixture between teams may include singles or doubles matches.
+A tournament in which team lineups compete for the tournament standings.
+
+**League season**:
+A team competition listed in the website’s Liqalar section, with its own standings, team rosters, and fixtures.
+
+**League standings**:
+The published ordering of teams in a **League season**, with their points and wins and losses at team and individual match level.
+
+**Team roster**:
+The **Players** listed as members of a team for a given **League season**.
+
+**Team fixture**:
+A contest between two teams in an **Event** that may include **Singles matches** and **Doubles matches**. A completed fixture can have a published team score when individual **Match results** are unavailable.
 
 **New tournament**:
 A completed singles or doubles tournament first listed in the website’s Results index after the index snapshot used for the device’s initial successful tournament refresh. Once it appears in its category, it stays new until the user opens that list.

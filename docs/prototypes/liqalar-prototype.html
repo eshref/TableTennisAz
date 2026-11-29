@@ -1,0 +1,762 @@
+<!doctype html>
+<!-- Throwaway Android UI prototype. Compare league information with ?about=A|B|C inside the chosen standings-first layout. Earlier navigation variants use ?variant=A|B|C. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liqalar · TableTennisAz prototype</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --surface: #fff;
+    --background: #f5f9f6;
+    --text: #183125;
+    --muted: #536b5d;
+    --primary: #006b50;
+    --deep: #004a37;
+    --soft: #dcefe2;
+    --line: #dbe6de;
+    font: 16px/1.45 system-ui, sans-serif;
+    color: var(--text);
+    background: #e7efe9;
+  }
+  body { margin: 0; }
+  button, select { font: inherit; color: inherit; }
+  button, summary, select { cursor: pointer; }
+  button { border: 0; background: transparent; }
+  a { color: var(--primary); }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  h1, h2, h3, p { margin: 0; }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(200px, 260px) minmax(0, 420px);
+    gap: clamp(25px, 6vw, 76px);
+    justify-content: center;
+    padding: 28px 18px 76px;
+  }
+  .notes { align-self: center; padding: 0 0 30px; }
+  .notes h1 { margin: 6px 0 12px; font-size: clamp(28px, 4vw, 39px); letter-spacing: -.055em; line-height: 1.06; }
+  .notes p { margin: 10px 0; color: var(--muted); font-size: 14px; }
+  .prototype-label { color: var(--primary); font-size: 12px; font-weight: 700; }
+  .variant-options { display: grid; gap: 5px; margin: 18px 0 14px; }
+  .variant-options button {
+    min-height: 42px; padding: 6px 12px; border-radius: 9px; border: 1px solid #bdcfc1;
+    text-align: start; color: var(--text);
+  }
+  .variant-options button[aria-pressed="true"] { background: var(--deep); border-color: var(--deep); color: white; }
+  .notes a { font-size: 13px; }
+  .phone {
+    display: flex; flex-direction: column; position: relative; overflow: hidden;
+    height: min(830px, calc(100dvh - 104px)); min-height: 355px;
+    background: var(--background); border: 1px solid #bdcfc1; border-radius: 24px;
+    box-shadow: 0 12px 40px #173b2726;
+    font-family: Roboto, "Arial", sans-serif;
+  }
+  .toolbar { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 10px 10px 4px; }
+  .toolbar button { min-width: 44px; min-height: 44px; border-radius: 10px; color: var(--primary); font-size: 24px; }
+  .toolbar button:hover { background: var(--soft); }
+  .toolbar h2 { font-size: 22px; font-weight: 500; line-height: 1.12; overflow-wrap: anywhere; }
+  .app-content { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 20px; }
+  .section-title { font-size: 17px; margin: 5px 0 10px; }
+  .list { display: grid; gap: 9px; }
+  .card { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .click-card {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    padding: 13px 14px; width: 100%; text-align: start;
+  }
+  .click-card:hover, .fixture details[open] summary, .table-team button:hover { background: #edf6ef; }
+  .click-card strong { display: block; margin-bottom: 4px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .chevron { color: var(--primary); font-size: 21px; }
+  .summary-card { padding: 14px 15px; margin-bottom: 12px; }
+  .summary-card strong { font-size: 19px; }
+  .summary-card p { margin-top: 4px; }
+  .tabs { display: flex; gap: 3px; border-bottom: 1px solid var(--line); margin: 0 0 13px; }
+  .tabs button {
+    min-width: 0; flex: 1 1 0; min-height: 46px; padding: 5px 2px;
+    font-size: 14px; border-bottom: 3px solid transparent;
+  }
+  .tabs button[aria-pressed="true"] { border-bottom-color: var(--primary); color: var(--primary); font-weight: bold; }
+  .team-card { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; text-align: start; width: 100%; align-items: center; gap: 11px; padding: 12px 13px; }
+  .team-card strong { margin: 0; }
+  .points { white-space: nowrap; color: var(--primary); font-weight: bold; font-variant-numeric: tabular-nums; }
+  .picker { display: grid; gap: 4px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+  .picker select {
+    width: 100%; min-height: 44px; padding: 7px 10px; border: 1px solid #bfd1c2; border-radius: 9px;
+    background: var(--surface); color: var(--text); font-size: 16px; font-weight: bold;
+  }
+  .table-wrap { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; overflow: hidden; }
+  table { border-collapse: collapse; table-layout: fixed; width: 100%; font-variant-numeric: tabular-nums; }
+  caption { text-align: start; padding: 11px 10px 7px; font-size: 16px; font-weight: bold; }
+  thead { background: var(--soft); color: var(--deep); font-size: 12px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 2px; text-align: center; }
+  th:first-child { text-align: start; padding-left: 8px; width: 46%; }
+  tbody :is(th, td) { font-size: 12px; }
+  .table-team button { display: block; width: 100%; text-align: start; min-height: 40px; padding: 3px 0; overflow-wrap: anywhere; }
+  .table-team button span { color: var(--primary); }
+  .roster-row td { text-align: start; padding: 0 8px 10px; }
+  .roster { padding: 0; margin: 4px 0 0; list-style: none; }
+  .roster li + li { border-top: 1px solid var(--line); }
+  .roster a { display: block; padding: 9px 3px; font-size: 14px; }
+  .table-help { margin-top: 7px; font-size: 12px; color: var(--muted); }
+  .action-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .action {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 5px 12px;
+    border: 1px solid #bfd1c2; border-radius: 9px; color: var(--primary); background: var(--surface); font-size: 14px; font-weight: bold;
+  }
+  .action:hover, .action[aria-pressed="true"] { background: var(--soft); }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+  .stats dt { color: var(--muted); font-size: 12px; }
+  .stats dd { margin: 2px 0 0; font-weight: bold; }
+  .date { margin: 13px 0 6px; font-size: 13px; color: var(--muted); font-weight: normal; }
+  .date:first-child { margin-top: 1px; }
+  .fixture { margin-bottom: 8px; }
+  .fixture :is(summary, .fixture-open) { display: block; width: 100%; padding: 11px 12px; text-align: start; list-style: none; border-radius: 14px; }
+  .fixture summary::-webkit-details-marker { display: none; }
+  .fixture .meta { display: block; margin-top: 6px; color: var(--primary); }
+  .fixture-score, .match-score {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center;
+    overflow-wrap: anywhere;
+  }
+  .fixture-score { font-size: 14px; font-weight: bold; }
+  .fixture-score > :last-child, .match-score > :last-child { text-align: end; }
+  .score {
+    min-width: 42px; text-align: center; padding: 4px 8px; border-radius: 7px;
+    font-size: 17px; font-weight: bold; font-variant-numeric: tabular-nums; background: var(--soft); color: var(--deep);
+  }
+  .match-list { list-style: none; padding: 0; margin: 0; }
+  .fixture .match-list { padding: 0 12px 6px; }
+  .match-list li { border-top: 1px solid var(--line); }
+  .match-list a { display: block; padding: 8px 2px; text-decoration: none; color: var(--text); }
+  .match-list a:hover { background: var(--background); }
+  .match-type { display: block; color: var(--primary); font-size: 11px; margin: 0 0 4px; }
+  .match-score { font-size: 13px; }
+  .match-score .score { font-size: 14px; padding: 2px 5px; }
+  .empty { padding: 10px 12px; font-size: 14px; color: var(--muted); }
+  details .empty { border-top: 1px solid var(--line); }
+  .source-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 13px; font-size: 13px; }
+  .about-season { margin: 2px 0 14px; font-size: 19px; }
+  .about-facts, .about-section { margin-bottom: 10px; padding: 13px 14px; }
+  .about-section h3 { margin-bottom: 7px; font-size: 15px; }
+  .about-section p { font-size: 14px; }
+  .about-section .meta { margin-top: 2px; }
+  .about-section.about-venue { margin: 13px 0 0; padding: 11px 0 0; border-top: 1px solid var(--line); }
+  .about-rows { margin: 0; }
+  .about-rows div { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; font-size: 14px; }
+  .about-rows div + div { border-top: 1px solid var(--line); }
+  .about-rows dt { color: var(--muted); }
+  .about-rows dd { margin: 0; text-align: end; font-weight: bold; }
+  .about-links { display: grid; gap: 4px; }
+  .about-links a { display: block; padding: 8px 0; font-size: 14px; }
+  .photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+  .photo-preview { display: block; padding: 0; overflow: hidden; border-radius: 8px; background: var(--soft); }
+  .photo-preview:first-child { grid-column: 1 / -1; }
+  .photo-preview img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .photo-preview:first-child img { aspect-ratio: 16 / 9; }
+  .photo-dialog { width: min(92vw, 680px); max-height: 90vh; border: 0; padding: 10px; border-radius: 14px; background: var(--surface); }
+  .photo-dialog::backdrop { background: #142b20bb; }
+  .photo-dialog img { display: block; max-width: 100%; max-height: 72vh; margin: 0 auto; }
+  .photo-dialog form { display: flex; justify-content: end; margin-top: 7px; }
+  .drawer-layer { position: absolute; inset: 0; display: flex; background: #18312560; }
+  .drawer { width: min(84%, 320px); padding: 14px; background: var(--surface); box-shadow: 3px 0 16px #18312525; }
+  .drawer h3 { margin: 10px 9px 20px; font-size: 19px; }
+  .drawer-item { display: block; width: 100%; min-height: 44px; padding: 9px; text-align: start; border-radius: 10px; }
+  .drawer-item[aria-current] { background: var(--soft); color: var(--primary); font-weight: bold; }
+  .drawer .meta { color: var(--muted); }
+  .drawer-close { flex: 1; border-radius: 0; }
+  .switcher {
+    position: fixed; z-index: 3; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 30px; white-space: nowrap;
+    background: #183125; color: white; box-shadow: 0 3px 13px #0004;
+  }
+  .switcher button { width: 39px; height: 37px; border-radius: 50%; font-size: 19px; color: inherit; }
+  .switcher button:hover { background: #ffffff25; }
+  .switcher output { text-align: center; min-width: 157px; font-size: 13px; font-weight: 650; }
+  @media (max-width: 650px) {
+    .workspace { display: block; padding: 0 0 62px; }
+    .notes { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .notes:focus-within { position: static; width: auto; height: auto; padding: 10px 16px; clip-path: none; }
+    .phone { border: 0; border-radius: 0; box-shadow: none; height: calc(100dvh - 62px); }
+  }
+</style>
+</head>
+<body>
+<main class="workspace">
+  <aside class="notes">
+    <div class="prototype-label">Throwaway prototype</div>
+    <div id="about-notes">
+      <h1>League information</h1>
+      <p>Compare what belongs in <strong>Liqa haqqında</strong> and what can open on the website.</p>
+      <div class="variant-options" aria-label="League information variants">
+        <button type="button" data-about-variant="A">A · Summary + website</button>
+        <button type="button" data-about-variant="B">B · Description + shortcuts</button>
+        <button type="button" data-about-variant="C">C · Photo gallery</button>
+      </div>
+      <p>The preview opens on the 2025 season. Go back to the season picker to try 2024 with a video link, or 2026 without photos.</p>
+    </div>
+    <div id="navigation-notes" hidden>
+      <h1>Liqalar in TableTennisAz</h1>
+      <p>Open <strong>Liqa haqqında</strong> to compare the three league information layouts.</p>
+      <div class="variant-options" aria-label="Navigation variants">
+        <button type="button" data-variant="A">A · Browse seasons</button>
+        <button type="button" data-variant="B">B · Standings first</button>
+        <button type="button" data-variant="C">C · Results first</button>
+      </div>
+      <p>The prototype includes all five seasons and five sample fixtures per season. Player profiles and individual match details open on tabletennis.az.</p>
+    </div>
+    <a href="https://www.tabletennis.az/events/leagues" target="_blank" rel="noopener">Website league list ↗</a>
+  </aside>
+  <section class="phone" aria-label="Android preview" lang="az">
+    <header class="toolbar" id="toolbar">
+      <button id="nav" type="button" aria-label="Menyu">☰</button>
+      <h2 id="title" tabindex="-1">Liqalar</h2>
+      <button id="menu" type="button" aria-label="Menyu" hidden>☰</button>
+    </header>
+    <div class="app-content" id="content"></div>
+    <div class="drawer-layer" id="drawer-layer" hidden>
+      <nav class="drawer" aria-label="Əsas menyu">
+        <h3>TableTennisAz</h3>
+        <span class="drawer-item meta">Reytinq</span>
+        <span class="drawer-item meta">Şəxsi turnirlər</span>
+        <span class="drawer-item meta">Qoşa turnirlər</span>
+        <button type="button" class="drawer-item" data-action="home" aria-current="page">Liqalar</button>
+        <span class="drawer-item meta">Duellər</span>
+        <span class="drawer-item meta">Üz-üzə</span>
+      </nav>
+      <button class="drawer-close" type="button" data-action="close-menu" aria-label="Menyunu bağla"></button>
+    </div>
+  </section>
+</main>
+<div class="switcher" aria-label="Prototype variants">
+  <button type="button" id="previous" aria-label="Previous variant">←</button>
+  <output id="variant-label" aria-live="polite"></output>
+  <button type="button" id="next" aria-label="Next variant">→</button>
+</div>
+<script type="application/json" id="league-snapshot">
+[
+  {
+    "id":677,"name":"League 2026","players":46,"prize":["3000 AZN","1500 AZN","900 AZN","600 AZN"],"start":"12.01.2026","end":"24.05.2026",
+    "standings": [
+      {"name":"XƏZƏR-ŞÜA","points":23,"record":["10","3","75","39"],"roster":[["Əli Heydərli","99"],["Zaur Mikayılov","611"],["Tatiana Aliulina","636"],["Zakir Aslanov","138"]]},
+      {"name":"VİTTA-SUPERNOVA","points":22,"record":["9","4","72","42"],"roster":[["Məryəm İmanova","74"],["Marina Kuvayeva","566"],["Şərmin Şirinova","640"],["Pərizad Kazımova","653"],["Rufa Əliyeva","997"]]},
+      {"name":"ZƏFƏR","points":21,"record":["7","7","59","65"],"roster":[["İlqar Həsənov","13"],["Əşrəf Səfərov","15"],["Məmmədağa Rüstəmov","37"],["Mahdi Davari","347"]]},
+      {"name":"AQUASPORT","points":20,"record":["7","6","62","53"],"roster":[["Mahir Cəbiyev","19"],["Elçin Mustafayev","22"],["Firdovsi Kərimov","32"],["Qəmbər Məmmədov","461"],["Kamran Quliyev","736"]]},
+      {"name":"MASTER SPİN","points":19,"record":["8","3","52","47"],"roster":[["Erhan Əliyev","14"],["Orxan Əliyev","8"],["Murat Asıliskender","218"],["Faiq Bağırov","10"],["Məzahir Həsənov","4"]]},
+      {"name":"XƏYT","points":14,"record":["4","6","39","51"],"roster":[["Xaliq Becanov","457"],["Əlixan Əlizadə","7"],["Yaşar Mövlanov","41"],["Tərlan Adıgözəlov","18"],["Akif Zeynalov","33"]]},
+      {"name":"PSİXLƏR","points":14,"record":["4","6","39","51"],"roster":[["Serqey Vedmid","59"],["Nurlan Paşayev","23"],["Əzim Poladxanov","161"],["Qadir İbrahimov","460"]]},
+      {"name":"DOSTLAR","points":13,"record":["3","7","37","53"],"roster":[["Uğur Nəzərli","951"],["Etibar Yunusov","20"],["Tahir Qubadov","945"],["Mahir Şıxəliyev","12"],["Rüstəm Əliyev","181"]]},
+      {"name":"BİRBANK","points":12,"record":["3","6","33","48"],"roster":[["Nihad Səmədzadə","571"],["Aqil Qurbanəliyev","617"],["Oskar Məhərrəmov","144"],["Elşad Vahidov","98"],["Ülvi Hacıyev","455"]]},
+      {"name":"ULUXANLI","points":10,"record":["1","8","31","50"],"roster":[["Andrey Myadeles","645"],["Dinar Mahmudov","654"],["Firuddin Hüseynov","502"],["Zabit Bağırov","49"],["Hilal Həsənov","69"]]}
+    ],
+    "fixtures": [
+      {"date":"24 May. 2026","home":"VİTTA-SUPERNOVA","away":"XƏZƏR-ŞÜA","score":"1–5","matches":[["25414",["Məryəm İmanova"],"3–1",["Tatiana Aliulina"]],["25415",["Rufa Əliyeva"],"2–3",["Əli Heydərli"]],["25416",["Marina Kuvayeva"],"2–3",["Zaur Mikayılov"]],["25417",["Məryəm İmanova","Rufa Əliyeva"],"2–3",["Əli Heydərli","Tatiana Aliulina"]],["25418",["Məryəm İmanova","Marina Kuvayeva"],"2–3",["Zaur Mikayılov","Tatiana Aliulina"]],["25419",["Rufa Əliyeva","Marina Kuvayeva"],"0–3",["Zaur Mikayılov","Əli Heydərli"]]]},
+      {"date":"24 May. 2026","home":"ZƏFƏR","away":"AQUASPORT","score":"5–2","matches":[["25406",["Mahdi Davari"],"3–2",["Kamran Quliyev"]],["25407",["Məmmədağa Rüstəmov"],"3–2",["Qəmbər Məmmədov"]],["25408",["İlqar Həsənov"],"3–0",["Mahir Cəbiyev"]],["25409",["Mahdi Davari","Məmmədağa Rüstəmov"],"3–2",["Kamran Quliyev","Qəmbər Məmmədov"]],["25410",["Mahdi Davari","İlqar Həsənov"],"0–3",["Kamran Quliyev","Mahir Cəbiyev"]],["25411",["İlqar Həsənov","Məmmədağa Rüstəmov"],"1–3",["Mahir Cəbiyev","Elçin Mustafayev"]],["25412",["Mahdi Davari"],"3–1",["Firdovsi Kərimov"]]]},
+      {"date":"11 May. 2026","home":"ZƏFƏR","away":"VİTTA-SUPERNOVA","score":"2–7","matches":[["25048",["İlqar Həsənov"],"1–3",["Məryəm İmanova"]],["25049",["Məmmədağa Rüstəmov"],"3–1",["Rufa Əliyeva"]],["25050",["Mahdi Davari"],"3–0",["Marina Kuvayeva"]],["25051",["İlqar Həsənov","Məmmədağa Rüstəmov"],"1–3",["Məryəm İmanova","Rufa Əliyeva"]],["25052",["Mahdi Davari","İlqar Həsənov"],"2–3",["Məryəm İmanova","Marina Kuvayeva"]],["25053",["Mahdi Davari","Məmmədağa Rüstəmov"],"0–3",["Rufa Əliyeva","Marina Kuvayeva"]],["25054",["Mahdi Davari"],"0–3",["Məryəm İmanova"]],["25055",["Məmmədağa Rüstəmov"],"1–3",["Marina Kuvayeva"]]]},
+      {"date":"09 May. 2026","home":"VİTTA-SUPERNOVA","away":"ZƏFƏR","score":"4–5","matches":[["25030",["Məryəm İmanova"],"3–0",["İlqar Həsənov"]],["25031",["Rufa Əliyeva"],"1–3",["Məmmədağa Rüstəmov"]],["25032",["Marina Kuvayeva"],"1–3",["Mahdi Davari"]],["25033",["Məryəm İmanova","Rufa Əliyeva"],"3–1",["İlqar Həsənov","Məmmədağa Rüstəmov"]],["25034",["Məryəm İmanova","Marina Kuvayeva"],"2–3",["Mahdi Davari","İlqar Həsənov"]],["25036",["Məryəm İmanova"],"3–1",["Məmmədağa Rüstəmov"]],["25037",["Marina Kuvayeva"],"2–3",["İlqar Həsənov"]],["25038",["Rufa Əliyeva"],"0–3",["Mahdi Davari"]],["25035",["Rufa Əliyeva","Marina Kuvayeva"],"3–1",["Mahdi Davari","Məmmədağa Rüstəmov"]]]},
+      {"date":"09 May. 2026","home":"AQUASPORT","away":"XƏZƏR-ŞÜA","score":"6–3","matches":[["25039",["Mahir Cəbiyev"],"3–1",["Zaur Mikayılov"]],["25040",["Qəmbər Məmmədov"],"3–0",["Əli Heydərli"]],["25041",["Kamran Quliyev"],"3–0",["Tatiana Aliulina"]],["25042",["Mahir Cəbiyev","Qəmbər Məmmədov"],"1–3",["Zaur Mikayılov","Əli Heydərli"]],["25043",["Kamran Quliyev","Mahir Cəbiyev"],"3–1",["Zaur Mikayılov","Tatiana Aliulina"]],["25044",["Kamran Quliyev","Qəmbər Məmmədov"],"2–3",["Əli Heydərli","Tatiana Aliulina"]],["25045",["Mahir Cəbiyev"],"3–0",["Əli Heydərli"]],["25046",["Kamran Quliyev"],"3–1",["Zaur Mikayılov"]],["25047",["Qəmbər Məmmədov"],"1–3",["Tatiana Aliulina"]]]}
+    ]
+  },
+  {
+    "id":260,"name":"Komanda liqası 2025","players":49,"prize":["3000 AZN","1500 AZN","900 AZN","600 AZN"],"start":"09.12.2024","end":"19.04.2025",
+    "standings": [
+      {"name":"VİTTA","points":26,"record":["13","0","85","32"],"roster":[["Əsgərqulu Heydərli","11"],["Rasim Axundov","27"],["Yaşar Mövlanov","41"],["Vaqif Fatehi","187"],["Marina Kuvayeva","566"]]},
+      {"name":"TƏHSİL","points":23,"record":["10","3","73","44"],"roster":[["Rahib Səfərəliyev","17"],["Nurlan Paşayev","23"],["Əzim Poladxanov","161"],["Qadir İbrahimov","460"],["Qəmbər Məmmədov","461"]]},
+      {"name":"EVEREST","points":21,"record":["8","5","68","49"],"roster":[["Akif Zeynalov","33"],["Zabit Bağırov","49"],["Əli Heydərli","99"],["Firuddin Hüseynov","502"],["Tatiana Aliulina","636"]]},
+      {"name":"ZƏFƏR","points":20,"record":["7","6","65","52"],"roster":[["İlqar Həsənov","13"],["Əşrəf Səfərov","15"],["Rəhim Hüseynov","25"],["Məmmədağa Rüstəmov","37"]]},
+      {"name":"ALEXANDRO","points":16,"record":["6","4","54","36"],"roster":[["Məzahir Həsənov","4"],["Əlixan Əlizadə","7"],["Samir İsgəndərov","16"],["Yusif Almazağazadə","5"],["Əli Bayramov","564"]]},
+      {"name":"SUPERNOVA","points":15,"record":["5","5","49","41"],"roster":[["Məryəm İmanova","74"],["Şərmin Şirinova","640"],["Aliyə Həşimli","647"],["Pərizad Kazımova","653"]]},
+      {"name":"FREDOMAX 666","points":15,"record":["5","5","46","44"],"roster":[["Elçin Mustafayev","22"],["Mahir Cəbiyev","19"],["Firdovsi Kərimov","32"],["İsmayıl Mirzəliyev","198"]]},
+      {"name":"XƏZRİ","points":13,"record":["3","7","38","52"],"roster":[["Natiq Zakirov","142"],["Vaqif Mamedov","538"],["Sadıx Sadıxov","680"],["Oskar Məhərrəmov","144"],["Samir Həsənov","100"],["Zakir Aslanov","138"],["Mətin Həsənzadə","738"]]},
+      {"name":"AKM","points":8,"record":["1","9","21","69"],"roster":[["Kazım İmanov","36"],["Aqil Babazadə","621"],["Aqil Qurbanəliyev","333"],["Murad Qurbanəliyev","643"],["Amin Oruczadə","629"]]},
+      {"name":"BİRLİK","points":7,"record":["2","7","22","59"],"roster":[["Elşad Vahidov","98"],["İlham Hüseynov","143"],["Rauf Nuhov","141"],["Tərlan Adıgözəlov","18"],["Fikrət Paşayev","34"]]},
+      {"name":"QARDAŞLAR","points":6,"record":["0","9","19","62"],"roster":[["Etibar Yunusov","20"],["Mahir Şıxəliyev","12"],["Orxan Əliyev","8"],["Rahim Aali","540"],["Ülvi Hacıyev","455"]]}
+    ],
+    "fixtures": [
+      {"date":"17 Apr. 2025","home":"TƏHSİL","away":"VİTTA","score":"3–6","matches":[["13111",["Qadir İbrahimov"],"3–1",["Marina Kuvayeva"]],["13112",["Nurlan Paşayev"],"0–3",["Yaşar Mövlanov"]],["13113",["Əzim Poladxanov"],"0–3",["Vaqif Fatehi"]],["13114",["Nurlan Paşayev","Qadir İbrahimov"],"0–3",["Yaşar Mövlanov","Marina Kuvayeva"]],["13115",["Qadir İbrahimov","Əzim Poladxanov"],"3–0",["Vaqif Fatehi","Marina Kuvayeva"]],["13116",["Əzim Poladxanov","Nurlan Paşayev"],"1–3",["Vaqif Fatehi","Yaşar Mövlanov"]],["13117",["Qadir İbrahimov"],"3–2",["Əsgərqulu Heydərli"]],["13118",["Əzim Poladxanov"],"1–3",["Marina Kuvayeva"]],["13119",["Nurlan Paşayev"],"0–3",["Vaqif Fatehi"]]]},
+      {"date":"16 Apr. 2025","home":"EVEREST","away":"ZƏFƏR","score":"6–3","matches":[["13102",["Akif Zeynalov"],"3–0",["Məmmədağa Rüstəmov"]],["13103",["Tatiana Aliulina"],"3–1",["İlqar Həsənov"]],["13104",["Əli Heydərli"],"3–1",["Rəhim Hüseynov"]],["13105",["Akif Zeynalov","Tatiana Aliulina"],"1–3",["İlqar Həsənov","Əşrəf Səfərov"]],["13106",["Əli Heydərli","Akif Zeynalov"],"3–2",["Əşrəf Səfərov","Rəhim Hüseynov"]],["13107",["Əli Heydərli","Tatiana Aliulina"],"3–0",["İlqar Həsənov","Rəhim Hüseynov"]],["13108",["Akif Zeynalov"],"1–3",["İlqar Həsənov"]],["13109",["Firuddin Hüseynov"],"0–3",["Əşrəf Səfərov"]],["13110",["Tatiana Aliulina"],"3–0",["Rəhim Hüseynov"]]]},
+      {"date":"07 Apr. 2025","home":"VİTTA","away":"EVEREST","score":"7–2","matches":[["12793",["Vaqif Fatehi"],"3–0",["Əli Heydərli"]],["12794",["Yaşar Mövlanov"],"3–0",["Akif Zeynalov"]],["12795",["Marina Kuvayeva"],"1–3",["Tatiana Aliulina"]],["12796",["Vaqif Fatehi","Yaşar Mövlanov"],"3–0",["Əli Heydərli","Akif Zeynalov"]],["12797",["Vaqif Fatehi","Marina Kuvayeva"],"3–0",["Əli Heydərli","Tatiana Aliulina"]],["12798",["Yaşar Mövlanov","Marina Kuvayeva"],"3–2",["Akif Zeynalov","Tatiana Aliulina"]],["12799",["Vaqif Fatehi"],"3–0",["Akif Zeynalov"]],["12800",["Marina Kuvayeva"],"3–2",["Əli Heydərli"]],["12801",["Əsgərqulu Heydərli"],"1–3",["Tatiana Aliulina"]]]},
+      {"date":"31 Mar. 2025","home":"VİTTA","away":"ZƏFƏR","score":"6–3","matches":[["12509",["Vaqif Fatehi"],"3–0",["İlqar Həsənov"]],["12510",["Yaşar Mövlanov"],"2–3",["Rəhim Hüseynov"]],["12511",["Marina Kuvayeva"],"1–3",["Əşrəf Səfərov"]],["12512",["Vaqif Fatehi","Yaşar Mövlanov"],"3–2",["İlqar Həsənov","Rəhim Hüseynov"]],["12513",["Vaqif Fatehi","Marina Kuvayeva"],"3–2",["İlqar Həsənov","Əşrəf Səfərov"]],["12514",["Yaşar Mövlanov","Marina Kuvayeva"],"3–0",["Rəhim Hüseynov","Məmmədağa Rüstəmov"]],["12515",["Vaqif Fatehi"],"3–0",["Rəhim Hüseynov"]],["12516",["Rasim Axundov"],"1–3",["İlqar Həsənov"]],["12517",["Əsgərqulu Heydərli"],"3–0",["Məmmədağa Rüstəmov"]]]},
+      {"date":"27 Mar. 2025","home":"EVEREST","away":"TƏHSİL","score":"4–5","matches":[["12327",["Akif Zeynalov"],"3–2",["Əzim Poladxanov"]],["12328",["Tatiana Aliulina"],"1–3",["Nurlan Paşayev"]],["12329",["Əli Heydərli"],"2–3",["Qadir İbrahimov"]],["12330",["Akif Zeynalov","Tatiana Aliulina"],"3–0",["Əzim Poladxanov","Nurlan Paşayev"]],["12331",["Əli Heydərli","Akif Zeynalov"],"1–3",["Qadir İbrahimov","Əzim Poladxanov"]],["12332",["Əli Heydərli","Tatiana Aliulina"],"2–3",["Nurlan Paşayev","Qadir İbrahimov"]],["12333",["Akif Zeynalov"],"0–3",["Nurlan Paşayev"]],["12334",["Əli Heydərli"],"3–1",["Əzim Poladxanov"]],["12335",["Tatiana Aliulina"],"3–1",["Qadir İbrahimov"]]]}
+    ]
+  },
+  {
+    "id":252,"name":"Komanda liqası 2024","players":50,"prize":["1500 AZN"],"start":"19.01.2024","end":"29.04.2024",
+    "standings": [
+      {"name":"Kapital","points":18,"record":["8","2","57","33"],"roster":[["Tərlan Adıgözəlov","18"],["Fikrət Paşayev","34"],["Elşad Vahidov","98"],["İlham Hüseynov","143"],["Qadir İbrahimov","460"]]},
+      {"name":"Xəzri N1","points":18,"record":["8","2","56","34"],"roster":[["Samir Həsənov","100"],["Zakir Aslanov","138"],["Vaqif Mamedov","538"],["Zaur Mikayılov","611"]]},
+      {"name":"Ata","points":17,"record":["7","3","54","36"],"roster":[["Samir İsgəndərov","16"],["Rahib Səfərəliyev","17"],["Mahir Cəbiyev","19"],["Elçin Mustafayev","22"],["İsmayıl Mirzəliyev","198"]]},
+      {"name":"Xəzri 22","points":17,"record":["7","3","45","39"],"roster":[["Rəhim Hüseynov","25"],["Zabit Bağırov","49"],["Əli Heydərli","99"],["Samit Hüseynov","101"]]},
+      {"name":"BTTC N1","points":16,"record":["6","4","48","42"],"roster":[["Xəqani Abbasov","66"],["Əlixan Əlizadə","7"],["Yusif Almazağazadə","5"],["Məmmədağa Rüstəmov","37"],["Aqil Həsənov","612"]]},
+      {"name":"Əxi","points":15,"record":["5","5","46","44"],"roster":[["Orxan Əliyev","8"],["Erhan Əliyev","14"],["Etibar Yunusov","20"]]},
+      {"name":"Zloy","points":14,"record":["4","6","42","42"],"roster":[["İlqar Həsənov","13"],["Azad Cəfərov","46"],["Oskar Məhərrəmov","144"]]},
+      {"name":"Şirvan","points":14,"record":["4","6","40","50"],"roster":[["Məzahir Həsənov","4"],["Nurlan Paşayev","23"],["Əzim Poladxanov","161"],["Qulu Quliyev","223"]]},
+      {"name":"FAN","points":13,"record":["3","7","42","42"],"roster":[["Faiq Bağırov","10"],["Akif Zeynalov","33"],["Natiq Zakirov","142"]]},
+      {"name":"Zaqatala-Balakən","points":11,"record":["1","9","20","64"],"roster":[["Vüqar İbadov","105"],["Kazım İmanov","36"],["Şamil Emçiyev","109"],["Zəka Emçiyev","107"],["Süleyman Süleymanov","104"],["İlqar Abdullayev","606"]]},
+      {"name":"Təhsil","points":8,"record":["2","8","21","45"],"roster":[["Mahir Şıxəliyev","12"],["Əşrəf Səfərov","15"],["Ülvi Hacıyev","455"]]}
+    ],
+    "fixtures": [
+      {"date":"28 Feb. 2024","home":"BTTC N1","away":"FAN","score":"5–4","matches":[]},
+      {"date":"28 Feb. 2024","home":"Kapital","away":"Zloy","score":"7–2","matches":[]},
+      {"date":"24 Feb. 2024","home":"BTTC N1","away":"Şirvan","score":"7–2","matches":[]},
+      {"date":"23 Feb. 2024","home":"Əxi","away":"FAN","score":"5–4","matches":[]},
+      {"date":"23 Feb. 2024","home":"Şirvan","away":"Xəzri 22","score":"5–4","matches":[]}
+    ]
+  },
+  {
+    "id":71,"name":"Komanda liqası 2022 #2","players":33,"prize":["2200 AZN","1100 AZN","660 AZN","440 AZN"],"start":"30.04.2022","end":"31.07.2022",
+    "standings": [
+      {"name":"VİTTA","points":19,"record":["9","1","50","32"],"roster":[["Yaşar Mövlanov","41"],["Zabit Bağırov","49"],["Teymur Hüseynov","175"]]},
+      {"name":"XƏZRİ","points":18,"record":["8","2","46","28"],"roster":[["Əli Heydərli","99"],["Samir Həsənov","100"],["Samit Hüseynov","101"],["Zakir Aslanov","138"]]},
+      {"name":"ZİRVƏ","points":16,"record":["6","4","50","40"],"roster":[["Elşad Vahidov","98"],["İlham Hüseynov","143"],["Əzim Poladxanov","161"],["Muxtar Ağazadə","174"]]},
+      {"name":"KOMANDOS","points":16,"record":["6","4","47","43"],"roster":[["İlkin Mustafayev","6"],["Rasim Axundov","27"],["Əfqan Əliyev","35"],["Faiq Bağırov","10"],["Eldar Alkov","24"]]},
+      {"name":"ŞANSON","points":16,"record":["6","4","40","42"],"roster":[["Məzahir Həsənov","4"],["Tərlan Adıgözəlov","18"],["Fikrət Paşayev","34"]]},
+      {"name":"BTTC","points":15,"record":["5","5","39","35"],"roster":[["Əlixan Əlizadə","7"],["Mahir Şıxəliyev","12"],["Yusif Almazağazadə","5"],["Firdovsi Kərimov","32"]]},
+      {"name":"BİLGƏH","points":15,"record":["5","5","35","39"],"roster":[["Orxan Əliyev","8"],["Erhan Əliyev","14"],["Əşrəf Səfərov","15"]]},
+      {"name":"DİKTATOR","points":14,"record":["4","6","39","43"],"roster":[["Coşqun İsgəndərov","72"],["Azad Cəfərov","46"],["Mahir Cəbiyev","19"],["Çingiz Nadirov","40"],["Cəsarət Şıxnəbiyev","9"]]},
+      {"name":"UĞUR","points":13,"record":["4","6","28","38"],"roster":[["Oskar Məhərrəmov","144"],["Rəhim Hüseynov","25"],["Akif Talıbov","29"],["Məmmədağa Rüstəmov","37"]]},
+      {"name":"TRİO + 1","points":8,"record":["2","8","20","30"],"roster":[["İlqar Həsənov","13"],["Etibar Yunusov","20"],["Cəmil Şıxlinski","21"],["Burxan Salam","176"]]},
+      {"name":"REHAU","points":2,"record":["0","10","5","29"],"roster":[["Samir İsgəndərov","16"],["Elçin Mustafayev","22"],["Rahib Səfərəliyev","17"],["Ruhin Kərimov","38"],["Murat Asıliskender","218"]]}
+    ],
+    "fixtures": [
+      {"date":"31 Jul. 2022","home":"XƏZRİ","away":"BTTC","score":"6–3","matches":[["4376",["Samir Həsənov"],"3–2",["Əlixan Əlizadə"]],["4377",["Akif Zeynalov"],"3–1",["Yusif Almazağazadə"]],["4378",["Natiq Zakirov"],"1–3",["Firdovsi Kərimov"]],["4379",["Samir Həsənov"],"1–3",["Yusif Almazağazadə"]],["4380",["Natiq Zakirov"],"3–1",["Əlixan Əlizadə"]],["4381",["Akif Zeynalov"],"3–2",["Firdovsi Kərimov"]],["4382",["Natiq Zakirov"],"1–3",["Yusif Almazağazadə"]],["4383",["Samir Həsənov"],"3–1",["Firdovsi Kərimov"]],["4384",["Akif Zeynalov","Samir Həsənov"],"3–1",["Əlixan Əlizadə","Yusif Almazağazadə"]]]},
+      {"date":"30 Jul. 2022","home":"BTTC","away":"BİLGƏH","score":"7–2","matches":[["4367",["Yusif Almazağazadə"],"3–0",["Orxan Əliyev"]],["4368",["Əlixan Əlizadə"],"1–3",["Əşrəf Səfərov"]],["4369",["Firdovsi Kərimov"],"3–0",["Erhan Əliyev"]],["4370",["Yusif Almazağazadə"],"3–0",["Əşrəf Səfərov"]],["4371",["Firdovsi Kərimov"],"3–0",["Orxan Əliyev"]],["4372",["Əlixan Əlizadə"],"3–0",["Erhan Əliyev"]],["4373",["Firdovsi Kərimov"],"0–3",["Əşrəf Səfərov"]],["4374",["Yusif Almazağazadə"],"3–0",["Erhan Əliyev"]],["4375",["Əlixan Əlizadə","Yusif Almazağazadə"],"3–0",["Orxan Əliyev","Erhan Əliyev"]]]},
+      {"date":"30 Jul. 2022","home":"BTTC","away":"ŞANSON","score":"7–2","matches":[["4358",["Əlixan Əlizadə"],"0–3",["Tərlan Adıgözəlov"]],["4359",["Yusif Almazağazadə"],"3–1",["Fikrət Paşayev"]],["4360",["Firdovsi Kərimov"],"3–1",["Məzahir Həsənov"]],["4361",["Yusif Almazağazadə"],"3–0",["Tərlan Adıgözəlov"]],["4362",["Əlixan Əlizadə"],"0–3",["Məzahir Həsənov"]],["4363",["Firdovsi Kərimov"],"3–0",["Fikrət Paşayev"]],["4364",["Yusif Almazağazadə"],"3–0",["Məzahir Həsənov"]],["4365",["Firdovsi Kərimov"],"3–2",["Tərlan Adıgözəlov"]],["4366",["Əlixan Əlizadə","Yusif Almazağazadə"],"3–0",["Fikrət Paşayev","Məzahir Həsənov"]]]},
+      {"date":"30 Jul. 2022","home":"ŞANSON","away":"XƏZRİ","score":"5–4","matches":[["4349",["Tərlan Adıgözəlov"],"0–3",["Zakir Aslanov"]],["4350",["Fikrət Paşayev"],"0–3",["Əli Heydərli"]],["4351",["Məzahir Həsənov"],"3–2",["Samir Həsənov"]],["4352",["Tərlan Adıgözəlov"],"2–3",["Əli Heydərli"]],["4353",["Məzahir Həsənov"],"3–1",["Zakir Aslanov"]],["4354",["Fikrət Paşayev"],"3–2",["Samir Həsənov"]],["4355",["Məzahir Həsənov"],"3–0",["Əli Heydərli"]],["4356",["Tərlan Adıgözəlov"],"1–3",["Samir Həsənov"]],["4357",["Fikrət Paşayev","Məzahir Həsənov"],"3–0",["Zakir Aslanov","Əli Heydərli"]]]},
+      {"date":"29 Jul. 2022","home":"XƏZRİ","away":"KOMANDOS","score":"7–2","matches":[["4342",["Zakir Aslanov"],"0–3",["Eldar Alkov"]],["4343",["Əli Heydərli"],"3–0",["İlkin Mustafayev"]],["4344",["Samir Həsənov"],"0–3",["Eldar Alkov"]],["4345",["Zakir Aslanov"],"3–2",["İlkin Mustafayev"]],["4346",["Samir Həsənov"],"3–2",["İlkin Mustafayev"]],["4347",["Əli Heydərli"],"3–2",["Eldar Alkov"]],["4348",["Zakir Aslanov","Əli Heydərli"],"3–2",["Eldar Alkov","İlkin Mustafayev"]]]}
+    ]
+  },
+  {
+    "id":32,"name":"Komanda liqası 2022 #1","players":34,"prize":["1000 AZN"],"start":"08.01.2022","end":"04.04.2022",
+    "standings": [
+      {"name":"BTTC 2","points":15,"record":["7","1","45","27"],"roster":[["Orxan Əliyev","8"],["İlqar Həsənov","13"],["Erhan Əliyev","14"]]},
+      {"name":"Xəzri","points":14,"record":["6","2","42","26"],"roster":[["Zakir Aslanov","138"],["Natiq Zakirov","142"],["Əli Heydərli","99"],["Samir Həsənov","100"],["Samit Hüseynov","101"],["Akif Talıbov","29"]]},
+      {"name":"Bravo","points":13,"record":["5","3","35","37"],"roster":[["Elşad Vahidov","98"],["Əşrəf Səfərov","15"],["Rasim Axundov","27"],["Zabit Bağırov","49"]]},
+      {"name":"Masazır","points":13,"record":["5","3","33","31"],"roster":[["Coşqun İsgəndərov","72"],["Rəhim Hüseynov","25"],["Məmmədağa Rüstəmov","37"]]},
+      {"name":"BTTC 1","points":12,"record":["4","4","40","32"],"roster":[["Cəsarət Şıxnəbiyev","9"],["Əlixan Əlizadə","7"],["Mahir Şıxəliyev","12"],["Yusif Almazağazadə","5"],["Anar Baxışov","55"]]},
+      {"name":"Təhsil","points":12,"record":["4","4","34","34"],"roster":[["Vüqar Hüseynov","131"],["Əlisafa Cəfərov","567"],["Faiq Bağırov","10"],["Firdovsi Kərimov","32"],["Məzahir Həsənov","4"]]},
+      {"name":"Zəfər","points":11,"record":["3","5","32","36"],"roster":[["Etibar Yunusov","20"],["İlkin Mustafayev","6"],["Rahib Səfərəliyev","17"],["Eldar Alkov","24"]]},
+      {"name":"Zaqatala - Balakən","points":9,"record":["1","7","26","42"],"roster":[["Vüqar İbadov","105"],["Samir Ramazanov","106"],["Süleyman Süleymanov","104"],["Zəka Emçiyev","107"],["Rövsən İbadov","108"],["Şamil Emçiyev","109"]]},
+      {"name":"TEST","points":4,"record":["1","7","13","35"],"roster":[["Samir İsgəndərov","16"],["Elçin Mustafayev","22"],["Tərlan Adıgözəlov","18"]]}
+    ],
+    "fixtures": [
+      {"date":"04 Apr. 2022","home":"Xəzri","away":"Masazır","score":"5–4","matches":[["2567",["Əli Heydərli"],"3–1",["Coşqun İsgəndərov"]],["2568",["Zakir Aslanov"],"2–3",["Rəhim Hüseynov"]],["2569",["Samir Həsənov"],"0–3",["Məmmədağa Rüstəmov"]],["2570",["Əli Heydərli"],"3–1",["Rəhim Hüseynov"]],["2571",["Samir Həsənov"],"3–0",["Coşqun İsgəndərov"]],["2572",["Zakir Aslanov"],"1–3",["Məmmədağa Rüstəmov"]],["2573",["Samir Həsənov"],"0–3",["Rəhim Hüseynov"]],["2574",["Əli Heydərli"],"3–0",["Məmmədağa Rüstəmov"]],["2575",["Zakir Aslanov","Əli Heydərli"],"3–1",["Coşqun İsgəndərov","Rəhim Hüseynov"]]]},
+      {"date":"31 Mar. 2022","home":"Xəzri","away":"Zaqatala - Balakən","score":"8–1","matches":[["2507",["Zakir Aslanov"],"3–1",["Süleyman Süleymanov"]],["2508",["Samir Həsənov"],"3–0",["Samir Ramazanov"]],["2509",["Əli Heydərli"],"3–0",["Qurban Orucov"]],["2510",["Samir Həsənov"],"3–0",["Süleyman Süleymanov"]],["2511",["Zakir Aslanov"],"3–0",["Qurban Orucov"]],["2512",["Əli Heydərli"],"3–1",["Samir Ramazanov"]],["2513",["Samir Həsənov"],"3–0",["Qurban Orucov"]],["2514",["Əli Heydərli"],"1–3",["Süleyman Süleymanov"]],["2515",["Zakir Aslanov","Əli Heydərli"],"3–1",["Süleyman Süleymanov","Samir Ramazanov"]]]},
+      {"date":"29 Mar. 2022","home":"BTTC 2","away":"BTTC 1","score":"5–4","matches":[["2453",["İlqar Həsənov"],"3–0",["Əlixan Əlizadə"]],["2454",["Orxan Əliyev"],"1–3",["Yusif Almazağazadə"]],["2455",["Erhan Əliyev"],"3–1",["Mahir Şıxəliyev"]],["2456",["İlqar Həsənov"],"3–0",["Yusif Almazağazadə"]],["2457",["Orxan Əliyev"],"3–0",["Əlixan Əlizadə"]],["2458",["Orxan Əliyev"],"0–3",["Mahir Şıxəliyev"]],["2459",["Erhan Əliyev"],"0–3",["Yusif Almazağazadə"]],["2460",["İlqar Həsənov"],"3–0",["Mahir Şıxəliyev"]],["2461",["İlqar Həsənov","Erhan Əliyev"],"0–3",["Əlixan Əlizadə","Mahir Şıxəliyev"]]]},
+      {"date":"18 Mar. 2022","home":"Təhsil","away":"Xəzri","score":"5–4","matches":[["2325",["Firdovsi Kərimov"],"2–3",["Zakir Aslanov"]],["2326",["Faiq Bağırov"],"0–3",["Samir Həsənov"]],["2327",["Məzahir Həsənov"],"3–2",["Əli Heydərli"]],["2328",["Firdovsi Kərimov"],"3–1",["Samir Həsənov"]],["2329",["Məzahir Həsənov"],"3–1",["Zakir Aslanov"]],["2330",["Faiq Bağırov"],"0–3",["Əli Heydərli"]],["2331",["Məzahir Həsənov"],"3–0",["Samir Həsənov"]],["2332",["Firdovsi Kərimov"],"1–3",["Əli Heydərli"]],["2333",["Məzahir Həsənov","Faiq Bağırov"],"3–2",["Zakir Aslanov","Əli Heydərli"]]]},
+      {"date":"14 Mar. 2022","home":"Xəzri","away":"Bravo","score":"5–4","matches":[["2274",["Zakir Aslanov"],"3–2",["Rasim Axundov"]],["2275",["Əli Heydərli"],"2–3",["Zabit Bağırov"]],["2276",["Samir Həsənov"],"2–3",["Əşrəf Səfərov"]],["2277",["Əli Heydərli"],"3–0",["Rasim Axundov"]],["2278",["Zakir Aslanov"],"0–3",["Əşrəf Səfərov"]],["2279",["Samir Həsənov"],"3–0",["Zabit Bağırov"]],["2280",["Əli Heydərli"],"3–1",["Əşrəf Səfərov"]],["2281",["Samir Həsənov"],"3–2",["Rasim Axundov"]],["2282",["Zakir Aslanov","Əli Heydərli"],"1–3",["Zabit Bağırov","Əşrəf Səfərov"]]]}
+    ]
+  }
+]
+</script>
+<script>
+  const site = 'https://www.tabletennis.az';
+  const seasons = JSON.parse(document.querySelector('#league-snapshot').textContent);
+  const variants = { A: 'Browse seasons', B: 'Standings first', C: 'Results first' };
+  const aboutVariants = { A: 'Summary + website', B: 'Description + shortcuts', C: 'Photo gallery' };
+  const aboutExtras = {
+    260: {
+      description: 'Dördüncü komanda liqasında 11 komanda iştirak edib. Yarış təxminən 50 həvəskar və veteran oyunçunu bir araya gətirib.',
+      photos: ['7262f800-2ec3-4a9f-94eb-b123b88bc348.jpeg', 'b7a47d6d-a9e9-4c69-a009-6942672e7bc8.jpeg', 'f28bfda1-84ca-4517-b4d8-96096a13a8ac.jpeg'],
+      gallery: '/images/event/260'
+    },
+    252: {
+      description: 'Baku Table Tennis Club bu komanda yarışını həvəskar və veteran oyunçular üçün təşkil edib. Mövsümdə 11 komanda yarışıb.',
+      photos: ['cfde13b8-9a68-4f6c-a031-a013639e197e.jpeg'],
+      video: 'https://www.youtube.com/@bakutabletennisclub917'
+    },
+    71: { photos: ['349.jpg'] },
+    32: { photos: ['413736e2-0805-478c-8db9-cb4565ac752a.jpeg'], gallery: '/images/event/32' }
+  };
+  const content = document.querySelector('#content');
+  const toolbar = document.querySelector('#toolbar');
+  const title = document.querySelector('#title');
+  const nav = document.querySelector('#nav');
+  const menu = document.querySelector('#menu');
+  const drawer = document.querySelector('#drawer-layer');
+  const escape = value => String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+  const externalUrl = (url, label) => `<a href="${escape(url)}" target="_blank" rel="noopener">${label}</a>`;
+  const external = (path, label) => externalUrl(site + path, label);
+  const button = (action, label, classes = 'action', value = '') =>
+    `<button type="button" class="${classes}" data-action="${action}" data-value="${escape(value)}">${label}</button>`;
+  const contentScreen = () => ({ kind: 'home' });
+  const params = new URL(location.href).searchParams;
+  const startInAbout = params.has('about') || !params.has('variant');
+  let variant = params.get('variant')?.toUpperCase();
+  if (!Object.hasOwn(variants, variant) || startInAbout) variant = 'B';
+  let aboutVariant = params.get('about')?.toUpperCase();
+  if (!Object.hasOwn(aboutVariants, aboutVariant)) aboutVariant = 'A';
+  const initialSeason = seasons.findIndex(season => String(season.id) === params.get('season'));
+  let seasonIndex = initialSeason >= 0 ? initialSeason : (startInAbout ? 1 : 0);
+  let expandedTeam = -1;
+  let screen = startInAbout ? { kind: 'about' } : contentScreen();
+  let trail = startInAbout ? [{ screen: contentScreen(), scroll: 0 }] : [];
+
+  function league() {
+    return seasons[seasonIndex];
+  }
+
+  function picker() {
+    return `<label class="picker">Mövsüm
+      <select>${seasons.map((season, index) =>
+        `<option value="${index}" ${index === seasonIndex ? 'selected' : ''}>${escape(season.name)}</option>`).join('')}
+      </select></label>`;
+  }
+
+  function tabs(active) {
+    return `<div class="tabs" aria-label="Liqanın bölmələri">${[
+      ['standings', 'Sıralama'], ['results', 'Nəticələr'], ['about', 'Haqqında']
+    ].map(([key, label]) => `<button type="button" data-action="tab" data-value="${key}"
+      aria-pressed="${active === key}">${label}</button>`).join('')}</div>`;
+  }
+
+  function fixtureTools(includeAbout) {
+    return `<div class="action-row">
+      ${button('upcoming', 'Növbəti matçlar')}
+      ${includeAbout ? button('about', 'Liqa haqqında') : ''}
+    </div>`;
+  }
+
+  function sampleLabel() {
+    return '<p class="meta">Prototip · nəticələrdən nümunələr</p>';
+  }
+
+  function roster(team) {
+    return `<ul class="roster">${team.roster.map(([name, id]) =>
+      `<li>${external('/players/' + id, escape(name) + ' ↗')}</li>`).join('')}</ul>`;
+  }
+
+  function teamCards() {
+    return `<div class="list">${league().standings.map((team, index) => button('team',
+      `<strong>${escape(team.name)}</strong><span class="points">${team.points} xal</span><span class="chevron" aria-hidden="true">›</span>`,
+      'card click-card team-card', index)).join('')}</div>`;
+  }
+
+  function standingsTable() {
+    return `<div class="table-wrap"><table>
+      <caption>Liqa sıralaması</caption>
+      <thead><tr><th scope="col">Komanda</th><th scope="col">Xal</th><th scope="col" colspan="2">Görüş</th>
+        <th scope="col" colspan="2">Oyun</th></tr>
+        <tr><th scope="col"></th><th scope="col"></th><th scope="col" aria-label="Görüş qələbəsi">Q</th>
+        <th scope="col" aria-label="Görüş məğlubiyyəti">M</th><th scope="col" aria-label="Oyun qələbəsi">Q</th>
+        <th scope="col" aria-label="Oyun məğlubiyyəti">M</th></tr></thead>
+      <tbody>${league().standings.map((team, index) => `<tr>
+        <th class="table-team" scope="row"><button type="button" data-action="expand-team" data-value="${index}"
+          aria-expanded="${index === expandedTeam}" aria-controls="roster-${index}">${escape(team.name)}
+          <span aria-hidden="true">${index === expandedTeam ? '▴' : '▾'}</span></button></th>
+        <td class="points">${team.points}</td>${team.record.map(value => `<td>${escape(value)}</td>`).join('')}</tr>
+        <tr class="roster-row" id="roster-${index}" ${index === expandedTeam ? '' : 'hidden'}>
+          <td colspan="6">${roster(team)}</td></tr>`).join('')}</tbody>
+    </table></div><p class="table-help">Q · Qələbə &nbsp; M · Məğlubiyyət</p>`;
+  }
+
+  function matchRows(fixture) {
+    if (!fixture.matches.length) {
+      return '<p class="empty">Bu görüş üçün fərdi matçlar göstərilmir.</p>';
+    }
+    return `<ul class="match-list">${fixture.matches.map(([id, home, score, away]) => `<li>
+      ${external('/matches/' + id, `<span class="match-type">${home.length > 1 ? 'Qoşa' : 'Şəxsi'} matç ↗</span>
+        <span class="match-score"><span>${home.map(escape).join('<br>')}</span>
+        <strong class="score">${escape(score)}</strong><span>${away.map(escape).join('<br>')}</span></span>`)}
+    </li>`).join('')}</ul>`;
+  }
+
+  function fixtureScore(fixture) {
+    return `<span class="fixture-score"><span>${escape(fixture.home)}</span>
+      <strong class="score">${escape(fixture.score)}</strong><span>${escape(fixture.away)}</span></span>`;
+  }
+
+  function fixtures(inline) {
+    let lastDate;
+    return sampleLabel() + league().fixtures.map((fixture, index) => {
+      const dateHeading = fixture.date === lastDate ? '' : `<h3 class="date">${escape(fixture.date)}</h3>`;
+      lastDate = fixture.date;
+      const count = fixture.matches.length;
+      const summary = fixtureScore(fixture) + `<span class="meta">${count ? count + ' fərdi matç' : 'Komanda nəticəsi'}</span>`;
+      const entry = inline
+        ? `<details><summary>${summary}</summary>${matchRows(fixture)}</details>`
+        : button('fixture', summary, 'click-card fixture-open', index);
+      return dateHeading + `<article class="card fixture">${entry}</article>`;
+    }).join('');
+  }
+
+  function stats(items) {
+    return `<dl class="stats">${items.map(([label, value]) =>
+      `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>`;
+  }
+
+  function aboutFacts(season) {
+    const [total, ...prizes] = season.prize;
+    const prizeLabels = ['1-ci yer', '2-ci yer', '3-cü yer'];
+    return {
+      season: [['Başlama tarixi', season.start], ['Bitmə tarixi', season.end], ['Oyunçu sayı', season.players], ['Status', 'Bitib']],
+      prize: [['Ümumi mükafat', total], ...prizes.map((value, index) => [prizeLabels[index], value])]
+    };
+  }
+
+  function venue() {
+    return '<strong>Baku Table Tennis Club</strong><p class="meta">Bakı, Tbilisi pr. 12</p>';
+  }
+
+  function infoCard(label, body) {
+    return `<section class="card about-section"><h3>${label}</h3>${body}</section>`;
+  }
+
+  function aboutRows(items) {
+    return `<dl class="about-rows">${items.filter(([, value]) => value).map(([label, value]) =>
+      `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>`;
+  }
+
+  function aboutSummary(season, facts) {
+    return `<div class="card about-facts">${stats([...facts.season, ...facts.prize].filter(([, value]) => value))}
+      <div class="about-section about-venue"><h3>Keçirilmə yeri</h3>${venue()}</div></div>
+      <div class="source-actions">${external('/events/' + season.id, 'Liqanın saytdakı səhifəsi ↗')}</div>`;
+  }
+
+  function aboutDescription(season, facts, extras) {
+    const media = [
+      extras.photos?.length ? external(extras.gallery || '/events/' + season.id, 'Şəkillərə saytda bax ↗') : '',
+      extras.video ? externalUrl(extras.video, 'YouTube-da aç ↗') : ''
+    ].filter(Boolean);
+    return (extras.description ? infoCard('Mövsüm haqqında', `<p>${escape(extras.description)}</p>`) : '')
+      + infoCard('Mövsüm məlumatları', aboutRows(facts.season))
+      + infoCard('Mükafatlar', aboutRows(facts.prize))
+      + infoCard('Keçirilmə yeri', venue())
+      + (media.length ? infoCard('Şəkillər və video', `<div class="about-links">${media.join('')}</div>`) : '')
+      + `<div class="source-actions">${external('/events/' + season.id, 'Liqanın saytdakı səhifəsi ↗')}</div>`;
+  }
+
+  function photoUrl(file) {
+    return 'https://tabletennis.az/uploads/' + file;
+  }
+
+  function aboutGallery(season, facts, extras) {
+    const photos = (extras.photos || []).map((file, index) => button('photo',
+      `<img src="${photoUrl(file)}" alt="Liqadan şəkil ${index + 1}">`, 'photo-preview', index));
+    const gallery = photos.length ? infoCard('Liqadan şəkillər', `<div class="photo-grid">${photos.join('')}</div>
+      ${extras.gallery ? `<div class="source-actions">${external(extras.gallery, 'Bütün şəkillər saytda ↗')}</div>` : ''}`) : '';
+    const video = extras.video ? infoCard('Video', `<div class="source-actions">${externalUrl(extras.video, 'YouTube-da aç ↗')}</div>`) : '';
+    return gallery + video + aboutSummary(season, facts)
+      + `<dialog class="photo-dialog" aria-label="Liqadan şəkil">
+        <img alt="Liqadan şəkil"><form method="dialog"><button class="action">Bağla</button></form>
+      </dialog>`;
+  }
+
+  function about() {
+    const season = league();
+    const view = { A: aboutSummary, B: aboutDescription, C: aboutGallery }[aboutVariant];
+    return `<h3 class="about-season">${escape(season.name)}</h3>${view(season, aboutFacts(season), aboutExtras[season.id] || {})}`;
+  }
+
+  function variantA() {
+    return `<h3 class="section-title">Bitmiş liqalar</h3><div class="list">${seasons.map((season, index) =>
+      button('season', `<span><strong>${escape(season.name)}</strong>
+      <span class="meta">${season.players} oyunçu · ${escape(season.prize[0])}</span></span>
+      <span class="chevron" aria-hidden="true">›</span>`, 'card click-card', index)).join('')}</div>`;
+  }
+
+  function variantB() {
+    return picker() + `<div class="action-row">${button('results', 'Nəticələr')}${button('about', 'Liqa haqqında')}</div>`
+      + standingsTable();
+  }
+
+  function variantC() {
+    return picker() + `<div class="action-row">
+      ${button('standings', 'Sıralama')}${button('upcoming', 'Növbəti matçlar')}${button('about', 'Haqqında')}
+      </div>` + fixtures(true);
+  }
+
+  function leagueScreen() {
+    const active = screen.tab;
+    const season = league();
+    const summary = `<div class="card summary-card"><strong>${escape(season.name)}</strong>
+      <p class="meta">${escape(season.start)} – ${escape(season.end)} · Bitib</p></div>`;
+    const panels = { standings: teamCards, results: () => fixtureTools(false) + fixtures(false), about };
+    return summary + tabs(active) + panels[active]();
+  }
+
+  function teamScreen() {
+    const team = league().standings[screen.index];
+    return `<div class="card summary-card">${stats([
+      ['Xal', team.points], ['Komanda görüşləri · Q / M', team.record.slice(0, 2).join(' / ')],
+      ['Fərdi oyunlar · Q / M', team.record.slice(2).join(' / ')]
+    ])}</div><h3 class="section-title">Heyət</h3><div class="card summary-card">${roster(team)}</div>`;
+  }
+
+  function fixtureScreen() {
+    const fixture = league().fixtures[screen.index];
+    return `<p class="date">${escape(fixture.date)}</p>
+      <article class="card fixture">
+        <div class="summary-card">${fixtureScore(fixture)}</div>
+        ${matchRows(fixture)}
+      </article>`;
+  }
+
+  function viewingAbout() {
+    return screen.kind === 'about' || (screen.kind === 'league' && screen.tab === 'about');
+  }
+
+  function render() {
+    const pages = {
+      home: ['Liqalar', { A: variantA, B: variantB, C: variantC }[variant]],
+      league: ['Liqa', leagueScreen],
+      standings: ['Liqa sıralaması', () => teamCards()],
+      results: ['Liqa nəticələri', () => fixtureTools(true) + fixtures(false)],
+      about: ['Liqa haqqında', about],
+      upcoming: ['Növbəti matçlar', () => '<p class="card empty">Planlaşdırılmış matçlar mövcud deyil.</p>'],
+      team: [league().standings[screen.index]?.name, teamScreen],
+      fixture: ['Komanda görüşü', fixtureScreen]
+    };
+    const [heading, page] = pages[screen.kind];
+    title.textContent = heading;
+    content.innerHTML = page();
+    content.scrollTop = 0;
+    const home = screen.kind === 'home';
+    nav.textContent = home ? '☰' : '‹';
+    nav.setAttribute('aria-label', home ? 'Menyu' : 'Geri');
+    menu.hidden = home;
+    const aboutMode = viewingAbout();
+    document.querySelector('#about-notes').hidden = !aboutMode;
+    document.querySelector('#navigation-notes').hidden = aboutMode;
+    document.querySelector('#variant-label').textContent = aboutMode
+      ? `${aboutVariant} · ${aboutVariants[aboutVariant]}` : `${variant} · ${variants[variant]}`;
+    document.querySelectorAll('[data-variant]').forEach(control =>
+      control.setAttribute('aria-pressed', control.dataset.variant === variant));
+    document.querySelectorAll('[data-about-variant]').forEach(control =>
+      control.setAttribute('aria-pressed', control.dataset.aboutVariant === aboutVariant));
+  }
+
+  function open(next) {
+    trail.push({ screen, scroll: content.scrollTop });
+    screen = next;
+    render();
+    title.focus();
+  }
+
+  function goBack() {
+    const previous = trail.pop();
+    if (!previous) return;
+    screen = previous.screen;
+    render();
+    content.scrollTop = previous.scroll;
+    title.focus();
+  }
+
+  function home() {
+    screen = contentScreen();
+    trail = [];
+    render();
+  }
+
+  function showMenu(opened) {
+    drawer.hidden = !opened;
+    toolbar.inert = opened;
+    content.inert = opened;
+    if (opened) drawer.querySelector('[data-action="home"]').focus();
+    else (menu.hidden ? nav : menu).focus();
+  }
+
+  function changeVariant(next) {
+    variant = next;
+    const url = new URL(location.href);
+    url.searchParams.set('variant', variant);
+    url.searchParams.delete('about');
+    history.replaceState(null, '', url);
+    if (!drawer.hidden) showMenu(false);
+    home();
+  }
+
+  function changeAboutVariant(next) {
+    aboutVariant = next;
+    const url = new URL(location.href);
+    url.searchParams.set('about', aboutVariant);
+    url.searchParams.set('season', league().id);
+    history.replaceState(null, '', url);
+    render();
+  }
+
+  function cycle(offset) {
+    const aboutMode = viewingAbout();
+    const keys = Object.keys(aboutMode ? aboutVariants : variants);
+    const current = aboutMode ? aboutVariant : variant;
+    const next = keys[(keys.indexOf(current) + offset + keys.length) % keys.length];
+    if (aboutMode) changeAboutVariant(next);
+    else changeVariant(next);
+  }
+
+  nav.addEventListener('click', () => screen.kind === 'home' ? showMenu(true) : goBack());
+  menu.addEventListener('click', () => showMenu(true));
+  content.addEventListener('change', event => {
+    if (event.target.tagName !== 'SELECT') return;
+    seasonIndex = Number(event.target.value);
+    expandedTeam = -1;
+    render();
+    content.querySelector('select').focus();
+  });
+  document.addEventListener('click', event => {
+    const variantControl = event.target.closest('[data-variant]');
+    if (variantControl) changeVariant(variantControl.dataset.variant);
+    const aboutControl = event.target.closest('[data-about-variant]');
+    if (aboutControl) changeAboutVariant(aboutControl.dataset.aboutVariant);
+    const control = event.target.closest('[data-action]');
+    if (!control) return;
+    const { action, value } = control.dataset;
+    switch (action) {
+      case 'home':
+        showMenu(false);
+        home();
+        break;
+      case 'close-menu':
+        showMenu(false);
+        break;
+      case 'season':
+        seasonIndex = Number(value);
+        open({ kind: 'league', tab: 'standings' });
+        break;
+      case 'tab':
+        screen.tab = value;
+        render();
+        content.querySelector('[data-value="' + value + '"]').focus();
+        break;
+      case 'expand-team': {
+        expandedTeam = expandedTeam === Number(value) ? -1 : Number(value);
+        const scroll = content.scrollTop;
+        render();
+        content.querySelector('[data-value="' + value + '"]').focus({ preventScroll: true });
+        content.scrollTop = scroll;
+        break;
+      }
+      case 'team':
+      case 'fixture':
+        open({ kind: action, index: Number(value) });
+        break;
+      case 'photo': {
+        const dialog = content.querySelector('dialog');
+        dialog.querySelector('img').src = photoUrl(aboutExtras[league().id].photos[Number(value)]);
+        dialog.showModal();
+        break;
+      }
+      default:
+        open({ kind: action });
+    }
+  });
+  document.querySelector('#previous').addEventListener('click', () => cycle(-1));
+  document.querySelector('#next').addEventListener('click', () => cycle(1));
+  document.addEventListener('keydown', event => {
+    if (content.querySelector('dialog[open]')) return;
+    if (event.key === 'Escape' && !drawer.hidden) {
+      showMenu(false);
+      return;
+    }
+    if (event.target.closest('input, select, textarea, [contenteditable]')) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      cycle(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+  });
+  render();
+</script>
+</body>
+</html>

@@ -17,6 +17,7 @@ JOURNEYS = {
     'doubles-profile': 'DoublesProfileDeviceTest',
     'native-acceptance': 'NativeAcceptanceDeviceTest',
     'head-to-head': 'HeadToHeadDeviceTest',
+    'leagues': 'LeagueDeviceTest',
 }
 CONFIGURATIONS = {
     'light': 'Standard light, 412×891, 100% text',
