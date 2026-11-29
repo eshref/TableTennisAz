@@ -20,10 +20,13 @@ final class LeagueAboutSource {
     record Information(String start, String end, String playerCount, String totalPrize,
                        ArrayList<PlacementPrize> placementPrizes, String descriptionHtml,
                        String venue, String address, LeagueGallerySource.Publication photos) implements Serializable {}
+    record Snapshot(Information information, ArrayList<LeagueMedia> media) implements Serializable {
+        private static final long serialVersionUID = 1L;
+    }
 
     LeagueAboutSource(WebsiteClient website) { this.website = website; }
 
-    Information load(long seasonId) throws IOException {
+    Snapshot load(long seasonId) throws IOException {
         var page = Jsoup.parse(website.get("/events/" + seasonId));
         Element header = page.selectFirst("#center > .tournament-block > .tournament-head-info");
         if (text(header, "> .tournament-title").isEmpty()) throw new IOException("Missing league information");
@@ -44,11 +47,12 @@ final class LeagueAboutSource {
 
         Element description = page.selectFirst("#center > .post:has(> .post-header:matchesOwn((?iu)^Haqqında$)) > .post-body");
         Element venue = page.selectFirst("#center > .location-div > .location");
-        return new Information(text(header, "> .tournament-start-date > span:nth-child(2)"),
+        var information = new Information(text(header, "> .tournament-start-date > span:nth-child(2)"),
                 text(header, "> .tournament-end-date > span:nth-child(2)"),
                 text(header, "> .tournament-player-count > span:nth-child(2)"),
                 totalPrize, prizes, descriptionHtml(description), text(venue, "> .location-name"),
                 text(venue, "> .address"), new LeagueGallerySource(website).publication(page, seasonId));
+        return new Snapshot(information, LeagueMedia.publishedOn(page));
     }
 
     private String descriptionHtml(Element description) throws IOException {

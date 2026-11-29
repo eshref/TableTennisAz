@@ -1,6 +1,7 @@
 package az.tabletennis;
 
 import static az.tabletennis.LeagueFixtures.FIRST_THUMBNAIL;
+import static az.tabletennis.LeagueFixtures.CHANNEL_2024;
 import static az.tabletennis.LeagueFixtures.GALLERY_2025;
 import static az.tabletennis.LeagueFixtures.HISTORICAL_PATH;
 import static az.tabletennis.LeagueFixtures.HISTORICAL_SEASON;
@@ -13,6 +14,7 @@ import static az.tabletennis.LeagueFixtures.MIXED_FIXTURE;
 import static az.tabletennis.LeagueFixtures.RESULTS_2025;
 import static az.tabletennis.LeagueFixtures.RESULTS_2026;
 import static az.tabletennis.LeagueFixtures.ROSTER_PLAYER;
+import static az.tabletennis.LeagueFixtures.SEASON_2024;
 import static az.tabletennis.LeagueFixtures.UNAVAILABLE_PHOTO;
 import static az.tabletennis.LeagueFixtures.UNAVAILABLE_THUMBNAIL;
 import static az.tabletennis.LeagueFixtures.UPCOMING_2025;
@@ -39,16 +41,22 @@ import android.graphics.drawable.BitmapDrawable;
 import android.os.SystemClock;
 import android.util.AtomicFile;
 import android.view.View;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
 import android.widget.ImageView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
@@ -92,6 +100,8 @@ public class LeagueDeviceTest {
                 // assert
                 awaitText("12.01.2026");
                 onView(withText(R.string.league_photos)).check(doesNotExist());
+                onView(withText(R.string.league_watch_video)).check(doesNotExist());
+                onView(withText(R.string.league_youtube_channel)).check(doesNotExist());
                 capture("league-about-no-photos");
 
                 // act
@@ -175,6 +185,39 @@ public class LeagueDeviceTest {
                 capture("league-about-venue");
 
                 // act
+                onView(withText("Videoya bax 1")).perform(scrollTo(), click());
+
+                // assert
+                onView(withText(R.string.league_video)).check(matches(isDisplayed()));
+                onView(withText(HISTORICAL_SEASON)).check(matches(isDisplayed()));
+                awaitMediaPage("League clip fixture");
+                capture("league-video-player");
+
+                // act
+                pressBack();
+
+                // assert
+                onView(withText(R.string.league_about)).check(matches(isDisplayed()));
+                onView(withText("Videoya bax 1")).check(matches(isDisplayed()));
+
+                // act
+                onView(withText("Videoya bax 2")).perform(scrollTo(), click());
+
+                // assert
+                onView(withText(R.string.league_video)).check(matches(isDisplayed()));
+                awaitView(allOf(withText(R.string.league_video_unavailable), isDisplayed()));
+                onView(withText(R.string.league_video_unavailable)).check(matches(isDisplayed()));
+                capture("league-video-unavailable");
+
+                // act
+                onView(withContentDescription(R.string.back)).perform(click());
+
+                // assert
+                onView(withText(R.string.league_about)).check(matches(isDisplayed()));
+                onView(withText("Videoya bax 2")).check(matches(isDisplayed()));
+                capture("league-video-return");
+
+                // act
                 onView(withText(R.string.league_photos)).perform(scrollTo(), click());
                 awaitText("Daha çox yüklə");
                 onView(withText(R.string.load_more)).perform(scrollTo(), click());
@@ -226,8 +269,10 @@ public class LeagueDeviceTest {
 
                 // assert
                 onView(withText(R.string.league_about)).check(matches(isDisplayed()));
-                onView(withText(HISTORICAL_SEASON)).check(matches(isDisplayed()));
                 onView(withText(R.string.league_photos)).check(matches(isDisplayed()));
+
+                // act & assert
+                onView(withText(HISTORICAL_SEASON)).perform(scrollTo()).check(matches(isDisplayed()));
 
                 // act
                 pressBack();
@@ -314,6 +359,36 @@ public class LeagueDeviceTest {
                 onView(withText(R.string.league_results)).check(matches(isDisplayed()));
                 onView(withText(HISTORICAL_SEASON)).check(matches(isDisplayed()));
                 capture("league-schedule-return");
+
+                // act
+                pressBack();
+                onView(withId(R.id.league_season)).perform(scrollTo(), click());
+                onData(equalTo((Object) SEASON_2024)).inRoot(isDialog()).perform(click());
+                awaitText("BTTC N1");
+                onView(withText(R.string.league_about)).perform(scrollTo(), click());
+                awaitView(withText(R.string.league_youtube_channel));
+                onView(withText(R.string.league_youtube_channel)).perform(scrollTo(), click());
+
+                // assert
+                onView(withText(R.string.league_channel)).check(matches(isDisplayed()));
+                onView(withText(CHANNEL_2024)).check(matches(isDisplayed()));
+                onView(withText(SEASON_2024)).check(matches(isDisplayed()));
+                awaitMediaPage("Baku Table Tennis Club");
+                capture("league-channel-browser");
+
+                // act
+                pressBack();
+
+                // assert
+                onView(withText(R.string.league_about)).check(matches(isDisplayed()));
+                onView(withText(R.string.league_youtube_channel)).check(matches(isDisplayed()));
+                capture("league-channel-return");
+
+                // act
+                pressBack();
+
+                // assert
+                onView(withId(R.id.league_season)).check(matches(withText(SEASON_2024)));
             }
         }
     }
@@ -325,9 +400,10 @@ public class LeagueDeviceTest {
         new AtomicFile(new File(app.getFilesDir(), "saved-league-upcoming-260")).delete();
         new AtomicFile(new File(app.getFilesDir(), "saved-league-gallery-260")).delete();
         var pages = new HashMap<String, String>();
-        pages.put(INDEX_PATH, LeagueFixtures.index());
+        pages.put(INDEX_PATH, LeagueFixtures.indexIncluding2024());
         pages.put(LATEST_PATH, LeagueFixtures.latest());
-        pages.put(HISTORICAL_PATH, LeagueFixtures.historical());
+        pages.put(HISTORICAL_PATH, LeagueFixtures.seasonWithVideos("missingClip"));
+        pages.put("/events/252", LeagueFixtures.seasonWithChannel());
         pages.put(RESULTS_2025, LeagueFixtures.firstResults());
         pages.put(RESULTS_2026, LeagueFixtures.latestResults());
         pages.put(UPCOMING_2025, LeagueFixtures.upcomingFixtures());
@@ -362,6 +438,52 @@ public class LeagueDeviceTest {
             }
         });
         app.hostWebsiteFixtures(server);
+        app.fixtureLeagueMedia = url -> {
+            if (!"www.youtube.com".equals(url.getHost())) return null;
+            return switch (url.toString()) {
+                case CHANNEL_2024 -> mediaResponse("text/html", """
+                        <!doctype html><meta name="viewport" content="width=device-width">
+                        <h1>Baku Table Tennis Club</h1><p>@bakutabletennisclub917</p>
+                        """);
+                case "https://www.youtube.com/iframe_api" -> mediaResponse("text/javascript", """
+                        window.YT = { Player: function(id, options) {
+                          if (options.videoId === '%s') {
+                            document.getElementById(id).innerHTML = '<h1 style="color:white">League clip fixture</h1>';
+                            options.events.onReady();
+                          } else {
+                            options.events.onError({data: 100});
+                          }
+                        }};
+                        onYouTubeIframeAPIReady();
+                        """.formatted(LeagueFixtures.VIDEO_FIXTURE_ID));
+                default -> new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                        Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+            };
+        };
+    }
+
+    private WebResourceResponse mediaResponse(String type, String text) {
+        return new WebResourceResponse(type, "UTF-8",
+                new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private void awaitMediaPage(String expected) throws Exception {
+        long deadline = SystemClock.elapsedRealtime() + 15_000;
+        String visibleText;
+        do {
+            var text = new CompletableFuture<String>();
+            onView(withId(R.id.league_media_web)).check((view, missing) -> {
+                if (missing != null) throw missing;
+                ((WebView) view).evaluateJavascript("document.body && document.body.innerText", text::complete);
+            });
+            visibleText = text.get(3, TimeUnit.SECONDS);
+            if (visibleText.contains(expected)) {
+                onView(withId(R.id.league_media_web)).check(matches(isDisplayed()));
+                return;
+            }
+            SystemClock.sleep(100);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError("Expected " + expected + " on the media page. Found " + visibleText);
     }
 
     private void awaitText(String text) {

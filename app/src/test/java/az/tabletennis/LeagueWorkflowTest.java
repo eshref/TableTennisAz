@@ -22,6 +22,7 @@ import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
@@ -778,6 +779,102 @@ public class LeagueWorkflowTest extends ProductUiScenario {
                 .startsWith("Liqa turnirinin əsasnaməsi")
                 .contains("1. Turnirin məqsəd və vəzifələri:")
                 .endsWith("Stolüstü tennisi təbliğ etmək."));
+    }
+
+    @Test public void galleryEraCacheDiscoversThePublishedChannelAndBackRestoresTheSeason() throws Exception {
+        // arrange
+        website.put(INDEX_PATH, LeagueFixtures.indexIncluding2024());
+        website.put(LATEST_PATH, latest());
+        website.put("/events/252", LeagueFixtures.seasonWithChannel());
+        var app = (RankingsApplication) org.robolectric.RuntimeEnvironment.getApplication();
+        var information = new LeagueAboutSource.Information("19.01.2024", "", "50", "",
+                new ArrayList<>(), "", "", "", new LeagueGallerySource.Publication(new ArrayList<>(), false));
+        new SavedDataStore<>(app, "league-about-252", LeagueAboutSource.Information.class)
+                .write(new SavedData<>(information, app.clock().millis()));
+        openLeagues();
+        awaitText(LATEST_SEASON);
+        clickText(LATEST_SEASON);
+        selectSeason(2);
+        awaitText("BTTC N1");
+        FixtureApplication.online = false;
+
+        // act
+        openAbout();
+
+        // assert
+        assertThat(visibleText()).contains("19.01.2024", "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.")
+                .doesNotContain("YouTube kanalı");
+        assertThat(updateTime()).startsWith("Son uğurlu yenilənmə: ");
+
+        // arrange
+        FixtureApplication.online = true;
+        back();
+
+        // act
+        openAbout();
+
+        // assert
+        awaitText("YouTube kanalı");
+        assertThat(visibleText()).contains("19.01.2024");
+
+        // act
+        clickText("YouTube kanalı");
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains("Kanal", "https://www.youtube.com/@bakutabletennisclub917");
+        android.webkit.WebView browser = activity().findViewById(R.id.league_media_web);
+        assertThat(org.robolectric.Shadows.shadowOf(browser).getLastLoadedUrl()).isEqualTo(LeagueFixtures.CHANNEL_2024);
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Liqa haqqında", LeagueFixtures.SEASON_2024, "19.01.2024");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains(LeagueFixtures.SEASON_2024, "BTTC N1");
+    }
+
+    @Test public void specificVideosOpenThePlayerAndAnUnavailableClipHasAUsableReturn() throws Exception {
+        // arrange
+        givenHistoricalStandings();
+        website.put(HISTORICAL_PATH, LeagueFixtures.seasonWithVideos("missing"));
+        openAbout();
+        awaitText("09.12.2024");
+
+        // act
+        clickText("Videoya bax 1");
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains("Video", HISTORICAL_SEASON)
+                .doesNotContain("Kanal", "Videonu açmaq mümkün olmadı.");
+        assertThat(activity().<android.view.View>findViewById(R.id.league_media_web))
+                .isInstanceOf(android.webkit.WebView.class);
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Liqa haqqında", HISTORICAL_SEASON, "Videoya bax 2")
+                .doesNotContain("Videoya bax 3");
+
+        // act
+        clickText("Videoya bax 2");
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains("Video", HISTORICAL_SEASON, "Videonu açmaq mümkün olmadı.");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Liqa haqqında", HISTORICAL_SEASON, "Videoya bax 2");
     }
 
     private void openAbout() throws Exception {

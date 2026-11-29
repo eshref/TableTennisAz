@@ -1,5 +1,6 @@
 <resources>
     <item type="id" name="league_photo" />
+    <item type="id" name="league_media_web" />
     <item name="tournament_alerts" type="id" />
     <item name="tournament_alerts_switch" type="id" />
     <item name="match_score_left" type="id" />

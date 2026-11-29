@@ -2,9 +2,12 @@ package az.tabletennis;
 
 import android.app.Application;
 import android.content.Context;
+import android.net.Uri;
+import android.webkit.WebResourceResponse;
 import androidx.test.runner.AndroidJUnitRunner;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.util.function.Function;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.mockwebserver.MockWebServer;
@@ -20,6 +23,12 @@ public final class FixtureTestRunner extends AndroidJUnitRunner {
     public static final class FixtureApplication extends RankingsApplication {
         volatile WebsiteClient fixtureClient;
         volatile TournamentAlerts.Topic fixtureAlertTopic;
+        volatile Function<Uri, WebResourceResponse> fixtureLeagueMedia;
+
+        @Override protected WebResourceResponse localLeagueMediaResource(Uri url) {
+            var media = fixtureLeagueMedia;
+            return media == null ? super.localLeagueMediaResource(url) : media.apply(url);
+        }
 
         @Override protected TournamentAlerts.Topic tournamentAlertTopic() {
             return fixtureAlertTopic == null ? super.tournamentAlertTopic() : fixtureAlertTopic;

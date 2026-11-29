@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+evidence=live-league-video-evidence
+mkdir -p "$evidence"
+clip=()
+if [[ -n "${LIVE_LEAGUE_VIDEO_ID:-}" ]]; then
+    [[ "$LIVE_LEAGUE_VIDEO_ID" =~ ^[A-Za-z0-9_-]{11}$ ]]
+    clip=(-e videoId "$LIVE_LEAGUE_VIDEO_ID")
+fi
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb install -t app/build/outputs/apk/debug/app-debug.apk
+adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+status=0
+adb shell am instrument -w -r -e class az.tabletennis.LiveLeagueVideoTest \
+    "${clip[@]}" \
+    az.tabletennis.test/az.tabletennis.FixtureTestRunner | tee "$evidence/instrumentation.txt" || status=$?
+adb logcat -d -s 'LeagueMedia:W' '*:S' > "$evidence/provider.log"
+adb exec-out run-as az.tabletennis cat files/live-league-last-screen.png > "$evidence/last-screen.png" || true
+test "$status" -eq 0
+grep -Fq 'OK (1 test)' "$evidence/instrumentation.txt"
+adb exec-out run-as az.tabletennis cat files/live-league-playback.png > "$evidence/playback.png"
+test -s "$evidence/playback.png"

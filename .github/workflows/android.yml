@@ -12,6 +12,13 @@ on:
         description: Verify a Firebase test alert and notification tap on Android 16
         type: boolean
         default: false
+      live_league_video:
+        description: Verify live YouTube playback in the league player
+        type: boolean
+        default: false
+      live_league_video_id:
+        description: Optional YouTube clip ID for the live playback check
+        type: string
       singles_index_live:
         description: Time a fresh install search against the published singles index
         type: boolean
@@ -310,6 +317,39 @@ jobs:
         with:
           name: live-${{ matrix.format }}-index
           path: live-${{ matrix.format }}-evidence/
+
+  live-league-video:
+    if: github.event_name == 'workflow_dispatch' && inputs.live_league_video
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LIVE_LEAGUE_VIDEO_ID: ${{ inputs.live_league_video_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_7
+          script: bash scripts/android/live-league-video
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-league-video
+          path: live-league-video-evidence/
 
   live-firebase-alert:
     if: github.event_name == 'workflow_dispatch' && inputs.live_firebase_alert

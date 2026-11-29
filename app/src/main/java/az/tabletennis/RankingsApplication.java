@@ -88,6 +88,10 @@ public class RankingsApplication extends Application {
     android.os.Bundle resultsScrollPositions;
     volatile DoublesRepository.Progress doublesProgress;
 
+    protected android.webkit.WebResourceResponse localLeagueMediaResource(android.net.Uri url) {
+        return null;
+    }
+
     protected HttpUrl websiteUrl() {
         return HttpUrl.get("https://tabletennis.az/");
     }
