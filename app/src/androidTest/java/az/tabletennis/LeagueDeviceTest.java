@@ -22,7 +22,9 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.startsWith;
 
 import android.os.SystemClock;
 import android.util.AtomicFile;
@@ -43,7 +45,7 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class LeagueDeviceTest {
-    @Test public void leagueStandingsRosterResultsAndScheduleFollowTheSelectedSeason() throws Exception {
+    @Test public void leagueStandingsRosterInformationResultsAndScheduleFollowTheSelectedSeason() throws Exception {
         // arrange
         try (var server = new MockWebServer()) {
             var scheduleUnavailable = new AtomicBoolean(true);
@@ -118,6 +120,32 @@ public class LeagueDeviceTest {
 
                 // assert
                 onView(withId(R.id.profile_name)).check(matches(withText(ROSTER_PLAYER)));
+
+                // act
+                pressBack();
+                onView(withText(ROSTER_PLAYER)).perform(scrollTo());
+
+                // assert
+                onView(withId(R.id.league_season)).check(matches(withText(HISTORICAL_SEASON)));
+                onView(withText(ROSTER_PLAYER)).check(matches(isDisplayed()));
+
+                // act
+                onView(withText(R.string.league_about)).perform(scrollTo(), click());
+                awaitText("09.12.2024");
+
+                // assert
+                onView(withText(R.string.league_about)).check(matches(isDisplayed()));
+                onView(withText(HISTORICAL_SEASON)).check(matches(isDisplayed()));
+                onView(withText(startsWith("Sayca 4-cü olan bu ənənəvi yarış")))
+                        .check(matches(withText(endsWith("Hər bir komandaya uğurlar!"))));
+
+                // act & assert
+                onView(withText("09.12.2024")).perform(scrollTo()).check(matches(isDisplayed()));
+                capture("league-about");
+
+                // act & assert
+                onView(withText("Bakı, Tbilisi pr. 12")).perform(scrollTo()).check(matches(isDisplayed()));
+                capture("league-about-venue");
 
                 // act
                 pressBack();

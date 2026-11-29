@@ -542,18 +542,147 @@ public class LeagueWorkflowTest extends ProductUiScenario {
                 "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.");
     }
 
-    private void givenHistoricalResults() throws Exception {
-        website.put(INDEX_PATH, index());
+    @Test public void aboutShowsThePublishedInformationForEachSelectedSeason() throws Exception {
+        // arrange
+        givenHistoricalStandings();
+        clickText("SUPERNOVA");
+
+        // act
+        openAbout();
+
+        // assert
+        awaitText("Bakı, Tbilisi pr. 12");
+        assertThat(visibleText()).contains("Liqa haqqında", HISTORICAL_SEASON)
+                .containsSequence("Başlama tarixi", "09.12.2024", "Bitmə tarixi", "19.04.2025", "Oyunçu sayı", "49")
+                .containsSequence("Ümumi mükafat", "3000 AZN", "1-ci yer", "1500 AZN", "2-ci yer", "900 AZN",
+                        "3-cü yer", "600 AZN")
+                .containsSequence("Keçirilmə yeri", "Baku Table Tennis Club", "Bakı, Tbilisi pr. 12");
+        assertThat(visibleText()).anySatisfy(text -> assertThat(text)
+                .startsWith("Sayca 4-cü olan bu ənənəvi yarış")
+                .contains("Həvəskar və Veteran stolüstü tennisçilər icmasının")
+                .containsPattern("(?U)töhfədir\\.\\s*\\n+\\s*Bu layihəni")
+                .endsWith("Hər bir komandaya uğurlar!"));
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "Liqa sıralaması", ROSTER_PLAYER);
+
+        // act
+        clickText(HISTORICAL_SEASON);
+        selectSeason(0);
+        awaitText("XƏZƏR-ŞÜA");
+        openAbout();
+
+        // assert
+        awaitText("12.01.2026");
+        assertThat(visibleText()).contains(LATEST_SEASON, "Başlama tarixi", "Oyunçu sayı", "46")
+                .doesNotContain("Bitmə tarixi", "Ümumi mükafat", "1-ci yer", "Mövsüm haqqında",
+                        "Keçirilmə yeri", "Finished", "Yenidən cəhd et");
+    }
+
+    @Test public void aboutRetriesAndKeepsTheLastSuccessfulInformationOffline() throws Exception {
+        // arrange
+        givenHistoricalStandings();
+        responses.put(HISTORICAL_PATH, () -> new MockResponse().setResponseCode(503));
+
+        // act
+        openAbout();
+
+        // assert
+        awaitText("Məlumat yüklənmədi. İnternet bağlantısını yoxlayın.");
+        assertThat(updateTime()).isEmpty();
+
+        // arrange
+        responses.remove(HISTORICAL_PATH);
+
+        // act
+        clickText("Yenidən cəhd et");
+
+        // assert
+        awaitText("Bakı, Tbilisi pr. 12");
+        String lastSuccessful = updateTime();
+        assertThat(lastSuccessful).startsWith("Son uğurlu yenilənmə: ");
+
+        // arrange
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(2));
+        website.put(HISTORICAL_PATH, index());
+
+        // act
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText("Yeniləmək mümkün olmadı. Saxlanmış məlumat göstərilir.");
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "1500 AZN", "Bakı, Tbilisi pr. 12", lastSuccessful);
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        back();
+        openAbout();
+
+        // assert
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "1500 AZN", "Bakı, Tbilisi pr. 12", lastSuccessful,
+                "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.");
+    }
+
+    @Test public void aboutShowsTheRegulationsWhenThePublishedDescriptionLinksToAnArticle() throws Exception {
+        // arrange
+        String archivedSeason = "Komanda liqası 2022 #1";
+        website.put(INDEX_PATH, index().replace(season(260, HISTORICAL_SEASON, "Finished"),
+                season(32, archivedSeason, "Finished")));
         website.put(LATEST_PATH, latest());
-        website.put(HISTORICAL_PATH, historical());
-        website.put(LeagueFixtures.RESULTS_2025, LeagueFixtures.firstResults());
+        var archivedPage = org.jsoup.Jsoup.parse(historical().replace(HISTORICAL_SEASON, archivedSeason));
+        archivedPage.selectFirst(".post-body").html("""
+                <p><a href="https://www.tabletennis.az/posts/5"><b>https://www.tabletennis.az/posts/5</b></a><br></p>
+                """);
+        website.put("/events/32", archivedPage.outerHtml());
+        website.put("/posts/5", """
+                <div id="center">
+                  <div class="divs-header-big">Liqa turnirinin əsasnaməsi</div>
+                  <div class="post"><p>1. Turnirin məqsəd və vəzifələri:</p><p>Stolüstü tennisi təbliğ etmək.</p></div>
+                </div>
+                """);
         openLeagues();
         awaitText("XƏZƏR-ŞÜA");
         clickText(LATEST_SEASON);
         selectSeason(1);
         awaitText("SUPERNOVA");
+
+        // act
+        openAbout();
+
+        // assert
+        awaitText("Bakı, Tbilisi pr. 12");
+        assertThat(visibleText()).contains(archivedSeason).anySatisfy(text -> assertThat(text)
+                .startsWith("Liqa turnirinin əsasnaməsi")
+                .contains("1. Turnirin məqsəd və vəzifələri:")
+                .endsWith("Stolüstü tennisi təbliğ etmək."));
+    }
+
+    private void openAbout() throws Exception {
+        clickText("Liqa haqqında");
+        followNavigation();
+    }
+
+    private void givenHistoricalResults() throws Exception {
+        website.put(LeagueFixtures.RESULTS_2025, LeagueFixtures.firstResults());
+        givenHistoricalStandings();
         openResults();
         awaitText("3–6");
+    }
+
+    private void givenHistoricalStandings() throws Exception {
+        website.put(INDEX_PATH, index());
+        website.put(LATEST_PATH, latest());
+        website.put(HISTORICAL_PATH, historical());
+        openLeagues();
+        awaitText("XƏZƏR-ŞÜA");
+        clickText(LATEST_SEASON);
+        selectSeason(1);
+        awaitText("SUPERNOVA");
     }
 
     private void openResults() throws Exception {
