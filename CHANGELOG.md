@@ -2,9 +2,18 @@
 
 ## Unreleased
 
+## 0.11.0 - 2026-11-29
+
+- Open **Liqalar** from the app menu to browse league seasons, see team
+  standings, and expand a team's roster to open player profiles.
+- Browse completed league fixtures and open their individual singles and
+  doubles match results.
 - Open **Növbəti matçlar** from league season results to see upcoming team
   fixtures and their published dates and times. Saved schedules can be opened
   offline.
+- Open **Liqa haqqında** to see published season dates, prizes, venue, and
+  regulations. Browse and enlarge published photos, and open published YouTube
+  videos and channels within the app.
 
 ## 0.10.0 - 2026-11-29
 
