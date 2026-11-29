@@ -204,10 +204,18 @@ public class LeagueWorkflowTest extends ProductUiScenario {
         website.put(HISTORICAL_PATH, historical());
         website.put(LeagueFixtures.RESULTS_2025, LeagueFixtures.firstResults());
         website.put("/matches/13114", LeagueFixtures.mixedFixtureMatch());
+
+        // act
         openLeagues();
+
+        // assert
         awaitText("XƏZƏR-ŞÜA");
+
+        // act
         clickText(LATEST_SEASON);
         selectSeason(1);
+
+        // assert
         awaitText("SUPERNOVA");
 
         // act
@@ -265,10 +273,18 @@ public class LeagueWorkflowTest extends ProductUiScenario {
         website.put("/events/252", historical().replace(HISTORICAL_SEASON, LeagueFixtures.SEASON_2024));
         website.put(LeagueFixtures.RESULTS_2024, LeagueFixtures.scoreOnlyAndStandaloneResults());
         website.put("/matches/24101", LeagueFixtures.standaloneMatch());
+
+        // act
         openLeagues();
+
+        // assert
         awaitText("XƏZƏR-ŞÜA");
+
+        // act
         clickText(LATEST_SEASON);
         selectSeason(1);
+
+        // assert
         awaitText("SUPERNOVA");
 
         // act
@@ -312,11 +328,21 @@ public class LeagueWorkflowTest extends ProductUiScenario {
         website.put(path, LeagueFixtures.firstResults());
         website.put(path + "?page=2", LeagueFixtures.secondResults());
         website.put(path + "?page=3", LeagueFixtures.thirdResults());
+
+        // act
         openLeagues();
+
+        // assert
         awaitText("SUPERNOVA");
+
+        // act
         openResults();
+
+        // assert
         awaitText("TƏHSİL");
         String updated = updateTime();
+
+        // arrange
         FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(2));
 
         // act
@@ -324,14 +350,16 @@ public class LeagueWorkflowTest extends ProductUiScenario {
 
         // assert
         awaitText("EVEREST");
-        assertThat(visibleText()).contains("TƏHSİL", "25 Feb. 2025", "AKM", updated).doesNotContain("ZƏFƏR");
+        assertThat(visibleText()).containsSequence("25 Feb. 2025", "EVEREST", "7–2", "AKM")
+                .contains("TƏHSİL", updated).doesNotContain("ZƏFƏR");
 
         // act
         clickText("Daha çox yüklə");
 
         // assert
         awaitText("ZƏFƏR");
-        assertThat(visibleText()).contains("TƏHSİL", "EVEREST", "10 Jan. 2025", "BİRLİK", updated)
+        assertThat(visibleText()).containsSequence("10 Jan. 2025", "ZƏFƏR", "7–2", "BİRLİK")
+                .contains("TƏHSİL", "EVEREST", updated)
                 .doesNotContain("Daha çox yüklə");
         assertThat(updated).startsWith("Son uğurlu yenilənmə: ");
 

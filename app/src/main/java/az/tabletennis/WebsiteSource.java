@@ -13,6 +13,7 @@ import org.jsoup.nodes.Element;
 
 final class WebsiteSource {
     static final ResultsFeed.Page FIRST_DUELS_PAGE = new ResultsFeed.Page("/matches/duellos", 0, "Duello", true);
+    static final String LINKED_RESULT_ROWS = "a[href] > .match-box, a[href] > .team-matches-match";
     private final WebsiteClient client;
     private final HttpUrl website;
 
@@ -363,7 +364,7 @@ final class WebsiteSource {
             int before = results.size();
             for (Element day : box.children()) {
                 Element date = day.selectFirst(".divs-header");
-                for (Element match : day.select("a[href] > .match-box, a[href] > .team-matches-match")) {
+                for (Element match : day.select(LINKED_RESULT_ROWS)) {
                     var identity = Pattern.compile("/matches/(\\d+)/?").matcher(match.parent().attr("href"));
                     boolean teamChild = match.hasClass("team-matches-match");
                     List<Element> sides = match.select(teamChild ? ".col-5" : ".col-3");

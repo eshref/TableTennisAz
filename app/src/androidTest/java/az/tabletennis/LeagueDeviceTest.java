@@ -108,6 +108,8 @@ public class LeagueDeviceTest {
                 // assert
                 awaitText("TƏHSİL");
                 onView(withText(R.string.league_results)).check(matches(isDisplayed()));
+
+                // act & assert
                 onView(withText("3–6")).perform(scrollTo()).check(matches(isDisplayed()));
                 capture("league-results");
 
@@ -116,6 +118,8 @@ public class LeagueDeviceTest {
 
                 // assert
                 onView(withText(R.string.league_team_fixture)).check(matches(isDisplayed()));
+
+                // act & assert
                 onView(withText("3–6")).perform(scrollTo()).check(matches(isDisplayed()));
                 capture("league-fixture");
 

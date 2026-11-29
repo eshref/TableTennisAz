@@ -50,7 +50,7 @@ final class LeagueResultsSource {
         var document = Jsoup.parse(client.get(page.path));
         var matches = website.resultRows(document, page.eventId, page.eventName, page.duel);
         for (Element day : document.select("#center .matches-box > *")) {
-            for (Element row : day.select(".team-match-box, a[href] > .match-box")) {
+            for (Element row : day.select(".team-match-box, " + WebsiteSource.LINKED_RESULT_ROWS)) {
                 if (row.hasClass("team-match-box")) {
                     entries.add(fixture(day, row, matches));
                 } else if (row.closest(".team-match-box") == null) {
@@ -68,7 +68,7 @@ final class LeagueResultsSource {
         var score = SCORE.matcher(requiredText(main.selectFirst("> .col-2 .center")));
         if (teams.size() != 2 || !score.matches()) throw new IOException("Unusable league team score");
         var games = new ArrayList<MatchSummary>();
-        for (Element match : row.select("a[href] > .team-matches-match, a[href] > .match-box")) {
+        for (Element match : row.select(WebsiteSource.LINKED_RESULT_ROWS)) {
             games.add(matches.get(match));
         }
         return new TeamFixture(requiredText(day.selectFirst(".divs-header")), requiredText(teams.get(0)),
