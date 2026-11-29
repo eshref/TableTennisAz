@@ -25,6 +25,10 @@ public final class LeagueResultsActivity extends SavedScreen<LeagueResultsSource
             return;
         }
         season = new EventCatalog.Event(id, name);
+        var upcoming = button(getString(R.string.league_upcoming),
+                () -> startActivity(LeagueUpcomingActivity.open(this, season)));
+        upcoming.setBackground(Presentation.shape(this, R.color.soft));
+        root.addView(upcoming, root.indexOfChild(findViewById(R.id.main_scroll)));
         select("league-results-" + id, LeagueResultsSource.Results.class);
     }
 

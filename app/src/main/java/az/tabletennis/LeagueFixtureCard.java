@@ -9,6 +9,14 @@ import android.widget.LinearLayout;
 
 final class LeagueFixtureCard extends LinearLayout {
     LeagueFixtureCard(Context context, LeagueResultsSource.TeamFixture fixture, Runnable open) {
+        this(context, fixture.date(), fixture.home(), fixture.score(), fixture.away(), open);
+    }
+
+    LeagueFixtureCard(Context context, LeagueUpcomingSource.Fixture fixture) {
+        this(context, fixture.date(), fixture.home(), fixture.time(), fixture.away(), null);
+    }
+
+    private LeagueFixtureCard(Context context, String date, String home, String middle, String away, Runnable open) {
         super(context);
         setOrientation(VERTICAL);
         setPadding(dp(12), dp(6), dp(12), dp(6));
@@ -21,35 +29,37 @@ final class LeagueFixtureCard extends LinearLayout {
             setBackground(new RippleDrawable(ColorStateList.valueOf(context.getColor(R.color.soft)), surface, null));
             setFocusable(true);
             setOnClickListener(view -> open.run());
-            setContentDescription(fixture.date() + " · " + fixture.home() + " " + fixture.score() + " " + fixture.away());
+            setContentDescription(date + " · " + home + " " + middle + " " + away);
         } else {
             setBackground(surface);
         }
 
-        var date = Presentation.label(context, fixture.date(), 13);
-        date.setTextColor(context.getColor(R.color.secondary));
-        if (open != null) {
-            date.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
-            date.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (!date.isEmpty()) {
+            var dateLabel = Presentation.label(context, date, 13);
+            dateLabel.setTextColor(context.getColor(R.color.secondary));
+            if (open != null) {
+                dateLabel.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0);
+                setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+                dateLabel.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            }
+            addView(dateLabel, new LayoutParams(-1, -2));
         }
-        addView(date, new LayoutParams(-1, -2));
         var row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        var home = Presentation.label(context, fixture.home(), 16);
-        var score = Presentation.label(context, fixture.score(), 20);
-        score.setTypeface(null, Typeface.BOLD);
-        score.setPadding(dp(8), 0, dp(8), 0);
-        var away = Presentation.label(context, fixture.away(), 16);
-        away.setGravity(Gravity.END);
+        var homeLabel = Presentation.label(context, home, 16);
+        var middleLabel = Presentation.label(context, middle, 20);
+        middleLabel.setTypeface(null, Typeface.BOLD);
+        middleLabel.setPadding(dp(8), 0, dp(8), 0);
+        var awayLabel = Presentation.label(context, away, 16);
+        awayLabel.setGravity(Gravity.END);
         if (open != null) {
-            home.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            score.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            away.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            homeLabel.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            middleLabel.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            awayLabel.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
-        row.addView(home, new LayoutParams(0, -2, 1));
-        row.addView(score, new LayoutParams(-2, -2));
-        row.addView(away, new LayoutParams(0, -2, 1));
+        row.addView(homeLabel, new LayoutParams(0, -2, 1));
+        if (!middle.isEmpty()) row.addView(middleLabel, new LayoutParams(-2, -2));
+        row.addView(awayLabel, new LayoutParams(0, -2, 1));
         addView(row, new LayoutParams(-1, -2));
     }
 

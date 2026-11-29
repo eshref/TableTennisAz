@@ -7,8 +7,11 @@ final class LeagueFixtures {
     static final String LATEST_SEASON = "League 2026";
     static final String HISTORICAL_SEASON = "Komanda liqası 2025";
     static final String ROSTER_PLAYER = "Məryəm İmanova";
+    static final String RESULTS_2026 = "/matches/results/event/677";
     static final String RESULTS_2025 = "/matches/results/event/260";
     static final String RESULTS_2024 = "/matches/results/event/252";
+    static final String UPCOMING_2025 = "/matches/upcoming/event/260";
+    static final String UPCOMING_2026 = "/matches/upcoming/event/677";
     static final String SEASON_2024 = "Komanda liqası 2024";
     static final String MIXED_FIXTURE = "17 Apr. 2025 · TƏHSİL 3–6 VİTTA";
 
@@ -72,6 +75,44 @@ final class LeagueFixtures {
                   <li><a href="/matches/results/event/260?page=2">&gt;</a></li>
                 </ul>
                 """);
+    }
+
+    static String upcomingFixtures() {
+        return upcomingPage(HISTORICAL_SEASON,
+                day("19 Apr. 2025", upcomingFixture("SUPERNOVA", "14:30", "FREDOMAX 666"))
+                + "<div>" + upcomingFixture("AKM", "", "EVEREST") + "</div>");
+    }
+
+    private static String upcomingFixture(String home, String time, String away) {
+        return """
+                <div class="team-match-box">
+                  <div class="team-match-main">
+                    <div class="col-3">%s</div>
+                    <div class="col-2"><div class="center">%s</div></div>
+                    <div class="col-3">%s</div>
+                  </div>
+                </div>
+                """.formatted(home, time, away);
+    }
+
+    static String emptySchedule() {
+        return upcomingPage(LATEST_SEASON, """
+                <div class="no-info">
+                  <div class="normal-shadow background-2 color-2">
+                    Göstərilən kriteriyalara uyğun matçlar mövcud deyil.
+                  </div>
+                  <div class="margin-3"></div>
+                </div>
+                """);
+    }
+
+    private static String upcomingPage(String season, String body) {
+        return "<div id='center'><div class='divs-header-big'>" + season + " - NÖVBƏTİ MATÇLARI</div>"
+                + "<div class='matches-box'>" + body + "</div></div>";
+    }
+
+    static String latestResults() {
+        return results(day("24 May. 2026", fixture("VİTTA-SUPERNOVA", "1-5", "XƏZƏR-ŞÜA")), "");
     }
 
     static String secondResults() {

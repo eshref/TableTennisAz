@@ -450,6 +450,112 @@ public class LeagueWorkflowTest extends ProductUiScenario {
         assertThat(updateTime()).startsWith("Son uğurlu yenilənmə: ").isNotEqualTo(before);
     }
 
+    @Test public void upcomingFixturesShowPublishedTeamsAndStartTimeForTheSelectedSeason() throws Exception {
+        // arrange
+        website.put(LeagueFixtures.UPCOMING_2025, LeagueFixtures.upcomingFixtures());
+        givenHistoricalResults();
+
+        // act
+        clickText("Növbəti matçlar");
+        followNavigation();
+
+        // assert
+        awaitText("FREDOMAX 666");
+        assertThat(visibleText()).containsSequence(HISTORICAL_SEASON, "19 Apr. 2025", "SUPERNOVA", "14:30",
+                "FREDOMAX 666", "AKM", "EVEREST");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Liqa nəticələri", HISTORICAL_SEASON, "3–6");
+    }
+
+    @Test public void aPublishedEmptyScheduleIsAvailableEvenWhenSeasonResultsFailToLoad() throws Exception {
+        // arrange
+        website.put(INDEX_PATH, index());
+        website.put(LATEST_PATH, latest());
+        responses.put(LeagueFixtures.RESULTS_2026, () -> new MockResponse().setResponseCode(503));
+        website.put(LeagueFixtures.UPCOMING_2026, LeagueFixtures.emptySchedule());
+        openLeagues();
+        awaitText("XƏZƏR-ŞÜA");
+        openResults();
+        awaitText("Məlumat yüklənmədi. İnternet bağlantısını yoxlayın.");
+
+        // act
+        clickText("Növbəti matçlar");
+        followNavigation();
+
+        // assert
+        awaitText("Planlaşdırılmış matçlar mövcud deyil.");
+        assertThat(visibleText()).contains(LATEST_SEASON).doesNotContain("Yenidən cəhd et");
+        assertThat(updateTime()).startsWith("Son uğurlu yenilənmə: ");
+    }
+
+    @Test public void retrySavesTheScheduleAndAnUnusableRefreshLeavesItAvailableOffline() throws Exception {
+        // arrange
+        responses.put(LeagueFixtures.UPCOMING_2025, () -> new MockResponse().setResponseCode(503));
+        givenHistoricalResults();
+
+        // act
+        clickText("Növbəti matçlar");
+        followNavigation();
+
+        // assert
+        awaitText("Məlumat yüklənmədi. İnternet bağlantısını yoxlayın.");
+        assertThat(visibleText()).contains("Yenidən cəhd et").doesNotContain("Planlaşdırılmış matçlar mövcud deyil.");
+        assertThat(updateTime()).isEmpty();
+
+        // arrange
+        responses.remove(LeagueFixtures.UPCOMING_2025);
+        website.put(LeagueFixtures.UPCOMING_2025, LeagueFixtures.upcomingFixtures());
+
+        // act
+        clickText("Yenidən cəhd et");
+
+        // assert
+        awaitText("14:30");
+        String lastSuccessful = updateTime();
+        assertThat(lastSuccessful).startsWith("Son uğurlu yenilənmə: ");
+
+        // arrange
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(2));
+        website.put(LeagueFixtures.UPCOMING_2025, "<div id='center'><div class='matches-box'></div></div>");
+
+        // act
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText("Yeniləmək mümkün olmadı. Saxlanmış məlumat göstərilir.");
+        assertThat(visibleText()).contains("SUPERNOVA", "FREDOMAX 666", "14:30", lastSuccessful);
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        back();
+        clickText("Növbəti matçlar");
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "SUPERNOVA", "FREDOMAX 666", "14:30", lastSuccessful,
+                "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.");
+    }
+
+    private void givenHistoricalResults() throws Exception {
+        website.put(INDEX_PATH, index());
+        website.put(LATEST_PATH, latest());
+        website.put(HISTORICAL_PATH, historical());
+        website.put(LeagueFixtures.RESULTS_2025, LeagueFixtures.firstResults());
+        openLeagues();
+        awaitText("XƏZƏR-ŞÜA");
+        clickText(LATEST_SEASON);
+        selectSeason(1);
+        awaitText("SUPERNOVA");
+        openResults();
+        awaitText("3–6");
+    }
+
     private void openResults() throws Exception {
         clickText("Nəticələr");
         followNavigation();
