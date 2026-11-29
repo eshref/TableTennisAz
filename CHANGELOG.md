@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.10.0 - 2026-11-29
+
+- Singles and doubles tournament results group matches by stage, from the final
+  through group play. Each stage shows the newest matches first, with the date
+  on each match. The same view opens from tournament lists and alerts.
+- Restored missing doubles tournament podiums. Verified medalists stay visible
+  during temporary website lookup failures.
+
 ## 0.9.0 - 2026-11-23
 
 - Turn on **Turnir bildirişləri** from the menu to get alerts when new singles
