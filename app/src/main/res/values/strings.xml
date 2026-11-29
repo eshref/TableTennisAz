@@ -36,6 +36,7 @@
     <string name="stage_semifinal">1/2</string>
     <string name="stage_final">Final</string>
     <string name="stage_third_place">3-cü yer oyunu</string>
+    <string name="stage_unspecified">Mərhələ göstərilməyib</string>
     <string name="clear_results_filters">Filtrləri təmizlə</string>
     <string name="results_empty_hint">Digər seçimləri yoxlaya bilərsiniz.</string>
     <string name="rank_caption">yer</string>

@@ -12,6 +12,16 @@ abstract class MatchFeedActivity extends SavedScreen<ResultsFeed> {
         LinearLayout rows = new LinearLayout(this);
         rows.setId(R.id.result_rows);
         rows.setOrientation(LinearLayout.VERTICAL);
+        renderRows(rows, feed);
+        content.addView(rows);
+        if (feed.hasMore()) {
+            Button more = button(getString(R.string.load_more), () -> refresh(true));
+            more.setEnabled(application.isOnline());
+            content.addView(more);
+        }
+    }
+
+    protected void renderRows(LinearLayout rows, ResultsFeed feed) {
         String previousDay = null;
         for (MatchSummary match : feed.matches) {
             String day = dateGroupKey(match.date);
@@ -23,15 +33,13 @@ abstract class MatchFeedActivity extends SavedScreen<ResultsFeed> {
                 rows.addView(date);
             }
             previousDay = day;
-            rows.addView(new MatchCard(this, match,
-                    () -> startActivity(new Intent(this, MatchActivity.class).putExtra("matchId", match.id))));
+            rows.addView(matchCard(match, true));
         }
-        content.addView(rows);
-        if (feed.hasMore()) {
-            Button more = button(getString(R.string.load_more), () -> refresh(true));
-            more.setEnabled(application.isOnline());
-            content.addView(more);
-        }
+    }
+
+    protected final MatchCard matchCard(MatchSummary match, boolean showStageBadge) {
+        return new MatchCard(this, match, showStageBadge,
+                () -> startActivity(new Intent(this, MatchActivity.class).putExtra("matchId", match.id)));
     }
 
     private String dateGroupKey(String date) {

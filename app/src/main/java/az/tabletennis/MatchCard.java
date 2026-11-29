@@ -13,6 +13,10 @@ import android.widget.TextView;
 /** A source-backed match summary. Callers own the destination opened by the card. */
 final class MatchCard extends LinearLayout {
     MatchCard(Context context, MatchSummary match, Runnable open) {
+        this(context, match, true, open);
+    }
+
+    MatchCard(Context context, MatchSummary match, boolean showStageBadge, Runnable open) {
         super(context);
         setId(R.id.match_card);
         setOrientation(VERTICAL);
@@ -57,7 +61,7 @@ final class MatchCard extends LinearLayout {
             addView(divider, line);
             TextView event = secondary(match.eventName);
             event.setId(R.id.match_event_name);
-            if (stage == null) {
+            if (stage == null || !showStageBadge) {
                 addView(event);
             } else {
                 TextView stageBadge = badge(stage);

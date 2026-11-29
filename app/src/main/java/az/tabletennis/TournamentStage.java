@@ -1,13 +1,14 @@
 package az.tabletennis;
 
 enum TournamentStage {
-    GROUP(R.string.stage_group),
-    ROUND_OF_32(R.string.stage_round_of_32),
-    ROUND_OF_16(R.string.stage_round_of_16),
-    QUARTERFINAL(R.string.stage_quarterfinal),
-    SEMIFINAL(R.string.stage_semifinal),
+    // Declaration order is the display order on the selected tournament screen.
     FINAL(R.string.stage_final),
-    THIRD_PLACE(R.string.stage_third_place);
+    THIRD_PLACE(R.string.stage_third_place),
+    SEMIFINAL(R.string.stage_semifinal),
+    QUARTERFINAL(R.string.stage_quarterfinal),
+    ROUND_OF_16(R.string.stage_round_of_16),
+    ROUND_OF_32(R.string.stage_round_of_32),
+    GROUP(R.string.stage_group);
 
     final int labelResource;
 
