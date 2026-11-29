@@ -6,14 +6,17 @@ import static az.tabletennis.LeagueFixtures.INDEX_PATH;
 import static az.tabletennis.LeagueFixtures.LATEST_PATH;
 import static az.tabletennis.LeagueFixtures.LATEST_SEASON;
 import static az.tabletennis.LeagueFixtures.ROSTER_PLAYER;
+import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.equalTo;
 
 import android.os.SystemClock;
 import androidx.test.core.app.ActivityScenario;
@@ -56,7 +59,7 @@ public class LeagueDeviceTest {
 
                 // act
                 onView(withId(R.id.league_season)).perform(click());
-                onView(withText(HISTORICAL_SEASON)).perform(click());
+                onData(equalTo((Object) HISTORICAL_SEASON)).inRoot(isDialog()).perform(click());
 
                 // assert
                 awaitText("SUPERNOVA");
