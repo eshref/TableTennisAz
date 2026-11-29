@@ -436,24 +436,27 @@ public class LeagueDeviceTest {
             }
         });
         app.hostWebsiteFixtures(server);
-        app.fixtureLeagueMedia = url -> switch (url.toString()) {
-            case CHANNEL_2024 -> mediaResponse("text/html", """
-                    <!doctype html><meta name="viewport" content="width=device-width">
-                    <h1>Baku Table Tennis Club</h1><p>@bakutabletennisclub917</p>
-                    """);
-            case "https://www.youtube.com/iframe_api" -> mediaResponse("text/javascript", """
-                    window.YT = { Player: function(id, options) {
-                      if (options.videoId === '%s') {
-                        document.getElementById(id).innerHTML = '<h1 style="color:white">League clip fixture</h1>';
-                        options.events.onReady();
-                      } else {
-                        options.events.onError({data: 100});
-                      }
-                    }};
-                    onYouTubeIframeAPIReady();
-                    """.formatted(LeagueFixtures.VIDEO_FIXTURE_ID));
-            default -> new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
-                    Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+        app.fixtureLeagueMedia = url -> {
+            if (!"www.youtube.com".equals(url.getHost())) return null;
+            return switch (url.toString()) {
+                case CHANNEL_2024 -> mediaResponse("text/html", """
+                        <!doctype html><meta name="viewport" content="width=device-width">
+                        <h1>Baku Table Tennis Club</h1><p>@bakutabletennisclub917</p>
+                        """);
+                case "https://www.youtube.com/iframe_api" -> mediaResponse("text/javascript", """
+                        window.YT = { Player: function(id, options) {
+                          if (options.videoId === '%s') {
+                            document.getElementById(id).innerHTML = '<h1 style="color:white">League clip fixture</h1>';
+                            options.events.onReady();
+                          } else {
+                            options.events.onError({data: 100});
+                          }
+                        }};
+                        onYouTubeIframeAPIReady();
+                        """.formatted(LeagueFixtures.VIDEO_FIXTURE_ID));
+                default -> new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                        Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+            };
         };
     }
 
