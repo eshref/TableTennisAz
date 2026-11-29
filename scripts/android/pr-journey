@@ -37,7 +37,9 @@ while IFS= read -r -d '' path; do
             screens=(leagues) ;;
         app/src/main/java/az/tabletennis/WebsiteClient.java|app/src/main/java/az/tabletennis/WebsiteSource.java|\
         app/src/main/java/az/tabletennis/MainScreenChrome.java|app/src/androidTest/java/az/tabletennis/FixtureTestRunner.java)
-            screens=(native-acceptance head-to-head) ;;
+            screens=(native-acceptance head-to-head leagues) ;;
+        app/src/main/java/az/tabletennis/SavedScreen.java|app/src/main/java/az/tabletennis/SavedDataStore.java)
+            screens=(native-acceptance leagues) ;;
         app/src/main/java/az/tabletennis/MatchCard.java)
             screens=(profile results doubles-profile head-to-head) ;;
         app/src/main/res/values*/strings.xml|app/src/debug/res/values*/strings.xml|scripts/android/fixture-captures.properties)

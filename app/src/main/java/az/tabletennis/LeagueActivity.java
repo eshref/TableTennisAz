@@ -12,6 +12,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -60,6 +61,9 @@ public final class LeagueActivity extends SavedScreen<LeagueActivity.Snapshot> {
             var stored = new SavedDataStore<>(application, STORE_KEY, Snapshot.class).read();
             var standings = stored == null ? new HashMap<Long, LeagueSource.Standings>()
                     : new HashMap<>(stored.value.standings());
+            var published = standings.get(selected.id());
+            if (teams.isEmpty() && published != null && !published.teams().isEmpty())
+                throw new IOException("Previously published league standings are missing");
             standings.put(selected.id(), new LeagueSource.Standings(teams, application.clock().millis()));
             return new Snapshot(seasons, standings);
         }, more);

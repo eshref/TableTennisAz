@@ -89,7 +89,11 @@ public class LeagueWorkflowTest extends ProductUiScenario {
 
         // act
         selectSeason(1);
+
+        // assert
         awaitText("SUPERNOVA");
+
+        // act
         clickText("SUPERNOVA");
 
         // assert
@@ -147,6 +151,8 @@ public class LeagueWorkflowTest extends ProductUiScenario {
 
         // arrange
         FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(2));
+        website.put(INDEX_PATH, index().replace(season(260, HISTORICAL_SEASON, "Finished"),
+                season(260, HISTORICAL_SEASON, "In progress")));
 
         // act
         clickText(LATEST_SEASON);
@@ -156,10 +162,11 @@ public class LeagueWorkflowTest extends ProductUiScenario {
         awaitText("SUPERNOVA");
         String historical = updateTime();
         assertThat(historical).startsWith("Son uğurlu yenilənmə: ").isNotEqualTo(latest);
+        assertThat(visibleText()).contains("In progress");
 
         // arrange
         FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(2));
-        responses.put(HISTORICAL_PATH, () -> new MockResponse().setBody("<html>Unexpected page</html>"));
+        website.put(HISTORICAL_PATH, standings(HISTORICAL_SEASON));
 
         // act
         activity().findViewById(R.id.refresh).performClick();
@@ -178,15 +185,15 @@ public class LeagueWorkflowTest extends ProductUiScenario {
         followNavigation();
 
         // assert
-        assertThat(visibleText()).contains(LATEST_SEASON, "XƏZƏR-ŞÜA", latest,
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "SUPERNOVA", historical,
                 "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.");
 
         // act
-        clickText(LATEST_SEASON);
-        selectSeason(1);
+        clickText(HISTORICAL_SEASON);
+        selectSeason(0);
 
         // assert
-        assertThat(visibleText()).contains(HISTORICAL_SEASON, "SUPERNOVA", historical).doesNotContain(latest, "XƏZƏR-ŞÜA");
+        assertThat(visibleText()).contains(LATEST_SEASON, "XƏZƏR-ŞÜA", latest).doesNotContain(historical, "SUPERNOVA");
         assertThat(activity().findViewById(R.id.refresh).isEnabled()).isFalse();
     }
 

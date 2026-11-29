@@ -57,7 +57,11 @@ public class LeagueDeviceTest {
                 // act
                 onView(withId(R.id.league_season)).perform(click());
                 onView(withText(HISTORICAL_SEASON)).perform(click());
+
+                // assert
                 awaitText("SUPERNOVA");
+
+                // act
                 onView(withText("49")).perform(scrollTo());
 
                 // assert
