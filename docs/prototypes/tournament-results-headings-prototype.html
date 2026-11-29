@@ -1,0 +1,272 @@
+<!doctype html>
+<!-- Throwaway prototype. Compare date headings, stage headings, and cards alone using ?variant=date|stage|cards. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tournament results headings · Prototype</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #edf2ee; color: #183125; font: 16px/1.4 system-ui, sans-serif; }
+  button { cursor: pointer; font: inherit; }
+  button:focus-visible { outline: 2px solid #006b50; outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(210px, 245px) minmax(0, 412px);
+    align-items: start;
+    justify-content: center;
+    gap: clamp(24px, 6vw, 78px);
+    padding: 32px 16px 88px;
+  }
+  .controls { padding-top: 18px; }
+  .controls p { margin: 0; color: #536b5d; font-size: 14px; }
+  h1 { margin: 4px 0 16px; font-size: 27px; line-height: 1.16; }
+  .options { display: grid; gap: 6px; margin-bottom: 12px; }
+  .options button {
+    min-height: 42px;
+    padding: 6px 11px;
+    text-align: start;
+    color: inherit;
+    border: 1px solid #c6d8ca;
+    border-radius: 9px;
+    background: #f8fbf8;
+  }
+  .options button[aria-pressed="true"] { background: #006b50; border-color: #006b50; color: white; }
+  .phone {
+    --background: #f5f9f6;
+    --surface: #fff;
+    --text: #183125;
+    --secondary: #536b5d;
+    --primary: #006b50;
+    --soft: #dcefe2;
+    --line: #dbe6de;
+    height: min(891px, calc(100dvh - 113px));
+    min-height: 380px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--background);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    box-shadow: 0 12px 36px #1831251a;
+    font: 16px/1.35 Roboto, Arial, sans-serif;
+  }
+  .app-header { padding: 8px 16px 6px; }
+  .toolbar { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; }
+  .toolbar h2 { margin: 0; font-size: 22px; font-weight: 400; line-height: 1.2; }
+  .toolbar span { text-align: center; color: var(--primary); font-size: 28px; line-height: 48px; }
+  .toolbar span:last-child { font-size: 24px; }
+  .updated { margin: 4px 0 7px; color: var(--secondary); font-size: 13px; }
+  .scroll { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 0 16px 14px; }
+  .date-heading { margin: 0; padding: 12px 2px 8px; color: var(--secondary); font-size: 12px; font-weight: 400; }
+  .stage-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 1px 2px 9px;
+    padding-top: 9px;
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .stage-heading::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .stage-heading.unknown { color: var(--secondary); }
+  .card {
+    margin: 0 0 11px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--surface);
+  }
+  .meta, .event { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px 8px; }
+  .meta, .event { color: var(--secondary); font-size: 12px; }
+  .badge { padding: 3px 7px; border-radius: 6px; background: var(--soft); }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 2px 0; }
+  .side strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .winner { font-weight: 700; }
+  .event { min-height: 27px; padding-top: 5px; margin-top: 6px; border-top: 1px solid var(--line); }
+  .event .stage { color: var(--primary); font-weight: 700; }
+  .more { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: transparent; color: var(--primary); font-size: 14px; }
+  .more:hover { background: var(--soft); }
+  .switcher {
+    position: fixed;
+    inset: auto 0 max(12px, env(safe-area-inset-bottom));
+    width: max-content;
+    margin: auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px;
+    border-radius: 30px;
+    background: #183125;
+    color: white;
+    box-shadow: 0 4px 20px #1831253a;
+  }
+  .switcher button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #315244; color: white; }
+  .switcher output { min-width: 138px; text-align: center; font-size: 14px; }
+  @media (max-width: 630px) {
+    .workspace { grid-template-columns: minmax(0, 412px); gap: 14px; padding: 12px 8px 82px; }
+    .controls { padding: 0 4px; }
+    h1 { margin-bottom: 8px; font-size: 21px; }
+    .options { display: flex; flex-wrap: wrap; margin-bottom: 6px; }
+    .options button { padding-inline: 8px; font-size: 13px; }
+    .phone { height: min(770px, calc(100dvh - 168px)); }
+  }
+  @media (max-width: 355px) {
+    .toolbar h2 { font-size: 20px; }
+    .app-header, .scroll { padding-inline: 10px; }
+    .meta { justify-content: flex-start; }
+  }
+</style>
+<main class="workspace">
+  <section class="controls" aria-labelledby="page-title">
+    <p>Prototype · Sample tournament</p>
+    <h1 id="page-title">Tournament results headings</h1>
+    <div class="options" role="group" aria-label="Match results layout">
+      <button type="button" data-variant="date">A · Date headings</button>
+      <button type="button" data-variant="stage">B · Stage headings</button>
+      <button type="button" data-variant="cards">C · Cards only</button>
+    </div>
+    <p id="description"></p>
+  </section>
+  <section class="phone" lang="az" aria-labelledby="tournament">
+    <header class="app-header">
+      <div class="toolbar"><span aria-hidden="true">‹</span><h2 id="tournament">Bakı həvəskarlar kuboku</h2><span aria-hidden="true">↻</span></div>
+      <p class="updated">Son uğurlu yenilənmə: 18 noy. 2026, 19:30</p>
+    </header>
+    <div class="scroll" id="scroll" tabindex="0" aria-label="Matç nəticələri">
+      <div id="matches"></div>
+      <button type="button" id="more" class="more">Daha çox yüklə</button>
+    </div>
+  </section>
+</main>
+<nav class="switcher" aria-label="Switch layout">
+  <button type="button" id="previous" aria-label="Previous layout">←</button>
+  <output id="current" aria-live="polite"></output>
+  <button type="button" id="next" aria-label="Next layout">→</button>
+</nav>
+<script>
+  const variants = {
+    date: ['A · Date headings', 'The list keeps date headings and shows the stage on each card. A date can appear more than once.'],
+    stage: ['B · Stage headings', 'Each tournament stage has one heading. Each card shows its match date.'],
+    cards: ['C · Cards only', 'Each card shows its match date and stage. The list has no section headings.']
+  };
+  const stages = ['Final', '3-cü yer oyunu', '1/2', '1/4', '1/8', '1/16', 'Qrup oyunu', null];
+  const tournament = document.querySelector('#tournament').textContent;
+  const firstPage = [
+    { stage: 'Qrup oyunu', day: 16, players: ['Nigar Məmmədova', 'Fidan Qasımova'], score: [3, 1] },
+    { stage: '1/2', day: 18, players: ['Nigar Məmmədova', 'Leyla Hüseynova'], score: [3, 2] },
+    { stage: '1/2', day: 17, players: ['Ayan Əhmədova', 'Aysel Rzayeva'], score: [1, 3] },
+    { stage: '3-cü yer oyunu', day: 18, players: ['Leyla Hüseynova', 'Ayan Əhmədova'], score: [3, 1] },
+    { stage: 'Final', day: 18, players: ['Nigar Məmmədova', 'Aysel Rzayeva'], score: [3, 2] },
+    { stage: '1/4', day: 18, players: ['Leyla Hüseynova', 'Günel Nəcəfova'], score: [3, 2] },
+    { stage: '1/4', day: 17, players: ['Nərmin Hacıyeva', 'Ayan Əhmədova'], score: [0, 3] },
+    { stage: null, day: 18, players: ['Günel Nəcəfova', 'Şəbnəm İsmayılzadə'], score: [3, 0] }
+  ];
+  const nextPage = [
+    { stage: '1/4', day: 17, players: ['Nigar Məmmədova', 'Şəbnəm İsmayılzadə'], score: [3, 0] },
+    { stage: '1/8', day: 17, players: ['Aysel Rzayeva', 'Günel Nəcəfova'], score: [3, 1] },
+    { stage: '1/16', day: 16, players: ['Fidan Qasımova', 'Şəbnəm İsmayılzadə'], score: [3, 2] }
+  ];
+  const options = Object.keys(variants);
+  const matches = document.querySelector('#matches');
+  const scroller = document.querySelector('#scroll');
+  const more = document.querySelector('#more');
+  let variant = readVariant();
+  let loaded = false;
+
+  function readVariant() {
+    const requested = new URLSearchParams(location.search).get('variant');
+    return options.includes(requested) ? requested : 'date';
+  }
+
+  function matchDate(day) {
+    return `${day} noy. 2026`;
+  }
+
+  function card(match, showStage) {
+    const [left, right] = match.score;
+    const stage = showStage && match.stage ? `<span class="badge stage">${match.stage}</span>` : '';
+    return `<article class="card">
+      <div class="meta"><time datetime="2026-11-${match.day}">${matchDate(match.day)}</time><span class="badge">Tək · Turnir</span></div>
+      <div class="side"><span class="${left > right ? 'winner' : ''}">${match.players[0]}</span><strong>${left}</strong></div>
+      <div class="side"><span class="${right > left ? 'winner' : ''}">${match.players[1]}</span><strong>${right}</strong></div>
+      <footer class="event"><span>${tournament}</span>${stage}</footer>
+    </article>`;
+  }
+
+  function byDate(rows) {
+    return rows.map((match, index) => {
+      const heading = rows[index - 1]?.day === match.day ? ''
+        : `<h3 class="date-heading">${matchDate(match.day)}</h3>`;
+      return heading + card(match, true);
+    }).join('');
+  }
+
+  function byStage(rows) {
+    return stages.map(stage => {
+      const results = rows.filter(match => match.stage === stage);
+      if (!results.length) return '';
+      return `<section aria-label="${stage ?? 'Mərhələ göstərilməyib'}">
+        <h3 class="stage-heading ${stage === null ? 'unknown' : ''}">${stage ?? 'Mərhələ göstərilməyib'}</h3>
+        ${results.map(match => card(match, false)).join('')}
+      </section>`;
+    }).join('');
+  }
+
+  function cardsOnly(rows) {
+    return rows.map(match => card(match, true)).join('');
+  }
+
+  function render() {
+    const rows = loaded ? firstPage.concat(nextPage) : [...firstPage];
+    rows.sort((a, b) => stages.indexOf(a.stage) - stages.indexOf(b.stage) || b.day - a.day);
+    matches.innerHTML = { date: byDate, stage: byStage, cards: cardsOnly }[variant](rows);
+    document.querySelector('#current').textContent = variants[variant][0];
+    document.querySelector('#description').textContent = variants[variant][1];
+    document.querySelectorAll('[data-variant]').forEach(button => {
+      button.setAttribute('aria-pressed', button.dataset.variant === variant);
+    });
+    more.hidden = loaded;
+  }
+
+  function select(next) {
+    variant = next;
+    const url = new URL(location.href);
+    url.searchParams.set('variant', variant);
+    history.replaceState(null, '', url);
+    scroller.scrollTop = 0;
+    render();
+  }
+
+  function cycle(step) {
+    select(options[(options.indexOf(variant) + step + options.length) % options.length]);
+  }
+
+  document.querySelectorAll('[data-variant]').forEach(button => {
+    button.addEventListener('click', () => select(button.dataset.variant));
+  });
+  document.querySelector('#previous').addEventListener('click', () => cycle(-1));
+  document.querySelector('#next').addEventListener('click', () => cycle(1));
+  document.addEventListener('keydown', event => {
+    if (event.target.matches('input, textarea, [contenteditable]')) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      cycle(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+  });
+  more.addEventListener('click', () => {
+    const firstVisible = [...matches.querySelectorAll('.card')]
+      .find(card => card.getBoundingClientRect().bottom > scroller.getBoundingClientRect().top);
+    const oldTop = firstVisible?.getBoundingClientRect().top;
+    loaded = true;
+    render();
+    if (firstVisible) {
+      const sameCard = [...matches.querySelectorAll('.card')].find(card => card.textContent === firstVisible.textContent);
+      if (sameCard) scroller.scrollTop += sameCard.getBoundingClientRect().top - oldTop;
+    }
+  });
+  render();
+</script>
+</html>

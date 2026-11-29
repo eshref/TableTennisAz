@@ -1,0 +1,352 @@
+<!doctype html>
+<!-- Throwaway prototype comparing separate, browser and inline video playback in Liqalar. Use ?variant=A|B|C and ?case=channel|clip. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liqalar video · TableTennisAz prototype</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --background: #f5f9f6;
+    --surface: #fff;
+    --text: #183125;
+    --muted: #536b5d;
+    --primary: #006b50;
+    --soft: #dcefe2;
+    --line: #dbe6de;
+    background: #e7efe9;
+    color: var(--text);
+    font: 16px/1.44 system-ui, sans-serif;
+  }
+  body, h1, h2, h3, p, dl, dd { margin: 0; }
+  a { color: var(--primary); }
+  button, select, input { font: inherit; }
+  button { border: 0; cursor: pointer; color: inherit; background: transparent; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #148961; outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .workspace {
+    display: grid; justify-content: center; align-items: center;
+    grid-template-columns: minmax(215px, 270px) minmax(0, 420px);
+    gap: clamp(26px, 6vw, 80px); padding: 28px 16px 76px;
+  }
+  .notes { align-self: center; }
+  .notes h1 { font-size: clamp(27px, 4vw, 39px); line-height: 1.08; letter-spacing: -.05em; margin: 4px 0 9px; }
+  .notes p, .notes footer { margin: 9px 0; color: var(--muted); font-size: 13px; }
+  .prototype-label { color: var(--primary); font-weight: bold; font-size: 12px; }
+  .cases { display: grid; gap: 5px; }
+  .cases button {
+    border: 1px solid #b9cdbf; border-radius: 9px; text-align: start;
+    padding: 9px 10px; font-size: 13px; min-height: 41px;
+  }
+  .cases button[aria-pressed="true"] { color: #fff; border-color: #004a37; background: #004a37; }
+  .phone {
+    display: flex; flex-direction: column; min-height: 370px; height: min(820px, calc(100dvh - 104px));
+    border: 1px solid #bdcfc1; border-radius: 24px; overflow: hidden; background: var(--background);
+    box-shadow: 0 12px 40px #173b2726; font-family: Roboto, Arial, sans-serif;
+  }
+  .toolbar { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px; align-items: center; padding: 10px 10px 6px; }
+  .toolbar h2 { font-size: 22px; font-weight: 500; line-height: 1.14; }
+  .toolbar button { min-height: 44px; border-radius: 10px; font-size: 22px; color: var(--primary); }
+  .toolbar button:hover { background: var(--soft); }
+  #phone-content { overflow: auto; flex: 1; overscroll-behavior: contain; padding: 10px 16px 18px; }
+  .season-title { font-size: 19px; margin: 2px 0 11px; }
+  .card { margin: 0 0 9px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+  .card-body { padding: 12px 13px; }
+  .card h3 { font-size: 15px; margin: 0 0 6px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .facts dt { font-size: 12px; color: var(--muted); }
+  .facts dd { font-weight: bold; }
+  .about-photo { display: block; width: 100%; aspect-ratio: 16 / 8; object-fit: cover; border-radius: 8px; }
+  .media-entry {
+    display: grid; grid-template-columns: 35px minmax(0, 1fr) auto; align-items: center;
+    gap: 9px; width: 100%; padding: 12px 11px; border-radius: 12px; text-align: start;
+  }
+  .media-entry:hover, .media-entry:focus-visible { background: #ebf5ed; }
+  .media-entry strong, .media-entry .meta { display: block; }
+  .media-entry .meta { margin-top: 3px; }
+  .play-icon { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 9px; background: var(--soft); color: var(--primary); }
+  .chevron { color: var(--primary); font-size: 22px; }
+  .browser-address {
+    padding: 8px 11px; margin: 0 0 13px; border: 1px solid var(--line);
+    border-radius: 18px; background: white; color: var(--muted); font: 13px/1.3 system-ui, sans-serif; overflow-wrap: anywhere;
+  }
+  .channel { display: grid; grid-template-columns: 45px 1fr; gap: 10px; align-items: center; margin: 10px 0 15px; }
+  .avatar { display: grid; width: 45px; height: 45px; place-items: center; border-radius: 50%; background: var(--soft); color: var(--primary); font-weight: bold; }
+  .channel-title { font-size: 17px; }
+  .preview-title { margin: 10px 0 2px; font-size: 17px; }
+  .match-preview { display: block; width: 100%; padding: 0; text-align: start; border-radius: 9px; overflow: hidden; }
+  .match-preview img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  .match-preview span { display: block; padding: 8px 4px; color: var(--primary); font-weight: bold; font-size: 14px; }
+  .player { overflow: hidden; border-radius: 12px; color: white; background: #13231d; }
+  .poster { position: relative; aspect-ratio: 16 / 9; background: #182b22; }
+  .poster img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .player-toggle {
+    position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+    width: 52px; height: 52px; border-radius: 50%; color: white; background: #13231dd9; font-size: 22px;
+  }
+  .player-toggle:hover { background: var(--primary); }
+  .transport { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+  .transport input { flex: 1; min-width: 0; accent-color: #77d6ae; }
+  .transport output { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .summary-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .summary-table :is(th, td) { text-align: start; padding: 8px 3px; border-bottom: 1px solid var(--line); }
+  .summary-table thead th { color: var(--primary); }
+  .about-link { display: block; margin: 8px 0; padding: 8px 0; color: var(--primary); font-weight: bold; }
+  .switcher {
+    position: fixed; z-index: 2; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 30px;
+    background: #183125; color: white; box-shadow: 0 3px 13px #0004; white-space: nowrap;
+  }
+  .switcher button { width: 39px; height: 37px; border-radius: 50%; color: inherit; font-size: 19px; }
+  .switcher button:hover { background: #fff2; }
+  .switcher output { min-width: 139px; text-align: center; font-size: 13px; font-weight: bold; }
+  @media (max-width: 650px) {
+    .workspace { display: flex; flex-direction: column; align-items: stretch; height: 100dvh; padding: 0 0 61px; }
+    .notes { padding: 9px 12px 6px; }
+    .notes h1, .notes footer { display: none; }
+    .notes p { margin: 2px 0 5px; }
+    .cases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .phone { flex: 1; height: auto; min-height: 0; border-radius: 0; border: 0; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<main class="workspace">
+  <aside class="notes">
+    <span class="prototype-label">Throwaway prototype</span>
+    <h1>Video in Liqalar</h1>
+    <p>Choose a link to try. Use the bottom arrows to compare how it opens.</p>
+    <div class="cases" aria-label="Video link examples">
+      <button type="button" data-case="channel">2024 · YouTube channel</button>
+      <button type="button" data-case="clip">2025 · Specific video</button>
+    </div>
+    <p>Browser and playback are simulated.</p>
+    <footer>The 2024 league publishes the channel. The 2025 clip is linked from a league match and stands in for a season with a direct video link. <a href="https://www.tabletennis.az/events/252" target="_blank" rel="noopener">2024 league ↗</a> · <a href="https://www.tabletennis.az/matches/12327" target="_blank" rel="noopener">2025 match ↗</a></footer>
+  </aside>
+  <section class="phone" lang="az" aria-label="Android önizləməsi">
+    <header class="toolbar">
+      <button type="button" id="back" aria-label="Geri">‹</button>
+      <h2 id="title" tabindex="-1"></h2>
+    </header>
+    <div id="phone-content"></div>
+  </section>
+</main>
+<div class="switcher" aria-label="Playback layout options">
+  <button type="button" id="previous" aria-label="Previous variant">←</button>
+  <output id="variant-label" aria-live="polite"></output>
+  <button type="button" id="next" aria-label="Next variant">→</button>
+</div>
+<script>
+  const variants = { A: 'Separate player', B: 'Browser for both', C: 'Inline player' };
+  const match = {
+    title: 'Akif Zeynalov – Əzim Poladxanov',
+    date: '27.03.2025',
+    poster: 'https://i.ytimg.com/vi/6T7KTWAx-N0/hqdefault.jpg',
+    path: 'youtube.com/watch?v=6T7KTWAx-N0'
+  };
+  const examples = {
+    channel: {
+      season: 'Komanda liqası 2024', start: '19.01.2024', end: '29.04.2024', players: 50, prize: '1500 AZN',
+      description: 'Baku Table Tennis Club bu komanda yarışını həvəskar və veteran oyunçular üçün təşkil edib. Mövsümdə 11 komanda yarışıb.',
+      photo: 'https://tabletennis.az/uploads/cfde13b8-9a68-4f6c-a031-a013639e197e.jpeg',
+      teams: [['Kapital', 18], ['Xəzri N1', 18], ['Ata', 17]]
+    },
+    clip: {
+      season: 'Komanda liqası 2025', start: '09.12.2024', end: '19.04.2025', players: 49, prize: '3000 AZN',
+      description: 'Dördüncü komanda liqasında 11 komanda iştirak edib. Yarış təxminən 50 həvəskar və veteran oyunçunu bir araya gətirib.',
+      photo: 'https://tabletennis.az/uploads/7262f800-2ec3-4a9f-94eb-b123b88bc348.jpeg',
+      teams: [['VİTTA', 26], ['TƏHSİL', 23], ['EVEREST', 21]]
+    }
+  };
+  const params = new URL(location.href).searchParams;
+  let variant = Object.hasOwn(variants, params.get('variant')) ? params.get('variant') : 'A';
+  let example = Object.hasOwn(examples, params.get('case')) ? params.get('case') : 'channel';
+  const content = document.querySelector('#phone-content');
+  const title = document.querySelector('#title');
+  const backButton = document.querySelector('#back');
+  let trail = [{ page: 'standings', scroll: 0 }, { page: 'about', scroll: 0 }];
+  let playing = false;
+  let seconds = 0;
+  const demoDuration = 30;
+
+  function player() {
+    return `<div class="player">
+      <div class="poster"><img src="${match.poster}" alt="">
+        <button type="button" class="player-toggle" data-action="play" aria-label="Oynat">▶</button></div>
+      <div class="transport"><input type="range" min="0" max="${demoDuration}" value="0" aria-label="Video mövqeyi">
+        <output aria-label="Keçən vaxt">0:00 / 0:30</output></div>
+    </div>`;
+  }
+
+  function media() {
+    if (variant === 'C' && example === 'clip') {
+      return `${player()}<h3 class="preview-title">${match.title}</h3><p class="meta">Liqa matçı · ${match.date}</p>`;
+    }
+    const channel = example === 'channel';
+    const label = channel ? 'Baku Table Tennis Club' : match.title;
+    const type = channel ? 'YouTube kanalı' : 'Liqa matçının videosu';
+    return `<button type="button" class="media-entry" data-action="open-media">
+      <span class="play-icon" aria-hidden="true">▶</span>
+      <span><strong>${label}</strong><span class="meta">${type}</span></span>
+      <span class="chevron" aria-hidden="true">›</span>
+    </button>`;
+  }
+
+  function about() {
+    const season = examples[example];
+    return `<h3 class="season-title">${season.season}</h3>
+      <div class="card card-body">
+        <dl class="facts"><div><dt>Başlama tarixi</dt><dd>${season.start}</dd></div>
+          <div><dt>Bitmə tarixi</dt><dd>${season.end}</dd></div>
+          <div><dt>Oyunçu sayı</dt><dd>${season.players}</dd></div>
+          <div><dt>Ümumi mükafat</dt><dd>${season.prize}</dd></div></dl>
+      </div>
+      <section class="card card-body"><h3>Video</h3>${media()}</section>
+      <section class="card card-body"><h3>Mövsüm haqqında</h3><p class="meta">${season.description}</p></section>
+      <section class="card card-body"><h3>Keçirilmə yeri</h3>
+        <strong>Baku Table Tennis Club</strong><p class="meta">Bakı, Tbilisi pr. 12</p></section>
+      <section class="card card-body"><h3>Liqadan şəkillər</h3>
+        <img class="about-photo" src="${season.photo}" alt="Liqadan şəkil" loading="lazy"></section>`;
+  }
+
+  function standings() {
+    const season = examples[example];
+    return `<h3 class="season-title">${season.season}</h3>
+      <button type="button" class="about-link" data-action="about">Liqa haqqında ›</button>
+      <div class="card card-body"><table class="summary-table">
+        <thead><tr><th scope="col">Komanda</th><th scope="col">Xal</th></tr></thead>
+        <tbody>${season.teams.map(([name, points]) => `<tr><th scope="row">${name}</th><td>${points}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+  }
+
+  function browserChannel() {
+    return `<div class="browser-address">youtube.com/@bakutabletennisclub917</div>
+      <div class="channel"><div class="avatar" aria-hidden="true">BT</div><div>
+        <h3 class="channel-title">Baku Table Tennis Club</h3><p class="meta">@bakutabletennisclub917</p>
+      </div></div>
+      <section class="card card-body"><h3>Kanaldan nümunə video</h3>
+        <button type="button" class="match-preview" data-action="browser-video">
+          <img src="${match.poster}" alt=""><span>▶ ${match.title}</span>
+        </button>
+      </section>`;
+  }
+
+  function video(browser) {
+    return `${browser ? `<div class="browser-address">${match.path}</div>` : ''}
+      ${player()}<h3 class="preview-title">${match.title}</h3>
+      <p class="meta">Liqa matçı · ${match.date}</p>`;
+  }
+
+  function render() {
+    const pages = {
+      standings: ['Liqalar', standings],
+      about: ['Liqa haqqında', about],
+      channel: ['Brauzer önizləməsi', browserChannel],
+      browserVideo: ['Brauzer önizləməsi', () => video(true)],
+      video: ['Video', () => video(false)]
+    };
+    const current = trail.at(-1);
+    const [heading, body] = pages[current.page];
+    title.textContent = heading;
+    content.innerHTML = body();
+    content.scrollTop = current.scroll;
+    backButton.style.visibility = trail.length > 1 ? 'visible' : 'hidden';
+    document.querySelector('#variant-label').textContent = `${variant} · ${variants[variant]}`;
+    document.querySelectorAll('[data-case]').forEach(control =>
+      control.setAttribute('aria-pressed', control.dataset.case === example));
+    showPlayback();
+  }
+
+  function showPlayback() {
+    const toggle = content.querySelector('[data-action="play"]');
+    if (!toggle) return;
+    toggle.textContent = playing ? 'Ⅱ' : '▶';
+    toggle.setAttribute('aria-label', playing ? 'Dayandır' : 'Oynat');
+    content.querySelector('.transport input').value = seconds;
+    content.querySelector('.transport output').textContent = '0:' + String(seconds).padStart(2, '0') + ' / 0:30';
+  }
+
+  function resetPlayback() {
+    playing = false;
+    seconds = 0;
+  }
+
+  function open(page) {
+    trail.at(-1).scroll = content.scrollTop;
+    trail.push({ page, scroll: 0 });
+    resetPlayback();
+    render();
+    title.focus({ preventScroll: true });
+  }
+
+  function compare() {
+    const url = new URL(location.href);
+    url.searchParams.set('variant', variant);
+    url.searchParams.set('case', example);
+    history.replaceState(null, '', url);
+    trail = [{ page: 'standings', scroll: 0 }, { page: 'about', scroll: 0 }];
+    resetPlayback();
+    render();
+  }
+
+  function cycle(offset) {
+    const keys = Object.keys(variants);
+    variant = keys[(keys.indexOf(variant) + offset + keys.length) % keys.length];
+    compare();
+  }
+
+  backButton.addEventListener('click', () => {
+    if (trail.length < 2) return;
+    trail.pop();
+    resetPlayback();
+    render();
+    title.focus({ preventScroll: true });
+  });
+  document.querySelectorAll('[data-case]').forEach(control => control.addEventListener('click', () => {
+    example = control.dataset.case;
+    compare();
+  }));
+  content.addEventListener('click', event => {
+    switch (event.target.closest('[data-action]')?.dataset.action) {
+      case 'open-media':
+        open(example === 'channel' ? 'channel' : variant === 'B' ? 'browserVideo' : 'video');
+        break;
+      case 'browser-video':
+        open('browserVideo');
+        break;
+      case 'about':
+        open('about');
+        break;
+      case 'play':
+        if (seconds === demoDuration) seconds = 0;
+        playing = !playing;
+        showPlayback();
+        break;
+    }
+  });
+  content.addEventListener('input', event => {
+    seconds = Number(event.target.value);
+    if (seconds === demoDuration) playing = false;
+    showPlayback();
+  });
+  setInterval(() => {
+    if (!playing) return;
+    seconds++;
+    if (seconds >= demoDuration) playing = false;
+    showPlayback();
+  }, 1000);
+  document.querySelector('#previous').addEventListener('click', () => cycle(-1));
+  document.querySelector('#next').addEventListener('click', () => cycle(1));
+  document.addEventListener('keydown', event => {
+    if (event.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      cycle(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+  });
+  render();
+</script>
+</body>
+</html>
