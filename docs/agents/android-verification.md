@@ -25,6 +25,7 @@ its own evidence.
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
 | Rankings, app menu, or shared UI | `native-acceptance` | `NativeAcceptanceDeviceTest` |
 | Üz-üzə singles and doubles search and return from match details | `head-to-head` | `HeadToHeadDeviceTest` |
+| Liqalar menu, season standings, and inline roster with return from a player profile | `leagues` | `LeagueDeviceTest` |
 
 The `head-to-head` journey completes comparisons and retries an unavailable
 index in standard light. It then disables networking and force-stops the app
@@ -166,7 +167,7 @@ from `main`. Leave **verify_only** enabled for a verification run. The
 protected `android-release` environment provides the production-signed
 candidate. Seven parallel jobs each download the
 same APK, check its SHA-256, and install it on a KVM-accelerated API 36 emulator.
-Each job runs preflight and one saved-fixture journey from the table above
+Each job runs preflight and one of the seven signed release fixture journeys
 through all four configurations, with the same fixture and restart behavior.
 The instrumentation APK is built against the release variant with the debug
 signer. The disposable userdebug emulator allows root to start instrumentation

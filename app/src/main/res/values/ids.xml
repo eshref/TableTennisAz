@@ -41,6 +41,8 @@
     <item name="destination_rankings" type="id" />
     <item name="destination_singles_tournaments" type="id" />
     <item name="destination_doubles_tournaments" type="id" />
+    <item name="destination_leagues" type="id" />
+    <item name="league_season" type="id" />
     <item name="tournament_cards" type="id" />
     <item name="tournament_podium" type="id" />
     <item name="destination_duels" type="id" />

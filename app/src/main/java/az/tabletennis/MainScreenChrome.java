@@ -29,6 +29,7 @@ final class MainScreenChrome {
                 R.drawable.ic_trophy, SinglesTournamentsActivity.class),
         DOUBLES_TOURNAMENTS(R.string.doubles_tournaments, R.id.destination_doubles_tournaments,
                 R.drawable.ic_pair, DoublesTournamentsActivity.class),
+        LEAGUES(R.string.leagues, R.id.destination_leagues, R.drawable.ic_league_standings, LeagueActivity.class),
         DUELS(R.string.duel_results, R.id.destination_duels, R.drawable.ic_crossed_swords, DuelsActivity.class),
         HEAD_TO_HEAD(R.string.head_to_head, R.id.destination_head_to_head, R.drawable.ic_head_to_head, HeadToHeadActivity.class);
 

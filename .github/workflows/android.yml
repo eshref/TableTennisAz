@@ -33,6 +33,7 @@ on:
           - doubles-profile
           - native-acceptance
           - head-to-head
+          - leagues
       app_revision:
         description: Optional full app commit SHA for the pinned doubles profile pilot
         type: string
@@ -125,6 +126,7 @@ jobs:
             doubles-profile) test=DoublesProfileDeviceTest ;;
             native-acceptance) test=NativeAcceptanceDeviceTest ;;
             head-to-head) test=HeadToHeadDeviceTest ;;
+            leagues) test=LeagueDeviceTest ;;
             *) echo '::error::Unknown installed journey.'; exit 1 ;;
           esac
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then

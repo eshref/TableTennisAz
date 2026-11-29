@@ -1,0 +1,20 @@
+<resources>
+    <string name="leagues">Liqalar</string>
+    <string name="league_seasons">Liqa mövsümləri</string>
+    <string name="league_standings">Liqa sıralaması</string>
+    <string name="league_no_standings">Sıralama hələ dərc edilməyib.</string>
+    <string name="league_no_roster">Komanda heyəti dərc edilməyib.</string>
+    <string name="league_team">Komanda</string>
+    <string name="league_points">Xal</string>
+    <string name="league_fixtures">Görüş</string>
+    <string name="league_matches">Oyun</string>
+    <string name="league_win_short">Q</string>
+    <string name="league_loss_short">M</string>
+    <string name="league_fixture_wins">Görüş qələbəsi</string>
+    <string name="league_fixture_losses">Görüş məğlubiyyəti</string>
+    <string name="league_match_wins">Oyun qələbəsi</string>
+    <string name="league_match_losses">Oyun məğlubiyyəti</string>
+    <string name="league_table_key">Q · Qələbə    M · Məğlubiyyət</string>
+    <string name="league_expanded">Heyət açıqdır</string>
+    <string name="league_collapsed">Heyət bağlıdır</string>
+</resources>

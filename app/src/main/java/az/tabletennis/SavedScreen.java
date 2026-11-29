@@ -176,7 +176,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
             if (failure == null) saved = next;
             showSaved();
             if (failure != null) {
-                status.setText(saved == null ? R.string.data_unavailable : R.string.data_saved_failure);
+                status.setText(savedSelectionUpdatedAt() == 0 ? R.string.data_unavailable : R.string.data_saved_failure);
             } else if (chrome != null || detailTitle() != 0) {
                 status.setText(R.string.refresh_success);
             }
@@ -211,6 +211,15 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     }
 
     protected long dataUpdatedAt() { return saved.updatedAt; }
+    protected final boolean isLoading() { return loading; }
+
+    private long savedSelectionUpdatedAt() { return saved == null ? 0 : dataUpdatedAt(); }
+
+    protected final void resetScroll() {
+        scrollPositions.remove(selectionKey);
+        if (scroll != null) scroll.scrollTo(0, 0);
+    }
+
     private long retrievalTime(long previousUpdate, boolean more) {
         // An appended page does not refresh the older information already on screen.
         return more && previousUpdate > 0 ? previousUpdate : application.clock().millis();
@@ -219,19 +228,20 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     protected final void showSaved() {
         content.removeAllViews();
         updated.setText("");
+        long timestamp = savedSelectionUpdatedAt();
         status.setText(loading ? getString(R.string.data_loading) : application.isOnline() ? ""
-                : getString(saved == null ? R.string.data_unavailable
+                : getString(timestamp == 0 ? R.string.data_unavailable
                 : chrome != null || detailTitle() != 0 ? R.string.offline_saved : R.string.data_saved_failure));
         progress.setVisibility(loading ? View.VISIBLE : View.GONE);
-        retry.setVisibility(!loading && saved == null ? View.VISIBLE : View.GONE);
+        retry.setVisibility(!loading && timestamp == 0 ? View.VISIBLE : View.GONE);
         retry.setEnabled(application.isOnline());
         status.setVisibility(status.getText().length() == 0 ? View.GONE : View.VISIBLE);
         refresh.setEnabled(!loading && application.isOnline());
-        if (saved != null) {
+        if (timestamp != 0) {
             DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.forLanguageTag("az-AZ"));
-            updated.setText(getString(R.string.updated_at, format.format(new Date(dataUpdatedAt()))));
-            render(saved.value);
+            updated.setText(getString(R.string.updated_at, format.format(new Date(timestamp))));
         }
+        if (saved != null) render(saved.value);
         if (scroll != null && (chrome != null || detailTitle() != 0)) {
             int position = scrollPositions.getInt(selectionKey, 0);
             int version = selectionVersion;
