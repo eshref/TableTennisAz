@@ -2,7 +2,9 @@ package az.tabletennis;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import okhttp3.HttpUrl;
 import org.jsoup.Jsoup;
@@ -95,6 +97,10 @@ final class WebsiteSource {
     ResultPage resultPage(ResultsFeed.Page page) throws IOException {
         Document document = Jsoup.parse(client.get(page.path));
         List<MatchSummary> matches = parseResults(document, page.eventId, page.eventName, page.duel);
+        return new ResultPage(matches, nextResultPage(document, page));
+    }
+
+    ResultsFeed.Page nextResultPage(Document document, ResultsFeed.Page page) {
         HttpUrl current = website.resolve(page.path);
         String currentPage = current.queryParameter("page");
         int number = currentPage == null ? 1 : Integer.parseInt(currentPage);
@@ -108,9 +114,8 @@ final class WebsiteSource {
                 if (candidate > number) nextNumber = Math.min(nextNumber, candidate);
             }
         }
-        ResultsFeed.Page next = nextNumber == Integer.MAX_VALUE ? null : new ResultsFeed.Page(
+        return nextNumber == Integer.MAX_VALUE ? null : new ResultsFeed.Page(
                 current.encodedPath() + "?page=" + nextNumber, page.eventId, page.eventName, page.duel);
-        return new ResultPage(matches, next);
     }
 
     private void mergeResults(java.util.Map<Long, MatchSummary> matches, List<MatchSummary> incoming) throws IOException {
@@ -347,9 +352,13 @@ final class WebsiteSource {
     }
 
     private List<MatchSummary> parseResults(Document document, long eventId, String eventName, boolean duel) throws IOException {
+        return new ArrayList<>(resultRows(document, eventId, eventName, duel).values());
+    }
+
+    Map<Element, MatchSummary> resultRows(Document document, long eventId, String eventName, boolean duel) throws IOException {
         List<Element> boxes = document.select("#center .matches-box");
         if (boxes.isEmpty()) throw new IOException("Missing source results");
-        List<MatchSummary> results = new ArrayList<>();
+        Map<Element, MatchSummary> results = new LinkedHashMap<>();
         for (Element box : boxes) {
             int before = results.size();
             for (Element day : box.children()) {
@@ -374,7 +383,7 @@ final class WebsiteSource {
                         stage = match.selectFirst(".match-box-stage");
                         if (stage == null && team != null) stage = team.selectFirst(".team-match-main > .match-box-stage");
                     }
-                    results.add(new MatchSummary(sourceId(identity.group(1)), left, right,
+                    results.put(match, new MatchSummary(sourceId(identity.group(1)), left, right,
                             date.text(), score.text().replaceAll("\\s", ""), eventId, name, duel, teamChild,
                             stage == null ? null : TournamentStage.fromSource(stage.text())));
                 }

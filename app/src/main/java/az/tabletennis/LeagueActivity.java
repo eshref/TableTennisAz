@@ -89,6 +89,9 @@ public final class LeagueActivity extends SavedScreen<LeagueActivity.Snapshot> {
         picker.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, chevron(false), null);
         content.addView(picker, new LinearLayout.LayoutParams(-1, -2));
         content.addView(label(selected.status(), 13));
+        Button results = button(getString(R.string.results_title), () -> startActivity(LeagueResultsActivity.open(this, selected)));
+        results.setBackground(Presentation.shape(this, R.color.soft));
+        content.addView(results, new LinearLayout.LayoutParams(-1, -2));
 
         var standings = snapshot.standings().get(selectedSeasonId);
         if (standings == null) return;

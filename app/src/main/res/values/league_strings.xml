@@ -17,4 +17,7 @@
     <string name="league_table_key">Q · Qələbə    M · Məğlubiyyət</string>
     <string name="league_expanded">Heyət açıqdır</string>
     <string name="league_collapsed">Heyət bağlıdır</string>
+    <string name="league_results">Liqa nəticələri</string>
+    <string name="league_team_fixture">Komanda görüşü</string>
+    <string name="league_no_fixture_matches">Bu görüş üçün fərdi matçlar dərc edilməyib.</string>
 </resources>

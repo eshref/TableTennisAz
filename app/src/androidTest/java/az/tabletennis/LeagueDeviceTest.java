@@ -5,6 +5,8 @@ import static az.tabletennis.LeagueFixtures.HISTORICAL_SEASON;
 import static az.tabletennis.LeagueFixtures.INDEX_PATH;
 import static az.tabletennis.LeagueFixtures.LATEST_PATH;
 import static az.tabletennis.LeagueFixtures.LATEST_SEASON;
+import static az.tabletennis.LeagueFixtures.MIXED_FIXTURE;
+import static az.tabletennis.LeagueFixtures.RESULTS_2025;
 import static az.tabletennis.LeagueFixtures.ROSTER_PLAYER;
 import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
@@ -14,6 +16,7 @@ import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.equalTo;
@@ -35,7 +38,7 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class LeagueDeviceTest {
-    @Test public void menuOpensLeagueStandingsAndExpandedRosterSurvivesProfileBack() throws Exception {
+    @Test public void leagueStandingsRosterAndFixtureSurviveDetailNavigation() throws Exception {
         // arrange
         try (var server = new MockWebServer()) {
             givenLeagueSeasons(server);
@@ -65,11 +68,15 @@ public class LeagueDeviceTest {
                 awaitText("SUPERNOVA");
 
                 // act
-                onView(withText("49")).perform(scrollTo());
+                onView(withId(R.id.league_season)).perform(scrollTo());
 
                 // assert
                 onView(withId(R.id.league_season)).check(matches(withText(HISTORICAL_SEASON)));
-                onView(withText(R.string.league_standings)).check(matches(isDisplayed()));
+
+                // act
+                onView(withText("49")).perform(scrollTo());
+
+                // assert
                 onView(withText("49")).check(matches(isDisplayed()));
                 capture("league-standings");
 
@@ -94,6 +101,46 @@ public class LeagueDeviceTest {
                 // assert
                 onView(withId(R.id.league_season)).check(matches(withText(HISTORICAL_SEASON)));
                 onView(withText(ROSTER_PLAYER)).check(matches(isDisplayed()));
+
+                // act
+                onView(withText(R.string.results_title)).perform(scrollTo(), click());
+
+                // assert
+                awaitText("TƏHSİL");
+                onView(withText(R.string.league_results)).check(matches(isDisplayed()));
+                onView(withText("3–6")).perform(scrollTo()).check(matches(isDisplayed()));
+                capture("league-results");
+
+                // act
+                onView(withContentDescription(MIXED_FIXTURE)).perform(scrollTo(), click());
+
+                // assert
+                onView(withText(R.string.league_team_fixture)).check(matches(isDisplayed()));
+                onView(withText("3–6")).perform(scrollTo()).check(matches(isDisplayed()));
+                capture("league-fixture");
+
+                // act
+                var doubles = withText("Nurlan Paşayev\nQadir İbrahimov");
+                onView(doubles).perform(scrollTo(), click());
+
+                // assert
+                awaitText("Nurlan Paşayev");
+                onView(withId(R.id.match_score_left)).check(matches(withText("0")));
+                onView(withId(R.id.match_score_right)).check(matches(withText("3")));
+
+                // act
+                pressBack();
+
+                // assert
+                onView(withText(R.string.league_team_fixture)).check(matches(isDisplayed()));
+                onView(doubles).check(matches(isDisplayed()));
+
+                // act
+                pressBack();
+
+                // assert
+                onView(withText(R.string.league_results)).check(matches(isDisplayed()));
+                onView(withText(HISTORICAL_SEASON)).check(matches(isDisplayed()));
             }
         }
     }
@@ -105,6 +152,8 @@ public class LeagueDeviceTest {
         pages.put(INDEX_PATH, LeagueFixtures.index());
         pages.put(LATEST_PATH, LeagueFixtures.latest());
         pages.put(HISTORICAL_PATH, LeagueFixtures.historical());
+        pages.put(RESULTS_2025, LeagueFixtures.firstResults());
+        pages.put("/matches/13114", LeagueFixtures.mixedFixtureMatch());
         long now = app.clock().millis();
         new RankingsStore(app).write(new RankingSnapshot(
                 Collections.singletonList(new RankingSnapshot.Player(13, "İlqar Həsənov", 894)), now));

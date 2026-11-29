@@ -197,6 +197,182 @@ public class LeagueWorkflowTest extends ProductUiScenario {
         assertThat(activity().findViewById(R.id.refresh).isEnabled()).isFalse();
     }
 
+    @Test public void completedFixtureShowsBothMatchFormatsAndBackReturnsToItsSeasonResults() throws Exception {
+        // arrange
+        website.put(INDEX_PATH, index());
+        website.put(LATEST_PATH, latest());
+        website.put(HISTORICAL_PATH, historical());
+        website.put(LeagueFixtures.RESULTS_2025, LeagueFixtures.firstResults());
+        website.put("/matches/13114", LeagueFixtures.mixedFixtureMatch());
+        openLeagues();
+        awaitText("XƏZƏR-ŞÜA");
+        clickText(LATEST_SEASON);
+        selectSeason(1);
+        awaitText("SUPERNOVA");
+
+        // act
+        openResults();
+
+        // assert
+        awaitText("17 Apr. 2025");
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "TƏHSİL", "3–6", "VİTTA")
+                .doesNotContain("Qadir İbrahimov");
+
+        // act
+        clickText(LeagueFixtures.MIXED_FIXTURE);
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "TƏHSİL", "3–6", "VİTTA", "Qadir İbrahimov",
+                "Marina Kuvayeva", "Nurlan Paşayev\nQadir İbrahimov", "Yaşar Mövlanov\nMarina Kuvayeva",
+                "Tək · Turnir", "Qoşalar · Turnir");
+
+        // act
+        clickText("17 Apr. 2025 · Nurlan Paşayev / Qadir İbrahimov — Yaşar Mövlanov / Marina Kuvayeva"
+                + " · 0-3 · Komanda liqası 2025 · Qoşalar · Turnir");
+        followNavigation();
+
+        // assert
+        awaitText("Nurlan Paşayev");
+        assertThat(visibleText()).contains("Yaşar Mövlanov", "0", "3");
+        assertThat(requestTo("/matches/13114")).isEqualTo("/matches/13114");
+
+        // act
+        back();
+        recreateProductScreen();
+
+        // assert
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "3–6", "Nurlan Paşayev\nQadir İbrahimov");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Liqa nəticələri", HISTORICAL_SEASON, "TƏHSİL", "3–6", "VİTTA");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "SUPERNOVA");
+    }
+
+    @Test public void scoreOnlyFixtureAndStandaloneMatchRemainAvailableInTheSameSeason() throws Exception {
+        // arrange
+        website.put(INDEX_PATH, index().replace(season(260, HISTORICAL_SEASON, "Finished"),
+                season(252, LeagueFixtures.SEASON_2024, "Finished")));
+        website.put(LATEST_PATH, latest());
+        website.put("/events/252", historical().replace(HISTORICAL_SEASON, LeagueFixtures.SEASON_2024));
+        website.put(LeagueFixtures.RESULTS_2024, LeagueFixtures.scoreOnlyAndStandaloneResults());
+        website.put("/matches/24101", LeagueFixtures.standaloneMatch());
+        openLeagues();
+        awaitText("XƏZƏR-ŞÜA");
+        clickText(LATEST_SEASON);
+        selectSeason(1);
+        awaitText("SUPERNOVA");
+
+        // act
+        openResults();
+
+        // assert
+        awaitText("BTTC N1");
+        assertThat(visibleText()).contains(LeagueFixtures.SEASON_2024, "28 Feb. 2024", "5–4", "FAN", "Akif Zeynalov");
+
+        // act
+        clickText("28 Feb. 2024 · BTTC N1 5–4 FAN");
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains("BTTC N1", "5–4", "FAN", "Bu görüş üçün fərdi matçlar dərc edilməyib.")
+                .doesNotContain("Akif Zeynalov");
+
+        // act
+        back();
+        clickText("27 Feb. 2024 · Akif Zeynalov — Əzim Poladxanov · 3-2 · Komanda liqası 2024 · Tək · Turnir");
+        followNavigation();
+
+        // assert
+        awaitText("Matç haqqında");
+        awaitText("Akif Zeynalov");
+        assertThat(visibleText()).contains("Əzim Poladxanov", "3", "2");
+        assertThat(requestTo("/matches/24101")).isEqualTo("/matches/24101");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("Liqa nəticələri", LeagueFixtures.SEASON_2024, "5–4", "Akif Zeynalov");
+    }
+
+    @Test public void earlierPagesSurviveFailedRefreshAndOfflineReentryWithLastSuccessfulUpdate() throws Exception {
+        // arrange
+        website.put(INDEX_PATH, index().replace(season(677, LATEST_SEASON, "Finished"), ""));
+        website.put(HISTORICAL_PATH, historical());
+        String path = LeagueFixtures.RESULTS_2025;
+        website.put(path, LeagueFixtures.firstResults());
+        website.put(path + "?page=2", LeagueFixtures.secondResults());
+        website.put(path + "?page=3", LeagueFixtures.thirdResults());
+        openLeagues();
+        awaitText("SUPERNOVA");
+        openResults();
+        awaitText("TƏHSİL");
+        String updated = updateTime();
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(2));
+
+        // act
+        clickText("Daha çox yüklə");
+
+        // assert
+        awaitText("EVEREST");
+        assertThat(visibleText()).contains("TƏHSİL", "25 Feb. 2025", "AKM", updated).doesNotContain("ZƏFƏR");
+
+        // act
+        clickText("Daha çox yüklə");
+
+        // assert
+        awaitText("ZƏFƏR");
+        assertThat(visibleText()).contains("TƏHSİL", "EVEREST", "10 Jan. 2025", "BİRLİK", updated)
+                .doesNotContain("Daha çox yüklə");
+        assertThat(updated).startsWith("Son uğurlu yenilənmə: ");
+
+        // arrange
+        website.put(path, LeagueFixtures.firstResults().replace("3-6", "4-5"));
+        responses.put(path + "?page=2", () -> new MockResponse().setResponseCode(503));
+
+        // act
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText("Yeniləmək mümkün olmadı. Saxlanmış məlumat göstərilir.");
+        assertThat(visibleText()).contains("3–6", "EVEREST", "ZƏFƏR", updated).doesNotContain("4–5");
+
+        // arrange
+        FixtureApplication.online = false;
+        restart();
+
+        // act
+        clickText("☰");
+        clickText("Liqalar");
+        followNavigation();
+        openResults();
+
+        // assert
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "3–6", "EVEREST", "ZƏFƏR", updated,
+                "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.");
+
+        // act
+        clickText(LeagueFixtures.MIXED_FIXTURE);
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains(HISTORICAL_SEASON, "3–6", "Qadir İbrahimov", "Nurlan Paşayev\nQadir İbrahimov");
+    }
+
+    private void openResults() throws Exception {
+        clickText("Nəticələr");
+        followNavigation();
+    }
+
     private void openLeagues() throws Exception {
         openScreen();
         clickText("☰");
