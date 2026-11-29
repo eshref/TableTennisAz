@@ -18,6 +18,13 @@
     <string name="league_expanded">Heyət açıqdır</string>
     <string name="league_collapsed">Heyət bağlıdır</string>
     <string name="league_results">Liqa nəticələri</string>
+    <string name="league_about">Liqa haqqında</string>
+    <string name="league_start_date">Başlama tarixi</string>
+    <string name="league_end_date">Bitmə tarixi</string>
+    <string name="league_player_count">Oyunçu sayı</string>
+    <string name="league_total_prize">Ümumi mükafat</string>
+    <string name="league_description">Mövsüm haqqında</string>
+    <string name="league_venue">Keçirilmə yeri</string>
     <string name="league_upcoming">Növbəti matçlar</string>
     <string name="league_no_upcoming">Planlaşdırılmış matçlar mövcud deyil.</string>
     <string name="league_team_fixture">Komanda görüşü</string>

@@ -39,12 +39,34 @@ final class LeagueFixtures {
     }
 
     static String latest() {
-        return standings(LATEST_SEASON, team("XƏZƏR-ŞÜA", 23, 10, 3, 75, 39, ""));
+        return seasonPage(LATEST_SEASON, """
+                        <div class="tournament-player-count"><span>Oyunçular</span><span>46</span></div>
+                        <div class="tournament-start-date"><span>Başlama tarixi</span><span>12.01.2026</span></div>
+                        <div class="tournament-end-date"><span>Bitmə tarixi</span><span> </span></div>
+                        <div class="tournament-prize-pool"><span>Status</span><span>Finished</span></div>
+                        """, "", team("XƏZƏR-ŞÜA", 23, 10, 3, 75, 39, ""));
     }
 
     static String historical() {
-        return standings(HISTORICAL_SEASON,
-                team("SUPERNOVA", 15, 5, 5, 49, 41,
+        return seasonPage(HISTORICAL_SEASON, """
+                  <div class="tournament-player-count"><span>Oyunçular</span><span>49</span></div>
+                  <div class="tournament-prize-pool"><span>Priz</span><span>3000 AZN</span></div>
+                  <div class="tournament-prize-pool"><span>Status</span><span>Finished</span></div>
+                  <div class="tournament-start-date"><span>Başlama tarixi</span><span>09.12.2024</span></div>
+                  <div class="tournament-end-date"><span>Bitmə tarixi</span><span>19.04.2025</span></div>
+                  <div class="tournament-prize-pool"><span>1-ci yer prizi</span><span>1500 AZN</span></div>
+                  <div class="tournament-prize-pool"><span>2-ci yer prizi</span><span>900 AZN</span></div>
+                  <div class="tournament-prize-pool"><span>3-cü yer prizi</span><span>600 AZN</span></div>
+                """, """
+                <div class="post">
+                  <div class="post-header">Haqqında</div>
+                  <div class="post-body"><p>Sayca 4-cü olan bu ənənəvi yarış yeni mövsümdə də bir birindən maraqlı oyunların meydançasına çevriləcək. 50-yə yaxın idmançı - 11 komanda tərkibində, 3 ay ərzində idman ustalıqlarını artıracaq, ən güclü heyət adı uğrunda mübarizə aparacaqlar! Həvəskar və Veteran stolüstü tennisçilər icmasının fəal üzvləri tərəfindən təşkil olunan bu yarış ölkəmizdə stolüstü tennis idman növünün inkişafına verfikləri bir töhfədir.</p><p><br></p><p>&nbsp;Bu layihəni gerçəkləşdirilməsində bizə inanıb dəstək olanlara, bizimlə birgə bu yola çıxan hər bir iştirakçıya hörmət və ehtiramımızı bildiririk. Hər bir komandaya uğurlar!</p></div>
+                </div>
+                <div class="location-div"><div class="location">
+                  <div class="location-name">Baku Table Tennis Club</div>
+                  <div class="address">Bakı, Tbilisi pr. 12</div>
+                </div></div>
+                """, team("SUPERNOVA", 15, 5, 5, 49, 41,
                         "<div class='team-rank-player'><a href='/players/74'>" + ROSTER_PLAYER + "</a></div>"
                         + "<div class='team-rank-player'>Şərmin Şirinova</div>"),
                 team("FREDOMAX 666", 15, 5, 5, 46, 44,
@@ -52,15 +74,22 @@ final class LeagueFixtures {
     }
 
     static String standings(String season, String... teams) {
+        return seasonPage(season, "", "", teams);
+    }
+
+    private static String seasonPage(String season, String facts, String information, String... teams) {
         return """
                 <div id="center">
-                  <div class="tournament-head-info"><div class="tournament-title">%s</div></div>
+                  <div class="tournament-block">
+                    <div class="tournament-head-info"><div class="tournament-title">%s</div>%s</div>
+                  </div>
+                  %s
                   <div class="team-ranking-list">
                     <div class="rank-box"><div>Yeri</div><div>Adı</div></div>
                     %s
                   </div>
                 </div>
-                """.formatted(season, String.join("", teams));
+                """.formatted(season, facts, information, String.join("", teams));
     }
 
     static String firstResults() {

@@ -92,6 +92,11 @@ public final class LeagueActivity extends SavedScreen<LeagueActivity.Snapshot> {
         Button results = button(getString(R.string.results_title), () -> startActivity(LeagueResultsActivity.open(this, selected)));
         results.setBackground(Presentation.shape(this, R.color.soft));
         content.addView(results, new LinearLayout.LayoutParams(-1, -2));
+        Button about = button(getString(R.string.league_about), () -> startActivity(LeagueAboutActivity.open(this, selected)));
+        about.setBackground(Presentation.shape(this, R.color.soft));
+        var aboutLayout = new LinearLayout.LayoutParams(-1, -2);
+        aboutLayout.topMargin = dp(4);
+        content.addView(about, aboutLayout);
 
         var standings = snapshot.standings().get(selectedSeasonId);
         if (standings == null) return;
