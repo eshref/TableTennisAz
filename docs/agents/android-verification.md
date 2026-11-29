@@ -95,8 +95,9 @@ configurations show `not-run`.
 ## Live league video
 
 Dispatch **Android** with `live_league_video` enabled. The test opens a
-fixture-backed season on an API 36 Google Play emulator and plays YouTube's
-IFrame API sample clip in the installed app. It checks that the
+fixture-backed season on an API 34 Google Play emulator and plays YouTube's
+IFrame API sample clip in the installed app. Set `live_league_video_id` to
+check another clip that allows embedded playback. The test checks that the
 provider's playback position advances after tapping Play. The
 `live-league-video` artifact contains the instrumentation result, provider log,
 and the playing screen or the last screen reached on failure.

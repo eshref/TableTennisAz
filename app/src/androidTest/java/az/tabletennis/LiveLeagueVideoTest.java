@@ -29,10 +29,11 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class LiveLeagueVideoTest {
     // The sample clip in https://developers.google.com/youtube/iframe_api_reference.
-    private static final String VIDEO_ID = "M7lc1UVf-VE";
+    private static final String SAMPLE_VIDEO_ID = "M7lc1UVf-VE";
 
     @Test public void youtubeClipPlaysInTheInstalledLeaguePlayer() throws Exception {
         // arrange
+        String videoId = InstrumentationRegistry.getArguments().getString("videoId", SAMPLE_VIDEO_ID);
         try (var server = new MockWebServer()) {
             var app = (FixtureTestRunner.FixtureApplication) InstrumentationRegistry.getInstrumentation()
                     .getTargetContext().getApplicationContext();
@@ -41,7 +42,7 @@ public class LiveLeagueVideoTest {
                     if (!LeagueFixtures.HISTORICAL_PATH.equals(request.getPath()))
                         return new MockResponse().setResponseCode(404);
                     return new MockResponse().setHeader("Content-Type", "text/html; charset=utf-8")
-                            .setBody(LeagueFixtures.seasonWithVideo(VIDEO_ID));
+                            .setBody(LeagueFixtures.seasonWithVideo(videoId));
                 }
             });
             app.hostWebsiteFixtures(server);

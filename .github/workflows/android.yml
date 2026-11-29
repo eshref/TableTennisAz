@@ -13,9 +13,12 @@ on:
         type: boolean
         default: false
       live_league_video:
-        description: Verify live YouTube playback in the league player on Android 16
+        description: Verify live YouTube playback in the league player
         type: boolean
         default: false
+      live_league_video_id:
+        description: Optional YouTube clip ID for the live playback check
+        type: string
       singles_index_live:
         description: Time a fresh install search against the published singles index
         type: boolean
@@ -319,6 +322,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.live_league_video
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      LIVE_LEAGUE_VIDEO_ID: ${{ inputs.live_league_video_id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -335,7 +340,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 34
           target: google_apis_playstore
           arch: x86_64
           profile: pixel_7
