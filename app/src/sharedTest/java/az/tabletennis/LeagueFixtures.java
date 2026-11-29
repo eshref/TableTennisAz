@@ -7,6 +7,10 @@ final class LeagueFixtures {
     static final String LATEST_SEASON = "League 2026";
     static final String HISTORICAL_SEASON = "Komanda liqası 2025";
     static final String ROSTER_PLAYER = "Məryəm İmanova";
+    static final String RESULTS_2025 = "/matches/results/event/260";
+    static final String RESULTS_2024 = "/matches/results/event/252";
+    static final String SEASON_2024 = "Komanda liqası 2024";
+    static final String MIXED_FIXTURE = "17 Apr. 2025 · TƏHSİL 3–6 VİTTA";
 
     static String index(String... inProgress) {
         return "<div id='center'><div class='tournament-list'>"
@@ -54,6 +58,101 @@ final class LeagueFixtures {
                   </div>
                 </div>
                 """.formatted(season, String.join("", teams));
+    }
+
+    static String firstResults() {
+        // Published team score and two representative games from the 17 Apr. fixture.
+        return results(day("17 Apr. 2025", fixture("TƏHSİL", "3-6", "VİTTA",
+                individual(13111, "3-1", "Qadir İbrahimov", "Marina Kuvayeva", "", ""),
+                individual(13114, "0-3", "Nurlan Paşayev", "Yaşar Mövlanov", "Qadir İbrahimov", "Marina Kuvayeva"))),
+                """
+                <ul class="pagination">
+                  <li class="disabled"><a href="/matches/results/event/260?page=1">1</a></li>
+                  <li><a href="/matches/results/event/260?page=3">Son</a></li>
+                  <li><a href="/matches/results/event/260?page=2">&gt;</a></li>
+                </ul>
+                """);
+    }
+
+    static String secondResults() {
+        return results(day("25 Feb. 2025", fixture("EVEREST", "7-2", "AKM")), """
+                <ul class="pagination">
+                  <li><a href="/matches/results/event/260?page=1">&lt;</a></li>
+                  <li><a href="/matches/results/event/260?page=3">&gt;</a></li>
+                </ul>
+                """);
+    }
+
+    static String thirdResults() {
+        return results(day("10 Jan. 2025", fixture("ZƏFƏR", "7-2", "BİRLİK")), "");
+    }
+
+    static String scoreOnlyAndStandaloneResults() {
+        // The published 2024 team score has an empty child group. Add a standalone result to exercise mixed page content.
+        return results(day("28 Feb. 2024", fixture("BTTC N1", "5-4", "FAN")) + day("27 Feb. 2024", """
+                <a href="/matches/24101"><div class="match-box">
+                  <div class="col-3"><div>Akif Zeynalov</div></div><div class="col-2"><div class="center">3-2</div></div>
+                  <div class="col-3"><div>Əzim Poladxanov</div></div>
+                </div></a>
+                """), "");
+    }
+
+    static String mixedFixtureMatch() {
+        return matchDetails("17 Apr. 2025", HISTORICAL_SEASON, "0", "3",
+                participant(23, "Nurlan Paşayev") + participant(460, "Qadir İbrahimov"),
+                participant(28, "Yaşar Mövlanov") + participant(56, "Marina Kuvayeva"));
+    }
+
+    static String standaloneMatch() {
+        return matchDetails("27 Feb. 2024", SEASON_2024, "3", "2",
+                participant(29, "Akif Zeynalov"), participant(161, "Əzim Poladxanov"));
+    }
+
+    private static String results(String days, String pagination) {
+        return "<div id='center'><div class='matches-box'></div><div class='matches-box'>"
+                + days + "</div>" + pagination + "</div>";
+    }
+
+    private static String day(String date, String rows) {
+        return "<div><div class='divs-header'>" + date + "</div>" + rows + "</div>";
+    }
+
+    private static String fixture(String home, String score, String away, String... matches) {
+        return """
+                <div class="team-match-box">
+                  <div class="team-match-main">
+                    <div class="col-3">%s</div><div class="col-2"><div class="center">%s</div></div><div class="col-3">%s</div>
+                  </div>
+                  <div class="child-matches-group" style="display: none;">%s</div>
+                </div>
+                """.formatted(home, score, away, String.join("", matches));
+    }
+
+    private static String individual(int id, String score, String home, String away, String partner, String opponentPartner) {
+        return """
+                <div class="team-matches-matches-box"><a href="/matches/%d"><div class="team-matches-match">
+                  <div class="col-5"><div>%s</div><div>%s</div></div>
+                  <div class="col-2"><div class="center">%s</div></div>
+                  <div class="col-5"><div>%s</div><div>%s</div></div>
+                </div></a></div>
+                """.formatted(id, home, partner, score, away, opponentPartner);
+    }
+
+    private static String matchDetails(String date, String season, String leftScore, String rightScore,
+                                       String left, String right) {
+        return """
+                <div id="center"><div class="match-players-box">
+                  <div class="match-player-box">%s</div>
+                  <div class="match-info"><div class="match-date">%s</div><div class="match-tournament">%s</div>
+                    <div class="match-score"><div class="match-player-score">%s</div>-<div class="match-player-score">%s</div></div>
+                  </div>
+                  <div class="match-player-box">%s</div>
+                </div></div>
+                """.formatted(left, date, season, leftScore, rightScore, right);
+    }
+
+    private static String participant(int id, String name) {
+        return "<a href='/players/" + id + "'><div class='match-player-name'>" + name + "</div></a>";
     }
 
     private static String team(String name, int points, int wins, int losses, int matchWins, int matchLosses,

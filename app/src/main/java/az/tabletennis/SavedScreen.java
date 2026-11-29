@@ -190,17 +190,33 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     protected boolean usesScrollView() { return true; }
 
     protected interface Fetch<V> { V load() throws IOException; }
+    protected interface FetchFromSaved<V> { V load(V previous) throws IOException; }
     protected abstract CompletableFuture<SavedData<T>> request(T previous, boolean more);
     protected abstract void render(T value);
 
     protected final CompletableFuture<SavedData<T>> fetch(Fetch<T> request, boolean more) {
-        SavedDataStore<T> targetStore = store;
         long previousUpdate = saved == null ? 0 : dataUpdatedAt();
+        return saveFetched(() -> new SavedData<>(request.load(), retrievalTime(previousUpdate, more)));
+    }
+
+    protected final CompletableFuture<SavedData<T>> fetchFromLatest(FetchFromSaved<T> request, boolean more) {
+        SavedDataStore<T> targetStore = store;
+        SavedData<T> onScreen = saved;
+        return saveFetched(() -> {
+            // Resolve the value and timestamp together after queued requests have saved their results.
+            SavedData<T> latest = targetStore.read();
+            if (latest == null) latest = onScreen;
+            T value = request.load(latest == null ? null : latest.value);
+            return new SavedData<>(value, retrievalTime(latest == null ? 0 : latest.updatedAt, more));
+        });
+    }
+
+    private CompletableFuture<SavedData<T>> saveFetched(Fetch<SavedData<T>> request) {
+        SavedDataStore<T> targetStore = store;
         var pending = new CompletableFuture<SavedData<T>>();
         application.rankingsWorker.execute(() -> {
             try {
-                T fetched = request.load();
-                SavedData<T> next = new SavedData<>(fetched, retrievalTime(previousUpdate, more));
+                SavedData<T> next = request.load();
                 targetStore.write(next);
                 pending.complete(next);
             } catch (IOException failure) {
