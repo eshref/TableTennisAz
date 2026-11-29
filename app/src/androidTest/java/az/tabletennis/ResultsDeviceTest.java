@@ -42,7 +42,7 @@ import android.service.notification.StatusBarNotification;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.TextView;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
@@ -115,8 +115,8 @@ public class ResultsDeviceTest {
         String singlesPath = "/matches/results/event/" + singlesId;
         String doublesPath = "/matches/results/event/" + doublesId;
         Map<String, String> pages = Map.of(
-                singlesPath, alertResults(1801, "Sınaq A", "Sınaq B", "3-0", singles),
-                doublesPath, alertResults(1802, "Sınaq C</div><div>Sınaq D", "Sınaq E</div><div>Sınaq F", "3-2", doubles));
+                singlesPath, alertResults(1801, "Sınaq A", "Sınaq B", "3-0", singles, "Final"),
+                doublesPath, alertResults(1802, "Sınaq C</div><div>Sınaq D", "Sınaq E</div><div>Sınaq F", "3-2", doubles, "1/2"));
         List<String> resultRequests = new CopyOnWriteArrayList<>();
         new SavedDataStore<>(application, TournamentCatalogue.STORE_KEY, TournamentCatalogue.class)
                 .write(new SavedData<>(TournamentCatalogue.parse("{\"version\":1,\"tournaments\":[]}"), singlesId));
@@ -231,7 +231,8 @@ public class ResultsDeviceTest {
             openPostedAlert(application, system, singlesAlert);
 
             // assert
-            awaitAlertView(withContentDescription("16 Nov. 2026 · Sınaq A — Sınaq B · 3-0 · " + singles + " · Tək · Turnir"));
+            awaitAlertView(withContentDescription("16 Nov. 2026 · Sınaq A — Sınaq B · 3-0 · " + singles + " · Tək · Turnir · Final"));
+            onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
             assertEquals(List.of(singlesPath), resultRequests);
             capture("singles-alert-results");
 
@@ -248,7 +249,8 @@ public class ResultsDeviceTest {
 
             // assert
             awaitAlertView(withContentDescription("16 Nov. 2026 · Sınaq C / Sınaq D — Sınaq E / Sınaq F · 3-2 · "
-                    + doubles + " · Qoşalar · Turnir"));
+                    + doubles + " · Qoşalar · Turnir · 1/2"));
+            onView(withText(R.string.stage_semifinal)).check(matches(isDisplayed()));
             assertEquals(List.of(singlesPath, doublesPath), resultRequests);
             capture("doubles-alert-results");
 
@@ -279,14 +281,14 @@ public class ResultsDeviceTest {
         return update;
     }
 
-    private String alertResults(int match, String left, String right, String score, String tournament) {
+    private String alertResults(int match, String left, String right, String score, String tournament, String stage) {
         return """
                 <div id='center'><div class='matches-box'><div><div class='divs-header'>16 Nov. 2026</div>
                 <div><a href='/matches/%d'><div class='match-box'>
                 <div class='col-3'><div>%s</div></div><div class='col-2'><div class='center'>%s</div></div>
-                <div class='col-3'><div>%s</div></div><div class='col-4'>%s</div>
+                <div class='col-3'><div>%s</div></div><div class='col-4'>%s</div><div class='match-box-stage'>%s</div>
                 </div></a></div></div></div></div>
-                """.formatted(match, left, score, right, tournament);
+                """.formatted(match, left, score, right, tournament, stage);
     }
 
     private void givenAlertResults(MockWebServer server, FixtureTestRunner.FixtureApplication application,
@@ -461,10 +463,10 @@ public class ResultsDeviceTest {
 
             // act
             onView(withContentDescription(R.string.medal_gold)).perform(click());
-            onView(withId(R.id.match_stage_badge)).perform(scrollTo());
+            onView(withText(R.string.stage_third_place)).perform(scrollTo());
 
             // assert
-            onView(withContentDescription(CARD)).check(matches(hasDescendant(withText(STAGE))));
+            onView(withText(R.string.stage_third_place)).check(matches(isDisplayed()));
             capture("tournament-results");
 
             // act
@@ -479,7 +481,7 @@ public class ResultsDeviceTest {
             pressBack();
 
             // assert
-            onView(withContentDescription(CARD)).check(matches(hasDescendant(withText(STAGE))));
+            onView(withContentDescription(CARD)).check(matches(isDisplayed()));
 
             // act
             pressBack();
@@ -532,10 +534,10 @@ public class ResultsDeviceTest {
 
             // act
             onView(withContentDescription(R.string.medal_gold)).perform(click());
-            onView(withId(R.id.match_stage_badge)).perform(scrollTo());
+            onView(withText(R.string.stage_final)).perform(scrollTo());
 
             // assert
-            onView(withContentDescription(DOUBLES_CARD)).check(matches(hasDescendant(withText("Final"))));
+            onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
             capture("doubles-tournament-results");
 
             // act
@@ -589,30 +591,26 @@ public class ResultsDeviceTest {
             onView(withId(R.id.open_menu)).perform(click());
             onView(withId(R.id.destination_singles_tournaments)).perform(scrollTo(), click());
             onView(withText(EVENT)).perform(click());
-            onView(withId(R.id.match_stage_badge)).perform(scrollTo());
+            onView(withText(R.string.stage_third_place)).perform(scrollTo());
 
             // assert
+            onView(withText(R.string.stage_third_place)).check((view, missing) -> {
+                matches(isDisplayed()).check(view, missing);
+                if (!AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).isHeading()) {
+                    throw new AssertionError("The tournament stage should be an accessibility heading");
+                }
+            });
             onView(withContentDescription(CARD)).check(matches(hasDescendant(withText("3"))));
             onView(withContentDescription(CARD)).check(matches(hasDescendant(withText("İlqar Həsənov"))));
             onView(withContentDescription(CARD)).check(matches(hasDescendant(withText("Tək · Turnir"))));
-            onView(withId(R.id.match_stage_badge)).check(matches(withText(STAGE)));
+            onView(withContentDescription(CARD)).check(matches(hasDescendant(allOf(withText("16 Nov. 2026"), isDisplayed()))));
+            onView(withId(R.id.match_stage_badge)).check(doesNotExist());
             onView(withContentDescription(CARD)).check((view, missing) -> {
                 if (missing != null) throw missing;
-                ViewGroup card = (ViewGroup) view;
-                TextView event = card.findViewById(R.id.match_event_name);
-                TextView stage = card.findViewById(R.id.match_stage_badge);
-                Rect eventBounds = new Rect();
-                Rect stageBounds = new Rect();
-                event.getDrawingRect(eventBounds);
-                stage.getDrawingRect(stageBounds);
-                card.offsetDescendantRectToMyCoords(event, eventBounds);
-                card.offsetDescendantRectToMyCoords(stage, stageBounds);
-                boolean narrow = "narrow-large".equals(InstrumentationRegistry.getArguments().getString("capturePrefix"));
-                if (narrow && stageBounds.top < eventBounds.bottom) {
-                    throw new AssertionError("The stage should wrap below the tournament at 320×568 with 150% text");
-                }
-                if (!narrow && (stageBounds.left < eventBounds.right || stageBounds.top >= eventBounds.bottom)) {
-                    throw new AssertionError("The stage should sit beside the tournament when it fits");
+                AccessibilityNodeInfo card = view.createAccessibilityNodeInfo();
+                assertEquals(CARD, card.getContentDescription().toString());
+                if (!card.isFocusable() || !card.isClickable() || !"android.widget.Button".contentEquals(card.getClassName())) {
+                    throw new AssertionError("The match card should be announced as one actionable button");
                 }
             });
             capture("results");
@@ -811,7 +809,9 @@ public class ResultsDeviceTest {
         EventCatalog catalog = new EventCatalog(asList(new EventCatalog.Event(901, EVENT)));
         MatchSummary singles = new MatchSummary(502, asList("İlqar Həsənov"), asList("Şəms Quliyeva"),
                 "16 Nov. 2026", "3-1", 901, EVENT, false, false, TournamentStage.THIRD_PLACE);
-        ResultsFeed events = new ResultsFeed(asList(singles), catalog, asList(), asList(), null);
+        MatchSummary group = new MatchSummary(503, asList(FIRST), asList(SECOND),
+                "17 Nov. 2026", "3-2", 901, EVENT, false, false, TournamentStage.GROUP);
+        ResultsFeed events = new ResultsFeed(asList(group, singles), catalog, asList(), asList(), null);
         new SavedDataStore<>(context, "results-events-901", ResultsFeed.class).write(new SavedData<>(events, now));
         MatchDetails details = new MatchDetails(502, asList(new MatchDetails.PlayerLink(12, "İlqar Həsənov")),
                 asList(new MatchDetails.PlayerLink(11, "Şəms Quliyeva")), "16 Nov. 2026", "", "3-1", EVENT);

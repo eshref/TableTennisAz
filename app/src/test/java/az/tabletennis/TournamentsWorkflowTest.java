@@ -6,6 +6,7 @@ import android.widget.EditText;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
@@ -24,11 +25,11 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     private static final String DOUBLES = "Bakı Qoşa Kuboku 2026";
     private static final String OLDER_DOUBLES = "Bakı Qoşa Kuboku 2025";
     private static final String MATCH = "14 Nov. 2026 · Kubok A — Kubok B · 3-0 · " + NEWER + " · Tək · Turnir · Final";
-    private static final String OLDER_MATCH = "12 Nov. 2026 · Səhifə 2 A — Səhifə 2 B · 3-2 · " + NEWER + " · Tək · Turnir";
+    private static final String UNSTAGED_MATCH = "18 Nov. 2026 · Səhifə 2 A — Səhifə 2 B · 3-2 · " + NEWER + " · Tək · Turnir";
     private static final String DOUBLES_MATCH = "15 Nov. 2026 · İlqar Həsənov / Əli Məmmədov — "
             + "Şəms Quliyeva / Işıl Əliyeva · 3-2 · " + DOUBLES + " · Qoşalar · Turnir · Final";
-    private static final String OLDER_DOUBLES_MATCH = "12 Nov. 2026 · İlqar Həsənov / Əli Məmmədov — "
-            + "Şəms Quliyeva / Işıl Əliyeva · 3-1 · " + DOUBLES + " · Qoşalar · Turnir";
+    private static final String DOUBLES_THIRD_PLACE = "16 Nov. 2026 · İlqar Həsənov / Əli Məmmədov — "
+            + "Şəms Quliyeva / Işıl Əliyeva · 3-1 · " + DOUBLES + " · Qoşalar · Turnir · 3-cü yer oyunu";
     private static final String MENU_DOT = "Əsas menyunu aç, yeni turnirlər var";
     private static final String SINGLES_DOT = "Şəxsi turnirlər, yeni turnirlər var";
     private static final String DOUBLES_DOT = "Qoşa turnirlər, yeni turnirlər var";
@@ -289,6 +290,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     @Test public void menuSearchAndCardsOpenOnlyTheSelectedTournamentsPublishedResults() throws Exception {
         // arrange
         givenPublishedTournaments();
+        givenSinglesStagePages();
         openScreen();
         awaitText("1. İlqar Həsənov — 800 xal");
         requestedPaths();
@@ -317,17 +319,51 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         followNavigation();
 
         // assert
-        awaitText(MATCH);
-        assertThat(visibleText()).contains(NEWER, "Final", "Daha çox yüklə").doesNotContain(OLDER_MATCH);
+        String semifinalA = singlesCard("16 Nov. 2026", "Yarımfinal A", "1/2");
+        String semifinalB = singlesCard("16 Nov. 2026", "Yarımfinal B", "1/2");
+        String earlierSemifinal = singlesCard("9 Nov. 2026", "Əvvəlki yarımfinal", "1/2");
+        String[] otherStages = {
+                "1/4", singlesCard("14 Nov. 2026", "Dörddəbir final", "1/4"),
+                "1/8", singlesCard("17 Nov. 2026", "Səkkizdəbir final", "1/8"),
+                "1/16", singlesCard("17 Nov. 2026", "Onaltıdabir final", "1/16"),
+                "Qrup oyunu", singlesCard("17 Nov. 2026", "Qrup A", "Qrup oyunu"),
+                "Mərhələ göstərilməyib", singlesCard("18 Nov. 2026", "Naməlum mərhələ", null),
+                singlesCard("14 Nov. 2026", "Mərhələsiz matç", null)
+        };
+        String thirdPlace = singlesCard("12 Nov. 2026", "Üçüncü yer", "3-cü yer oyunu");
+        awaitText(semifinalA);
+        var firstPage = new ArrayList<>(List.of("3-cü yer oyunu", thirdPlace, "1/2", semifinalA, semifinalB, earlierSemifinal));
+        firstPage.addAll(List.of(otherStages));
+        assertResultRows(firstPage.toArray(String[]::new));
+        assertThat(visibleText()).contains(NEWER, "Daha çox yüklə");
         assertThat(requestedPaths()).containsExactly("/matches/results/event/901");
 
         // act
         clickText("Daha çox yüklə");
 
         // assert
-        awaitText(OLDER_MATCH);
-        assertThat(visibleText()).contains(MATCH).doesNotContain("Daha çox yüklə");
+        awaitText(MATCH);
+        String latestSemifinal = singlesCard("18 Nov. 2026", "Son yarımfinal", "1/2");
+        String semifinalC = singlesCard("16 Nov. 2026", "Yarımfinal C", "1/2");
+        var bothPages = new ArrayList<>(List.of("Final", MATCH, "3-cü yer oyunu", thirdPlace,
+                "1/2", latestSemifinal, semifinalA, semifinalB, semifinalC, earlierSemifinal));
+        bothPages.addAll(List.of(otherStages));
+        assertResultRows(bothPages.toArray(String[]::new));
+        assertThat(visibleText()).doesNotContain("Daha çox yüklə");
         assertThat(requestedPaths()).containsExactly("/matches/results/event/901?page=2");
+
+        // arrange
+        website.compute("/matches/results/event/901?page=2", (path, body) -> body.replace("18 Nov.", "19 Nov."));
+
+        // act
+        clickText("↻");
+
+        // assert
+        String refreshedSemifinal = singlesCard("19 Nov. 2026", "Son yarımfinal", "1/2");
+        awaitText(refreshedSemifinal);
+        bothPages.set(bothPages.indexOf(latestSemifinal), refreshedSemifinal);
+        assertResultRows(bothPages.toArray(String[]::new));
+        assertThat(requestedPaths()).containsExactly("/matches/results/event/901", "/matches/results/event/901?page=2");
 
         // act
         clickText(MATCH);
@@ -384,15 +420,17 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
         // assert
         awaitText(DOUBLES_MATCH);
-        assertThat(visibleText()).contains(DOUBLES, "Final", "Daha çox yüklə").doesNotContain(OLDER_DOUBLES_MATCH);
+        assertResultRows("Final", DOUBLES_MATCH);
+        assertThat(visibleText()).contains(DOUBLES, "Daha çox yüklə");
         assertThat(requestedPaths()).containsExactly("/matches/results/event/905");
 
         // act
         clickText("Daha çox yüklə");
 
         // assert
-        awaitText(OLDER_DOUBLES_MATCH);
-        assertThat(visibleText()).contains(DOUBLES_MATCH).doesNotContain("Daha çox yüklə");
+        awaitText(DOUBLES_THIRD_PLACE);
+        assertResultRows("Final", DOUBLES_MATCH, "3-cü yer oyunu", DOUBLES_THIRD_PLACE);
+        assertThat(visibleText()).doesNotContain("Daha çox yüklə");
         assertThat(requestedPaths()).containsExactly("/matches/results/event/905?page=2");
 
         // act
@@ -418,7 +456,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         followNavigation();
         awaitText(MATCH);
         clickText("Daha çox yüklə");
-        awaitText(OLDER_MATCH);
+        awaitText(UNSTAGED_MATCH);
         back();
         requestedPaths();
         responses.put(CATALOGUE, () -> new MockResponse().setResponseCode(200).setBody(
@@ -449,8 +487,8 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         followNavigation();
 
         // assert
-        assertThat(visibleText()).contains(MATCH, OLDER_MATCH,
-                "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.");
+        assertResultRows("Final", MATCH, "Mərhələ göstərilməyib", UNSTAGED_MATCH);
+        assertThat(visibleText()).contains("İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.");
 
         // act
         back();
@@ -461,12 +499,13 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         assertThat(tournamentNames()).containsExactly(DOUBLES, OLDER_DOUBLES);
         assertThat(visibleText()).contains("8 qoşa", "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.");
         assertThat(requestedPaths()).isEmpty();
+        assertThat(catalogueServer.takeRequest(50, TimeUnit.MILLISECONDS)).isNull();
     }
 
     private void givenPublishedTournaments() throws Exception {
         prepareResults();
         publishStage("/matches/results/event/901", 601, "Final");
-        website.compute("/matches/results/event/901?page=2", (path, body) -> body.replace("16 Nov.", "12 Nov."));
+        website.compute("/matches/results/event/901?page=2", (path, body) -> body.replace("16 Nov.", "18 Nov."));
         website.put("/matches/601", html("singles-detail.html").getBody().readUtf8()
                 .replace("16 Nov.", "14 Nov.").replace("Duello", NEWER).replace(">1<", ">0<"));
         var doublesPage = org.jsoup.Jsoup.parse(html("duels.html").getBody().readUtf8());
@@ -476,7 +515,8 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 + "<ul class='pagination'><li><a href='/matches/results/event/905?page=2'>&gt;</a></li></ul>");
         publishStage("/matches/results/event/905", 501, "Final");
         website.put("/matches/results/event/905?page=2", doubles.replace("/matches/501", "/matches/507")
-                .replace("15 Nov.", "12 Nov.").replace("3-2", "3-1"));
+                .replace("15 Nov.", "16 Nov.").replace("3-2", "3-1"));
+        publishStage("/matches/results/event/905?page=2", 507, "3-cü yer oyunu");
         website.put("/matches/501", html("doubles-detail.html").getBody().readUtf8());
         website.put(CATALOGUE, """
                 {"version":1,"tournaments":[
@@ -489,6 +529,43 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                   {"id":901,"name":"Bakı Şəxsi Kuboku 2026","format":"singles","start":"2026-11-14","end":"2026-11-16","players":24,"prize":"0 AZN"}
                 ]}
                 """);
+    }
+
+    private void givenSinglesStagePages() {
+        String path = "/matches/results/event/901";
+        String nextPath = path + "?page=2";
+        var secondPage = org.jsoup.Jsoup.parse(website.get(path));
+        secondPage.select(".pagination").remove();
+        secondPage.selectFirst(".matches-box")
+                .prepend(singlesResult(608, "16 Nov. 2026", "Yarımfinal C", "1/2"))
+                .append(singlesResult(613, "18 Nov. 2026", "Son yarımfinal", "1/2"));
+        website.put(nextPath, secondPage.outerHtml());
+        website.put(path, "<div id='center'><div class='matches-box'>"
+                + singlesResult(611, "17 Nov. 2026", "Qrup A", "Play-in")
+                + singlesResult(614, "9 Nov. 2026", "Əvvəlki yarımfinal", "1/2")
+                + singlesResult(615, "14 Nov. 2026", "Mərhələsiz matç", "")
+                + singlesResult(628, "16 Nov. 2026", "Yarımfinal A", "1/2")
+                + singlesResult(616, "12 Nov. 2026", "Üçüncü yer", "3-cü yer oyunu")
+                + singlesResult(612, "16 Nov. 2026", "Yarımfinal B", "1/2")
+                + singlesResult(617, "17 Nov. 2026", "Onaltıdabir final", "1/16")
+                + singlesResult(618, "14 Nov. 2026", "Dörddəbir final", "1/4")
+                + singlesResult(619, "18 Nov. 2026", "Naməlum mərhələ", "Dəstək oyunu")
+                + singlesResult(620, "17 Nov. 2026", "Səkkizdəbir final", "1/8")
+                + "</div></div><ul class='pagination'><li><a href='" + nextPath + "'>2</a></li></ul>");
+    }
+
+    private String singlesResult(long id, String date, String player, String stage) {
+        String stageMarkup = stage.isEmpty() ? "" : "<div class='match-box-stage'>" + stage + "</div>";
+        return """
+                <div><div class='divs-header'>%s</div><div><a href='/matches/%d'><div class='match-box'>
+                <div class='col-3'><div>%s</div></div><div class='col-2'><div class='center'>3-1</div></div>
+                <div class='col-3'><div>Rəqib</div></div>%s</div></a></div></div>
+                """.formatted(date, id, player, stageMarkup);
+    }
+
+    private String singlesCard(String date, String player, String stage) {
+        return date + " · " + player + " — Rəqib · 3-1 · " + NEWER + " · Tək · Turnir"
+                + (stage == null ? "" : " · " + stage);
     }
 
     private void publishCatalogue(String index, String... tournaments) {
@@ -521,6 +598,20 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     private void searchFor(String query) {
         ((EditText) activity().findViewById(R.id.search)).setText(query);
         layoutTournamentList();
+    }
+
+    private void assertResultRows(String... expected) {
+        List<String> headings = List.of("Final", "3-cü yer oyunu", "1/2", "1/4", "1/8", "1/16", "Qrup oyunu",
+                "Mərhələ göstərilməyib");
+        var rowsWithDates = new ArrayList<String>();
+        for (String row : expected) {
+            rowsWithDates.add(row);
+            int dateEnd = row.indexOf(" · ");
+            if (dateEnd >= 0) rowsWithDates.add(row.substring(0, dateEnd));
+        }
+        assertThat(visibleText()).filteredOn(text -> headings.contains(text)
+                || text.matches("\\d{1,2} [A-Z][a-z]{2}\\.? \\d{4}( · .*)?"))
+                .containsExactlyElementsOf(rowsWithDates);
     }
 
     private List<String> tournamentNames() {
