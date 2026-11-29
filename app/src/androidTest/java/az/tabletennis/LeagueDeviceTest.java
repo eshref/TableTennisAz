@@ -269,8 +269,10 @@ public class LeagueDeviceTest {
 
                 // assert
                 onView(withText(R.string.league_about)).check(matches(isDisplayed()));
-                onView(withText(HISTORICAL_SEASON)).check(matches(isDisplayed()));
                 onView(withText(R.string.league_photos)).check(matches(isDisplayed()));
+
+                // act & assert
+                onView(withText(HISTORICAL_SEASON)).perform(scrollTo()).check(matches(isDisplayed()));
 
                 // act
                 pressBack();
