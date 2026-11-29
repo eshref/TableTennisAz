@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Open **Növbəti matçlar** from league season results to see upcoming team
+  fixtures and their published dates and times. Saved schedules can be opened
+  offline.
+
 ## 0.10.0 - 2026-11-29
 
 - Singles and doubles tournament results group matches by stage, from the final

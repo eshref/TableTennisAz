@@ -20,6 +20,7 @@
         <activity android:name=".DoublesTournamentsActivity" android:exported="false" />
         <activity android:name=".LeagueActivity" android:exported="false" />
         <activity android:name=".LeagueResultsActivity" android:exported="false" />
+        <activity android:name=".LeagueUpcomingActivity" android:exported="false" />
         <activity android:name=".LeagueFixtureActivity" android:exported="false" />
         <activity android:name=".TournamentResultsActivity" android:exported="false" />
         <activity android:name=".TournamentAlertsActivity" android:exported="false" />

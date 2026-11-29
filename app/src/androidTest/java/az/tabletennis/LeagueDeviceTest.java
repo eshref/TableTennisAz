@@ -7,7 +7,10 @@ import static az.tabletennis.LeagueFixtures.LATEST_PATH;
 import static az.tabletennis.LeagueFixtures.LATEST_SEASON;
 import static az.tabletennis.LeagueFixtures.MIXED_FIXTURE;
 import static az.tabletennis.LeagueFixtures.RESULTS_2025;
+import static az.tabletennis.LeagueFixtures.RESULTS_2026;
 import static az.tabletennis.LeagueFixtures.ROSTER_PLAYER;
+import static az.tabletennis.LeagueFixtures.UPCOMING_2025;
+import static az.tabletennis.LeagueFixtures.UPCOMING_2026;
 import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
@@ -22,6 +25,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.equalTo;
 
 import android.os.SystemClock;
+import android.util.AtomicFile;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -29,6 +33,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -38,10 +43,11 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class LeagueDeviceTest {
-    @Test public void leagueStandingsRosterAndFixtureSurviveDetailNavigation() throws Exception {
+    @Test public void leagueStandingsRosterResultsAndScheduleFollowTheSelectedSeason() throws Exception {
         // arrange
         try (var server = new MockWebServer()) {
-            givenLeagueSeasons(server);
+            var scheduleUnavailable = new AtomicBoolean(true);
+            givenLeagueSeasons(server, scheduleUnavailable);
 
             // act
             try (var rankings = ActivityScenario.launch(RankingsActivity.class)) {
@@ -61,6 +67,25 @@ public class LeagueDeviceTest {
                 onView(withText("Finished")).check(matches(isDisplayed()));
 
                 // act
+                onView(withText(R.string.results_title)).perform(scrollTo(), click());
+                awaitText("1–5");
+                onView(withText(R.string.league_upcoming)).perform(click());
+
+                // assert
+                awaitText("Planlaşdırılmış matçlar mövcud deyil.");
+                onView(withText(LATEST_SEASON)).check(matches(isDisplayed()));
+                onView(withText(R.string.league_no_upcoming)).check(matches(isDisplayed()));
+                capture("league-schedule-empty");
+
+                // act
+                pressBack();
+
+                // assert
+                onView(withText(R.string.league_results)).check(matches(isDisplayed()));
+                onView(withText(LATEST_SEASON)).check(matches(isDisplayed()));
+
+                // act
+                pressBack();
                 onView(withId(R.id.league_season)).perform(click());
                 onData(equalTo((Object) HISTORICAL_SEASON)).inRoot(isDialog()).perform(click());
 
@@ -145,18 +170,57 @@ public class LeagueDeviceTest {
                 // assert
                 onView(withText(R.string.league_results)).check(matches(isDisplayed()));
                 onView(withText(HISTORICAL_SEASON)).check(matches(isDisplayed()));
+
+                // act
+                onView(withText(R.string.league_upcoming)).perform(click());
+
+                // assert
+                awaitText("Məlumat yüklənmədi. İnternet bağlantısını yoxlayın.");
+                onView(withId(R.id.retry)).check(matches(isDisplayed()));
+                capture("league-schedule-retry");
+
+                // arrange
+                scheduleUnavailable.set(false);
+
+                // act
+                onView(withId(R.id.retry)).perform(click());
+
+                // assert
+                awaitText("14:30");
+                onView(withText(R.string.league_upcoming)).check(matches(isDisplayed()));
+                onView(withText(HISTORICAL_SEASON)).check(matches(isDisplayed()));
+                onView(withText("19 Apr. 2025")).check(matches(isDisplayed()));
+
+                // act & assert
+                onView(withText("14:30")).perform(scrollTo()).check(matches(isDisplayed()));
+                onView(withText("SUPERNOVA")).check(matches(isDisplayed()));
+                onView(withText("FREDOMAX 666")).check(matches(isDisplayed()));
+                capture("league-schedule-populated");
+
+                // act
+                pressBack();
+
+                // assert
+                onView(withText(R.string.league_results)).check(matches(isDisplayed()));
+                onView(withText(HISTORICAL_SEASON)).check(matches(isDisplayed()));
+                capture("league-schedule-return");
             }
         }
     }
 
-    private void givenLeagueSeasons(MockWebServer server) throws Exception {
+    private void givenLeagueSeasons(MockWebServer server, AtomicBoolean scheduleUnavailable) throws Exception {
         var app = (FixtureTestRunner.FixtureApplication) InstrumentationRegistry.getInstrumentation()
                 .getTargetContext().getApplicationContext();
+        // The display matrix repeats the journey on the same installation.
+        new AtomicFile(new File(app.getFilesDir(), "saved-league-upcoming-260")).delete();
         var pages = new HashMap<String, String>();
         pages.put(INDEX_PATH, LeagueFixtures.index());
         pages.put(LATEST_PATH, LeagueFixtures.latest());
         pages.put(HISTORICAL_PATH, LeagueFixtures.historical());
         pages.put(RESULTS_2025, LeagueFixtures.firstResults());
+        pages.put(RESULTS_2026, LeagueFixtures.latestResults());
+        pages.put(UPCOMING_2025, LeagueFixtures.upcomingFixtures());
+        pages.put(UPCOMING_2026, LeagueFixtures.emptySchedule());
         pages.put("/matches/13114", LeagueFixtures.mixedFixtureMatch());
         long now = app.clock().millis();
         new RankingsStore(app).write(new RankingSnapshot(
@@ -165,6 +229,8 @@ public class LeagueDeviceTest {
         new SavedDataStore<>(app, "profile-74", PlayerProfile.class).write(new SavedData<>(profile, now));
         server.setDispatcher(new Dispatcher() {
             @Override public MockResponse dispatch(RecordedRequest request) {
+                if (UPCOMING_2025.equals(request.getPath()) && scheduleUnavailable.get())
+                    return new MockResponse().setResponseCode(503);
                 String page = pages.get(request.getPath());
                 if (page == null) return new MockResponse().setResponseCode(404);
                 return new MockResponse().setHeader("Content-Type", "text/html; charset=utf-8").setBody(page);
