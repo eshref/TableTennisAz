@@ -3,6 +3,7 @@ package az.tabletennis;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import org.jsoup.nodes.Element;
 final class WebsiteSource {
     static final ResultsFeed.Page FIRST_DUELS_PAGE = new ResultsFeed.Page("/matches/duellos", 0, "Duello", true);
     static final String LINKED_RESULT_ROWS = "a[href] > .match-box, a[href] > .team-matches-match";
+    private static final Pattern GROUP_STAGE_LABEL = Pattern.compile("(?:(?:Group|Qrup) ([A-Z]+)|([A-Z]+) qrupu)");
     private final WebsiteClient client;
     private final HttpUrl website;
 
@@ -146,16 +148,28 @@ final class WebsiteSource {
             if (old == null) matches.put(match.id, match);
             else {
                 if (!old.date.equals(match.date) || !old.score.equals(match.score)
-                        || !old.left.equals(match.left) || !old.right.equals(match.right)) throw new IOException("Conflicting match identity");
+                        || !sameSide(old.left, match.left) || !sameSide(old.right, match.right)) throw new IOException("Conflicting match identity");
                 // History pages can repeat a match without its tournament metadata.
                 boolean preserveHistoryStage = match.eventId == 0 && match.stage == null && old.stage != null;
                 MatchSummary event = old.eventId != 0 || preserveHistoryStage ? old : match;
                 TournamentStage stage = event.stage;
                 if (stage == null && old.eventId == match.eventId) stage = match.stage;
-                matches.put(match.id, new MatchSummary(match.id, match.left, match.right, match.date, match.score,
-                        event.eventId, event.eventName, old.duel || match.duel, false, stage));
+                var groupLetters = event.publishedGroupLetters();
+                var incomingLetters = match.publishedGroupLetters();
+                if (old.eventId == match.eventId && !incomingLetters.isEmpty()) {
+                    groupLetters = new HashSet<>(groupLetters);
+                    groupLetters.addAll(incomingLetters);
+                }
+                if (!groupLetters.isEmpty()) stage = TournamentStage.GROUP;
+                matches.put(match.id, new MatchSummary(match.id, old.left, old.right, match.date, match.score,
+                        event.eventId, event.eventName, old.duel || match.duel, false, stage, groupLetters));
             }
         }
+    }
+
+    private boolean sameSide(List<String> first, List<String> second) {
+        return first.equals(second) || (first.size() == 2 && second.size() == 2
+                && first.get(0).equals(second.get(1)) && first.get(1).equals(second.get(0)));
     }
 
     static ResultsFeed.Page playerHistoryPage(String path) {
@@ -405,9 +419,12 @@ final class WebsiteSource {
                         stage = match.selectFirst(".match-box-stage");
                         if (stage == null && team != null) stage = team.selectFirst(".team-match-main > .match-box-stage");
                     }
+                    String stageName = stage == null ? "" : stage.text();
+                    String groupLetter = eventId != 0 && !teamChild && left.size() == 2 ? groupLetter(stageName) : null;
                     results.put(match, new MatchSummary(sourceId(identity.group(1)), left, right,
                             date.text(), score.text().replaceAll("\\s", ""), eventId, name, duel, teamChild,
-                            stage == null ? null : TournamentStage.fromSource(stage.text())));
+                            groupLetter == null ? TournamentStage.fromSource(stageName) : TournamentStage.GROUP,
+                            groupLetter == null ? Collections.emptySet() : Collections.singleton(groupLetter)));
                 }
             }
             int count = box.select(".match-box, .team-matches-match").size();
@@ -415,6 +432,12 @@ final class WebsiteSource {
                     && box.selectFirst(".no-info, .team-match-box") == null)) throw new IOException("Incomplete source result list");
         }
         return results;
+    }
+
+    private String groupLetter(String stageName) {
+        var label = GROUP_STAGE_LABEL.matcher(stageName);
+        if (!label.matches()) return null;
+        return label.group(1) != null ? label.group(1) : label.group(2);
     }
 
     private long sourceId(String value) throws IOException {

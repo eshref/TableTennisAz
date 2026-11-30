@@ -591,10 +591,16 @@ public class ResultsDeviceTest {
         assertEquals(selected, option.isChecked());
     }
 
-    @Test public void doublesMenuSearchShowsPairsAndOpensTheSelectedTournament() throws Exception {
+    @Test public void doublesMenuSearchOpensSavedGroupResultsAndMatchDetails() throws Exception {
         // arrange
         givenSavedTournaments();
         givenSavedDoublesTournamentResults();
+        String groupA = "16 Nov. 2026 · Əli Məmmədov / İlqar Həsənov — Şəms Quliyeva / Işıl Əliyeva · 2-3 · "
+                + DOUBLES_EVENT + " · Qoşalar · Turnir · Qrup oyunu";
+        String groupB = "18 Nov. 2026 · İlqar Həsənov / Qəmbər Məmmədov — Aysel Məmmədova / Tural Vəliyev · 3-1 · "
+                + DOUBLES_EVENT + " · Qoşalar · Turnir · Qrup oyunu";
+        String unassigned = "19 Nov. 2026 · Şəms Quliyeva / Işıl Əliyeva — Həsən Səfərov / Cavid Hüseynov · 3-0 · "
+                + DOUBLES_EVENT + " · Qoşalar · Turnir · Qrup oyunu";
 
         try (ActivityScenario<RankingsActivity> scenario = ActivityScenario.launch(RankingsActivity.class)) {
             // act
@@ -632,15 +638,48 @@ public class ResultsDeviceTest {
 
             // assert
             onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
+            onView(withContentDescription(DOUBLES_CARD)).check(matches(isDisplayed()));
             capture("doubles-tournament-results");
 
             // act
-            onView(allOf(withText("İlqar Həsənov\nƏli Məmmədov"), isDescendantOfA(withContentDescription(DOUBLES_CARD))))
+            onView(withContentDescription(groupA)).perform(scrollTo());
+
+            // assert
+            onView(withText("A qrupu")).check((view, missing) -> assertGroupSelection(view, missing, true));
+            onView(withText("B qrupu")).check((view, missing) -> assertGroupSelection(view, missing, false));
+            assertVisibleDoublesGroup(groupA, groupB, unassigned);
+            onView(withContentDescription(groupA)).check(matches(allOf(
+                    hasDescendant(withText("Əli Məmmədov\nİlqar Həsənov")),
+                    hasDescendant(withText("Şəms Quliyeva\nIşıl Əliyeva")))));
+            capture("doubles-group-a");
+
+            // act
+            onView(withText("B qrupu")).perform(scrollTo(), click());
+            onView(withContentDescription(groupB)).perform(scrollTo());
+
+            // assert
+            onView(withText("A qrupu")).check((view, missing) -> assertGroupSelection(view, missing, false));
+            onView(withText("B qrupu")).check((view, missing) -> assertGroupSelection(view, missing, true));
+            assertVisibleDoublesGroup(groupB, groupA, unassigned);
+            capture("doubles-group-b");
+
+            // act
+            onView(withText(R.string.stage_group)).perform(scrollTo(), click());
+            onView(withContentDescription(unassigned)).perform(scrollTo());
+
+            // assert
+            onView(withText(R.string.stage_group)).check((view, missing) -> assertGroupSelection(view, missing, true));
+            assertVisibleDoublesGroup(unassigned, groupA, groupB);
+            capture("doubles-group-unassigned");
+
+            // act
+            onView(withText("A qrupu")).perform(scrollTo(), click());
+            onView(allOf(withText("Əli Məmmədov\nİlqar Həsənov"), isDescendantOfA(withContentDescription(groupA))))
                     .perform(scrollTo(), click());
 
             // assert
-            onView(withId(R.id.match_score_left)).check(matches(withText("3")));
-            onView(withId(R.id.match_score_right)).check(matches(withText("2")));
+            onView(withId(R.id.match_score_left)).check(matches(withText("2")));
+            onView(withId(R.id.match_score_right)).check(matches(withText("3")));
 
             // act
             pressBack();
@@ -671,6 +710,12 @@ public class ResultsDeviceTest {
             // assert
             onView(withId(R.id.players_mode)).check(matches(isChecked()));
         }
+    }
+
+    private void assertVisibleDoublesGroup(String selected, String firstHidden, String secondHidden) {
+        onView(withContentDescription(selected)).check(matches(isDisplayed()));
+        onView(withContentDescription(firstHidden)).check(doesNotExist());
+        onView(withContentDescription(secondHidden)).check(doesNotExist());
     }
 
     @Test public void tournamentResultsAndDuelsLayOutStageAndLongNames() throws Exception {
@@ -884,21 +929,40 @@ public class ResultsDeviceTest {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         long now = System.currentTimeMillis();
         EventCatalog catalog = new EventCatalog(asList(new EventCatalog.Event(905, DOUBLES_EVENT)));
-        MatchSummary match = new MatchSummary(501, asList("İlqar Həsənov", "Əli Məmmədov"),
-                asList("Şəms Quliyeva", "Işıl Əliyeva"), "15 Nov. 2026", "3-2", 905, DOUBLES_EVENT,
+        var ilqarAndAli = List.of("İlqar Həsənov", "Əli Məmmədov");
+        var aliAndIlqar = List.of("Əli Məmmədov", "İlqar Həsənov");
+        var shamsAndIshil = List.of("Şəms Quliyeva", "Işıl Əliyeva");
+        var elchinAndErhan = List.of("Elçin Mustafayev", "Erhan Əliyev");
+        var ilqarAndGambar = List.of("İlqar Həsənov", "Qəmbər Məmmədov");
+        var ayselAndTural = List.of("Aysel Məmmədova", "Tural Vəliyev");
+        var hasanAndJavid = List.of("Həsən Səfərov", "Cavid Hüseynov");
+        MatchSummary match = new MatchSummary(501, ilqarAndAli, shamsAndIshil, "15 Nov. 2026", "3-2", 905, DOUBLES_EVENT,
                 false, false, TournamentStage.FINAL);
-        ResultsFeed results = new ResultsFeed(asList(match), catalog, asList(), asList(), null);
-        new SavedDataStore<>(context, "results-events-905", ResultsFeed.class).write(new SavedData<>(results, now));
+        ResultsFeed results = new ResultsFeed(List.of(
+                savedDoublesGroupMatch(517, "19 Nov. 2026", shamsAndIshil, hasanAndJavid, "3-0"),
+                savedDoublesGroupMatch(512, "18 Nov. 2026", ilqarAndGambar, ayselAndTural, "3-1"),
+                savedDoublesGroupMatch(515, "18 Nov. 2026", ilqarAndGambar, hasanAndJavid, "1-3"),
+                savedDoublesGroupMatch(516, "17 Nov. 2026", hasanAndJavid, ayselAndTural, "3-2"),
+                savedDoublesGroupMatch(511, "16 Nov. 2026", aliAndIlqar, shamsAndIshil, "2-3"),
+                savedDoublesGroupMatch(513, "16 Nov. 2026", shamsAndIshil, elchinAndErhan, "3-0"),
+                match,
+                savedDoublesGroupMatch(514, "15 Nov. 2026", elchinAndErhan, ilqarAndAli, "2-3")),
+                catalog, List.of(), List.of(), null, List.of(511L, 512L, 513L, 514L, 515L, 516L, 517L));
+        new SavedDataStore<>(context, "tournament-results-905", ResultsFeed.class).write(new SavedData<>(results, now));
         EventCatalog olderCatalogue = new EventCatalog(asList(new EventCatalog.Event(907, OLDER_DOUBLES_EVENT)));
         MatchSummary olderMatch = new MatchSummary(507, asList("İlqar Həsənov", "Əli Məmmədov"),
                 asList("Şəms Quliyeva", "Işıl Əliyeva"), "12 Nov. 2026", "3-1", 907, OLDER_DOUBLES_EVENT, false);
         ResultsFeed olderResults = new ResultsFeed(asList(olderMatch), olderCatalogue, asList(), asList(), null);
         new SavedDataStore<>(context, "results-events-907", ResultsFeed.class).write(new SavedData<>(olderResults, now));
-        MatchDetails details = new MatchDetails(501,
-                asList(new MatchDetails.PlayerLink(12, "İlqar Həsənov"), new MatchDetails.PlayerLink(13, "Əli Məmmədov")),
+        MatchDetails details = new MatchDetails(511,
+                asList(new MatchDetails.PlayerLink(13, "Əli Məmmədov"), new MatchDetails.PlayerLink(12, "İlqar Həsənov")),
                 asList(new MatchDetails.PlayerLink(11, "Şəms Quliyeva"), new MatchDetails.PlayerLink(14, "Işıl Əliyeva")),
-                "15 Nov. 2026", "18:00", "3-2", DOUBLES_EVENT);
-        new SavedDataStore<>(context, "match-501", MatchDetails.class).write(new SavedData<>(details, now));
+                "16 Nov. 2026", "18:00", "2-3", DOUBLES_EVENT);
+        new SavedDataStore<>(context, "match-511", MatchDetails.class).write(new SavedData<>(details, now));
+    }
+
+    private MatchSummary savedDoublesGroupMatch(long id, String date, List<String> left, List<String> right, String score) {
+        return new MatchSummary(id, left, right, date, score, 905, DOUBLES_EVENT, false, false, TournamentStage.GROUP);
     }
 
     private void givenSavedResults() throws Exception {

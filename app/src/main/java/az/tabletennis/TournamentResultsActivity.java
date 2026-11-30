@@ -78,7 +78,7 @@ public class TournamentResultsActivity extends MatchFeedActivity {
         // The stable stage sort keeps the feed's newest-first dates and same-day website order.
         var matches = new ArrayList<>(feed.matches);
         matches.sort(Comparator.comparing(match -> match.stage, Comparator.nullsLast(Comparator.naturalOrder())));
-        var groups = TournamentGroups.singles(feed);
+        var groups = TournamentGroups.from(feed);
         for (int i = 0; i < matches.size(); i++) {
             MatchSummary match = matches.get(i);
             boolean firstInStage = i == 0 || match.stage != matches.get(i - 1).stage;
