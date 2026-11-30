@@ -686,6 +686,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         website.put(SINGLES_RESULTS, """
                 <div id='center'><div class='matches-box'>
                 """ + singlesResult(601, "18 Nov. 2026", "Finalçı", "Final")
+                + singlesGroupResult(609, "19 Nov. 2026", "Erhan", "Nigar")
                 + singlesGroupResult(610, "12 Nov. 2026", "İlqar Həsənov", "Şəms Quliyeva")
                 + singlesGroupResult(611, "17 Nov. 2026", "Elçin", "Erhan")
                 + singlesGroupResult(612, "16 Nov. 2026", "Məryəm", "İlqar Həsənov")
@@ -698,12 +699,18 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 + singlesGroupResult(617, "16 Nov. 2026", "Nigar", "Şəms Quliyeva")
                 + singlesGroupResult(618, "17 Nov. 2026", "Fərid", "Elçin")
                 + singlesGroupResult(619, "16 Nov. 2026", "Şəms Quliyeva", "Məryəm")
-                + singlesGroupResult(620, "18 Nov. 2026", "Kənan", "Leyla") + "</div></div>");
+                + singlesGroupResult(620, "18 Nov. 2026", "Kənan", "Leyla")
+                + singlesGroupResult(621, "14 Nov. 2026", "Fərid Məmmədov", "Fərid Məmmədov")
+                + singlesGroupResult(622, "14 Nov. 2026", "Fərid Məmmədov", "Cavid")
+                + singlesGroupResult(623, "14 Nov. 2026", "Fərid Məmmədov", "Samir")
+                + singlesGroupResult(624, "14 Nov. 2026", "Cavid", "Samir") + "</div></div>");
         website.put("/matches/610", html("singles-detail.html").getBody().readUtf8()
                 .replace("16 Nov.", "12 Nov.").replace("Duello", NEWER));
         openScreen();
+        awaitText("1. İlqar Həsənov — 800 xal");
         openSingles();
         awaitText(NEWER);
+        requestedPaths();
 
         // act
         openSelectedSinglesResults();
@@ -734,8 +741,11 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
         // assert
         assertGroupOptions("Qrup oyunu");
-        assertSinglesGroupRows(groupCard("18 Nov. 2026", "Həsən", "Aysel"),
-                groupCard("18 Nov. 2026", "Kənan", "Leyla"));
+        assertSinglesGroupRows(groupCard("19 Nov. 2026", "Erhan", "Nigar"),
+                groupCard("18 Nov. 2026", "Həsən", "Aysel"), groupCard("18 Nov. 2026", "Kənan", "Leyla"),
+                groupCard("14 Nov. 2026", "Fərid Məmmədov", "Fərid Məmmədov"),
+                groupCard("14 Nov. 2026", "Fərid Məmmədov", "Cavid"),
+                groupCard("14 Nov. 2026", "Fərid Məmmədov", "Samir"), groupCard("14 Nov. 2026", "Cavid", "Samir"));
         assertThat(requestedPaths()).isEmpty();
 
         // act
@@ -781,6 +791,43 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
             assertThat(accessibility.isCheckable()).isTrue();
             assertThat(accessibility.isChecked()).isEqualTo(label.equals(checked));
         }
+    }
+
+    @Test public void completeLegacySinglesResultsWithoutWebsiteOrderShowUnassignedMatchesOffline() throws Exception {
+        // arrange
+        givenPublishedTournaments();
+        openScreen();
+        awaitText("1. İlqar Həsənov — 800 xal");
+        openSingles();
+        awaitText(NEWER);
+        var event = new EventCatalog.Event(901, NEWER);
+        var legacy = new ResultsFeed(List.of(
+                savedGroupMatch(611, "17 Nov. 2026", "Elçin", "Erhan"),
+                savedGroupMatch(616, "17 Nov. 2026", "Erhan", "Fərid"),
+                savedGroupMatch(618, "17 Nov. 2026", "Fərid", "Elçin"),
+                savedGroupMatch(610, "16 Nov. 2026", "İlqar Həsənov", "Şəms Quliyeva"),
+                savedGroupMatch(612, "16 Nov. 2026", "Şəms Quliyeva", "Məryəm"),
+                savedGroupMatch(619, "16 Nov. 2026", "Məryəm", "İlqar Həsənov")),
+                new EventCatalog(List.of(event)), List.of(WebsiteSource.eventResultsPage(event)), List.of(), null);
+        new SavedDataStore<>(activity(), "tournament-results-901", ResultsFeed.class)
+                .write(new SavedData<>(legacy, FixtureApplication.time.millis()));
+        FixtureApplication.online = false;
+        requestedPaths();
+
+        // act
+        openSelectedSinglesResults();
+
+        // assert
+        assertResultRows("Qrup mərhələsi", "Qrup oyunu",
+                groupCard("17 Nov. 2026", "Elçin", "Erhan"), groupCard("17 Nov. 2026", "Erhan", "Fərid"),
+                groupCard("17 Nov. 2026", "Fərid", "Elçin"), groupCard("16 Nov. 2026", "İlqar Həsənov", "Şəms Quliyeva"),
+                groupCard("16 Nov. 2026", "Şəms Quliyeva", "Məryəm"), groupCard("16 Nov. 2026", "Məryəm", "İlqar Həsənov"));
+        assertThat(visibleText()).contains(OFFLINE_SAVED).doesNotContain(INCOMPLETE);
+        assertThat(requestedPaths()).isEmpty();
+    }
+
+    private MatchSummary savedGroupMatch(long id, String date, String left, String right) {
+        return new MatchSummary(id, List.of(left), List.of(right), date, "3-1", 901, NEWER, false, false, TournamentStage.GROUP);
     }
 
     private void givenRecentLegacyTournament() throws Exception {

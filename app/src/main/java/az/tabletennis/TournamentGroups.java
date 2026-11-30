@@ -1,6 +1,7 @@
 package az.tabletennis;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -21,54 +22,67 @@ final class TournamentGroups {
         if (groupMatches.isEmpty()) return List.of();
 
         var unassigned = new Option(null, new ArrayList<>());
-        if (feed.hasMore()) {
+        if (feed.hasMore() || feed.groupMatchSourceOrder == null) {
             unassigned.matches().addAll(groupMatches.values());
             return List.of(unassigned);
         }
 
-        // Results publish the players' names and the Play-in stage. Build the group evidence across all pages.
-        var opponents = new HashMap<String, Set<String>>();
-        for (MatchSummary match : groupMatches.values()) {
-            String left = match.left.get(0);
-            String right = match.right.get(0);
-            if (left.equals(right)) continue;
-            opponents.computeIfAbsent(left, player -> new HashSet<>()).add(right);
-            opponents.computeIfAbsent(right, player -> new HashSet<>()).add(left);
-        }
-
-        var options = new ArrayList<Option>();
-        var membership = new HashMap<String, Option>();
-        var visited = new HashSet<String>();
-        var sourceOrder = feed.groupMatchSourceOrder == null ? groupMatches.keySet() : feed.groupMatchSourceOrder;
-        for (long id : sourceOrder) {
+        var memberships = inferGroups(groupMatches.values());
+        var namedGroups = new LinkedHashMap<List<String>, Option>();
+        var assigned = new HashMap<Long, Option>();
+        for (long id : feed.groupMatchSourceOrder) {
             MatchSummary match = groupMatches.get(id);
-            String player = match.left.get(0);
-            if (player.equals(match.right.get(0)) || !visited.add(player)) continue;
-            var component = new ArrayList<String>();
-            component.add(player);
-            for (int i = 0; i < component.size(); i++) {
-                for (String opponent : opponents.get(component.get(i))) {
-                    if (visited.add(opponent)) component.add(opponent);
-                }
-            }
-
-            // Isolated pairings and weak links between groups do not establish a round-robin group.
-            int requiredOpponents = Math.max(2, component.size() - 2);
-            if (component.stream().allMatch(entrant -> opponents.get(entrant).size() >= requiredOpponents)) {
-                var option = new Option(letter(options.size()), new ArrayList<>());
-                options.add(option);
-                for (String entrant : component) membership.put(entrant, option);
+            var group = memberships.get(match.left.get(0));
+            if (group != null && group == memberships.get(match.right.get(0))) {
+                var option = namedGroups.computeIfAbsent(group,
+                        players -> new Option(letter(namedGroups.size()), new ArrayList<>()));
+                assigned.put(id, option);
             }
         }
 
         // The saved feed already has the stable newest-first display order.
-        for (MatchSummary match : groupMatches.values()) {
-            String player = match.left.get(0);
-            Option option = player.equals(match.right.get(0)) ? unassigned : membership.getOrDefault(player, unassigned);
-            option.matches().add(match);
-        }
+        for (MatchSummary match : groupMatches.values()) assigned.getOrDefault(match.id, unassigned).matches().add(match);
+        var options = new ArrayList<>(namedGroups.values());
         if (!unassigned.matches().isEmpty()) options.add(unassigned);
         return options;
+    }
+
+    private static Map<String, List<String>> inferGroups(Iterable<MatchSummary> matches) {
+        // The source prints names without profile IDs. Opponents with identical names establish an identity conflict.
+        var ambiguousNames = new HashSet<String>();
+        for (MatchSummary match : matches) {
+            if (match.left.get(0).equals(match.right.get(0))) ambiguousNames.add(match.left.get(0));
+        }
+        var opponents = new HashMap<String, Set<String>>();
+        for (MatchSummary match : matches) {
+            String left = match.left.get(0);
+            String right = match.right.get(0);
+            if (ambiguousNames.contains(left) || ambiguousNames.contains(right)) continue;
+            opponents.computeIfAbsent(left, player -> new HashSet<>()).add(right);
+            opponents.computeIfAbsent(right, player -> new HashSet<>()).add(left);
+        }
+
+        var memberships = new HashMap<String, List<String>>();
+        var visited = new HashSet<String>();
+        for (String player : opponents.keySet()) {
+            if (!visited.add(player)) continue;
+            var component = new ArrayList<String>();
+            component.add(player);
+            for (int i = 0; i < component.size(); i++) {
+                var playerOpponents = opponents.get(component.get(i));
+                for (String opponent : playerOpponents) {
+                    // A shared opponent corroborates the pairing. A lone connection cannot merge two groups.
+                    if (!visited.contains(opponent) && !Collections.disjoint(playerOpponents, opponents.get(opponent))) {
+                        visited.add(opponent);
+                        component.add(opponent);
+                    }
+                }
+            }
+            if (component.size() >= 3) {
+                for (String entrant : component) memberships.put(entrant, component);
+            }
+        }
+        return memberships;
     }
 
     private static String letter(int index) {
