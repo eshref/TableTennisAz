@@ -642,7 +642,8 @@ public class ResultsDeviceTest {
             capture("doubles-tournament-results");
 
             // act
-            onView(withContentDescription(groupA)).perform(scrollTo());
+            onView(allOf(withText("Şəms Quliyeva\nIşıl Əliyeva"), isDescendantOfA(withContentDescription(groupA))))
+                    .perform(scrollTo());
 
             // assert
             onView(withText("A qrupu")).check((view, missing) -> assertGroupSelection(view, missing, true));
@@ -655,7 +656,8 @@ public class ResultsDeviceTest {
 
             // act
             onView(withText("B qrupu")).perform(scrollTo(), click());
-            onView(withContentDescription(groupB)).perform(scrollTo());
+            onView(allOf(withText("Aysel Məmmədova\nTural Vəliyev"), isDescendantOfA(withContentDescription(groupB))))
+                    .perform(scrollTo());
 
             // assert
             onView(withText("A qrupu")).check((view, missing) -> assertGroupSelection(view, missing, false));
@@ -665,7 +667,8 @@ public class ResultsDeviceTest {
 
             // act
             onView(withText(R.string.stage_group)).perform(scrollTo(), click());
-            onView(withContentDescription(unassigned)).perform(scrollTo());
+            onView(allOf(withText("Həsən Səfərov\nCavid Hüseynov"), isDescendantOfA(withContentDescription(unassigned))))
+                    .perform(scrollTo());
 
             // assert
             onView(withText(R.string.stage_group)).check((view, missing) -> assertGroupSelection(view, missing, true));
