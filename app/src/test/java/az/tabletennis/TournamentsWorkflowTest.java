@@ -650,6 +650,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         clickText("↻");
 
         // assert
+        assertThat(visibleText()).contains(LOADING, INCOMPLETE).doesNotContain(savedFailure);
         awaitText(savedFailure);
         assertThat(requestedPaths()).containsExactly(SINGLES_RESULTS, SINGLES_PAGE_TWO);
 
