@@ -114,15 +114,20 @@ public class ResultsDeviceTest {
         String earlier = "Əvvəlki Sınaq Kuboku";
         String singlesPath = "/matches/results/event/" + singlesId;
         String doublesPath = "/matches/results/event/" + doublesId;
+        String singlesFinalPage = singlesPath + "?page=2";
+        String doublesFinalPage = doublesPath + "?page=2";
         Map<String, String> pages = Map.of(
-                singlesPath, alertResults(1801, "Sınaq A", "Sınaq B", "3-0", singles, "Final"),
-                doublesPath, alertResults(1802, "Sınaq C</div><div>Sınaq D", "Sınaq E</div><div>Sınaq F", "3-2", doubles, "1/2"));
+                singlesPath, publishedResult(1803, "Sınaq G", "Sınaq H", "3-1", singles, "1/2") + nextPage(singlesFinalPage),
+                singlesFinalPage, publishedResult(1801, "Sınaq A", "Sınaq B", "3-0", singles, "Final"),
+                doublesPath, publishedResult(1804, "Sınaq C</div><div>Sınaq H", "Sınaq E</div><div>Sınaq G", "3-1", doubles, "1/2")
+                        + nextPage(doublesFinalPage),
+                doublesFinalPage, publishedResult(1802, "Sınaq C</div><div>Sınaq D", "Sınaq E</div><div>Sınaq F", "3-2", doubles, "Final"));
         List<String> resultRequests = new CopyOnWriteArrayList<>();
         new SavedDataStore<>(application, TournamentCatalogue.STORE_KEY, TournamentCatalogue.class)
                 .write(new SavedData<>(TournamentCatalogue.parse("{\"version\":1,\"tournaments\":[]}"), singlesId));
 
         try (MockWebServer website = new MockWebServer()) {
-            givenAlertResults(website, application, pages, resultRequests);
+            givenResultsWebsite(website, application, pages, resultRequests);
             try (ActivityScenario<RankingsActivity> scenario = ActivityScenario.launch(RankingsActivity.class)) {
                 // act
                 openAlertsSetting();
@@ -136,7 +141,7 @@ public class ResultsDeviceTest {
                     tapPermissionButton(system, "permission_deny_button");
 
                     // assert
-                    awaitAlertView(withText(R.string.tournament_alert_permission_required));
+                    awaitDisplayed(withText(R.string.tournament_alert_permission_required));
 
                     // act
                     pressBack();
@@ -144,7 +149,7 @@ public class ResultsDeviceTest {
                     deliverAlert(earlierId, earlier, singlesId);
 
                     // assert
-                    awaitAlertView(withText(R.string.tournament_alert_permission_required));
+                    awaitDisplayed(withText(R.string.tournament_alert_permission_required));
                     onView(withId(R.id.tournament_alerts_switch)).check(matches(not(isChecked())));
                     assertEquals(0, notifications.getActiveNotifications().length);
                     capture("tournament-alerts-denied");
@@ -158,7 +163,7 @@ public class ResultsDeviceTest {
                 deliverAlert(earlierId, earlier, pendingPublication);
 
                 // assert
-                awaitAlertView(withText(R.string.tournament_alert_subscribing));
+                awaitDisplayed(withText(R.string.tournament_alert_subscribing));
                 onView(withId(R.id.tournament_alerts_switch)).check(matches(not(isChecked())));
                 assertEquals(0, notifications.getActiveNotifications().length);
 
@@ -166,7 +171,7 @@ public class ResultsDeviceTest {
                 subscribe.setResult(null);
 
                 // assert
-                awaitAlertView(allOf(withId(R.id.tournament_alerts_switch), isChecked()));
+                awaitDisplayed(allOf(withId(R.id.tournament_alerts_switch), isChecked()));
 
                 // act
                 deliverAlert(earlierId, earlier, pendingPublication);
@@ -206,7 +211,7 @@ public class ResultsDeviceTest {
                 awaitTopicUpdate(subscriptions, "resubscription").setResult(null);
 
                 // assert
-                awaitAlertView(allOf(withId(R.id.tournament_alerts_switch), isChecked()));
+                awaitDisplayed(allOf(withId(R.id.tournament_alerts_switch), isChecked()));
 
                 // act
                 deliverAlert(901, EVENT, offPublication);
@@ -231,9 +236,10 @@ public class ResultsDeviceTest {
             openPostedAlert(application, system, singlesAlert);
 
             // assert
-            awaitAlertView(withContentDescription("16 Nov. 2026 · Sınaq A — Sınaq B · 3-0 · " + singles + " · Tək · Turnir · Final"));
+            awaitDisplayed(withContentDescription("16 Nov. 2026 · Sınaq A — Sınaq B · 3-0 · " + singles + " · Tək · Turnir · Final"));
             onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
-            assertEquals(List.of(singlesPath), resultRequests);
+            onView(withText(R.string.load_more)).check(doesNotExist());
+            assertEquals(List.of(singlesPath, singlesFinalPage), resultRequests);
             capture("singles-alert-results");
 
             // act
@@ -248,10 +254,11 @@ public class ResultsDeviceTest {
             openPostedAlert(application, system, doublesAlert);
 
             // assert
-            awaitAlertView(withContentDescription("16 Nov. 2026 · Sınaq C / Sınaq D — Sınaq E / Sınaq F · 3-2 · "
-                    + doubles + " · Qoşalar · Turnir · 1/2"));
-            onView(withText(R.string.stage_semifinal)).check(matches(isDisplayed()));
-            assertEquals(List.of(singlesPath, doublesPath), resultRequests);
+            awaitDisplayed(withContentDescription("16 Nov. 2026 · Sınaq C / Sınaq D — Sınaq E / Sınaq F · 3-2 · "
+                    + doubles + " · Qoşalar · Turnir · Final"));
+            onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
+            onView(withText(R.string.load_more)).check(doesNotExist());
+            assertEquals(List.of(singlesPath, singlesFinalPage, doublesPath, doublesFinalPage), resultRequests);
             capture("doubles-alert-results");
 
             // act
@@ -281,7 +288,7 @@ public class ResultsDeviceTest {
         return update;
     }
 
-    private String alertResults(int match, String left, String right, String score, String tournament, String stage) {
+    private String publishedResult(int match, String left, String right, String score, String tournament, String stage) {
         return """
                 <div id='center'><div class='matches-box'><div><div class='divs-header'>16 Nov. 2026</div>
                 <div><a href='/matches/%d'><div class='match-box'>
@@ -291,7 +298,11 @@ public class ResultsDeviceTest {
                 """.formatted(match, left, score, right, tournament, stage);
     }
 
-    private void givenAlertResults(MockWebServer server, FixtureTestRunner.FixtureApplication application,
+    private String nextPage(String path) {
+        return "<ul class='pagination'><li><a href='" + path + "'>2</a></li></ul>";
+    }
+
+    private void givenResultsWebsite(MockWebServer server, FixtureTestRunner.FixtureApplication application,
                                    Map<String, String> pages, List<String> requests) throws Exception {
         server.setDispatcher(new Dispatcher() {
             @Override public MockResponse dispatch(RecordedRequest request) {
@@ -362,7 +373,7 @@ public class ResultsDeviceTest {
         throw new AssertionError("Android did not show " + description + "; visible windows: " + packages);
     }
 
-    private void awaitAlertView(Matcher<View> matcher) {
+    private void awaitDisplayed(Matcher<View> matcher) {
         long deadline = SystemClock.uptimeMillis() + 15_000;
         while (true) {
             try {
@@ -436,64 +447,81 @@ public class ResultsDeviceTest {
         }
     }
 
-    @Test public void singlesMenuSearchOpensTheTournamentAndItsSavedMatch() throws Exception {
+    @Test public void singlesMenuSearchOpensTheTournamentWithItsFinalFromTheLaterPage() throws Exception {
         // arrange
-        givenSavedResults();
-        givenSavedTournaments();
+        var application = (FixtureTestRunner.FixtureApplication) InstrumentationRegistry.getInstrumentation()
+                .getTargetContext().getApplicationContext();
+        long singlesId = application.clock().millis();
+        givenSavedSinglesMatch(application, singlesId);
+        givenSavedTournaments(singlesId);
+        String firstPage = "/matches/results/event/" + singlesId;
+        String finalPage = firstPage + "?page=2";
+        String finalCard = "16 Nov. 2026 · İlqar Həsənov — Şəms Quliyeva · 3-1 · " + EVENT + " · Tək · Turnir · Final";
+        Map<String, String> pages = Map.of(
+                firstPage, publishedResult(503, FIRST, SECOND, "3-2", EVENT, "1/2") + nextPage(finalPage),
+                finalPage, publishedResult(502, "İlqar Həsənov", "Şəms Quliyeva", "3-1", EVENT, "Final"));
+        List<String> resultRequests = new CopyOnWriteArrayList<>();
 
-        try (ActivityScenario<RankingsActivity> scenario = ActivityScenario.launch(RankingsActivity.class)) {
-            // act
-            onView(withId(R.id.open_menu)).perform(click());
-            onView(withId(R.id.destination_singles_tournaments)).perform(click());
-            onView(withId(R.id.search)).perform(replaceText("baki"), closeSoftKeyboard());
+        try (MockWebServer website = new MockWebServer()) {
+            givenResultsWebsite(website, application, pages, resultRequests);
+            try (ActivityScenario<RankingsActivity> scenario = ActivityScenario.launch(RankingsActivity.class)) {
+                // act
+                onView(withId(R.id.open_menu)).perform(click());
+                onView(withId(R.id.destination_singles_tournaments)).perform(click());
+                onView(withId(R.id.search)).perform(replaceText("baki"), closeSoftKeyboard());
 
-            // assert
-            onData(anything()).inAdapterView(withId(R.id.tournament_cards)).atPosition(0)
-                    .check(matches(hasDescendant(withText(EVENT))));
-            assertTournamentFacts("14–16 noyabr 2026", "24 oyunçu");
+                // assert
+                onData(anything()).inAdapterView(withId(R.id.tournament_cards)).atPosition(0)
+                        .check(matches(hasDescendant(withText(EVENT))));
+                assertTournamentFacts("14–16 noyabr 2026", "24 oyunçu");
 
-            // act
-            framePodium();
+                // act
+                framePodium();
 
-            // assert
-            assertPodiumLayout();
-            onView(withContentDescription(R.string.medal_gold))
-                    .check((base, missing) -> assertStep(base, missing, "1", FIRST));
-            capture("singles-tournaments");
+                // assert
+                assertPodiumLayout();
+                onView(withContentDescription(R.string.medal_gold))
+                        .check((base, missing) -> assertStep(base, missing, "1", FIRST));
+                capture("singles-tournaments");
 
-            // act
-            onView(withContentDescription(R.string.medal_gold)).perform(click());
-            onView(withText(R.string.stage_third_place)).perform(scrollTo());
+                // act
+                onView(withContentDescription(R.string.medal_gold)).perform(click());
 
-            // assert
-            onView(withText(R.string.stage_third_place)).check(matches(isDisplayed()));
-            capture("tournament-results");
+                // assert
+                awaitDisplayed(withContentDescription(finalCard));
+                onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
+                onView(withText(R.string.load_more)).check(doesNotExist());
+                assertEquals(List.of(firstPage, finalPage), resultRequests);
+                capture("tournament-results");
 
-            // act
-            onView(allOf(withText("İlqar Həsənov"), isDescendantOfA(withContentDescription(CARD))))
-                    .perform(scrollTo(), click());
+                // act
+                onView(allOf(withText("İlqar Həsənov"), isDescendantOfA(withContentDescription(finalCard))))
+                        .perform(scrollTo(), click());
 
-            // assert
-            onView(withId(R.id.match_score_left)).check(matches(withText("3")));
-            onView(withId(R.id.match_score_right)).check(matches(withText("1")));
+                // assert
+                onView(withId(R.id.match_score_left)).check(matches(withText("3")));
+                onView(withId(R.id.match_score_right)).check(matches(withText("1")));
 
-            // act
-            pressBack();
+                // act
+                pressBack();
 
-            // assert
-            onView(withContentDescription(CARD)).check(matches(isDisplayed()));
+                // assert
+                onView(withContentDescription(finalCard)).check(matches(isDisplayed()));
 
-            // act
-            pressBack();
+                // act
+                pressBack();
 
-            // assert
-            onView(withId(R.id.search)).check(matches(withText("baki")));
+                // assert
+                onView(withId(R.id.search)).check(matches(withText("baki")));
 
-            // act
-            pressBack();
+                // act
+                pressBack();
 
-            // assert
-            onView(withId(R.id.players_mode)).check(matches(isChecked()));
+                // assert
+                onView(withId(R.id.players_mode)).check(matches(isChecked()));
+            }
+        } finally {
+            application.fixtureClient = null;
         }
     }
 
@@ -720,13 +748,17 @@ public class ResultsDeviceTest {
     }
 
     private void givenSavedTournaments() throws Exception {
+        givenSavedTournaments(901);
+    }
+
+    private void givenSavedTournaments(long singlesId) throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         long now = System.currentTimeMillis();
         new RankingsStore(context).write(new RankingSnapshot(
                 asList(new RankingSnapshot.Player(12, "İlqar Həsənov", 800)), now));
         TournamentCatalogue catalogue = TournamentCatalogue.parse("""
                 {"version":1,"tournaments":[
-                  {"id":901,"name":"Bakı həvəskarlar kuboku 2026","format":"singles",
+                  {"id":%3$d,"name":"Bakı həvəskarlar kuboku 2026","format":"singles",
                    "start":"2026-11-14","end":"2026-11-16","players":24,"prize":"0 AZN",
                    "podium":{
                      "gold":[{"id":10001,"name":"%1$s"}],
@@ -743,7 +775,7 @@ public class ResultsDeviceTest {
                      "bronze":[{"id":74,"name":"Məryəm İmanova","photo":"/uploads/maryam.png"},
                                {"id":13,"name":"İlqar Həsənov","photo":"/uploads/players-13.png"}]}}
                 ]}
-                """.formatted(FIRST, SECOND));
+                """.formatted(FIRST, SECOND, singlesId));
         new SavedDataStore<>(context, TournamentCatalogue.STORE_KEY, TournamentCatalogue.class)
                 .write(new SavedData<>(catalogue, now));
         File portraits = new File(context.getFilesDir(), "player-portraits");
@@ -813,6 +845,10 @@ public class ResultsDeviceTest {
                 "17 Nov. 2026", "3-2", 901, EVENT, false, false, TournamentStage.GROUP);
         ResultsFeed events = new ResultsFeed(asList(group, singles), catalog, asList(), asList(), null);
         new SavedDataStore<>(context, "results-events-901", ResultsFeed.class).write(new SavedData<>(events, now));
+        givenSavedSinglesMatch(context, now);
+    }
+
+    private void givenSavedSinglesMatch(Context context, long now) throws Exception {
         MatchDetails details = new MatchDetails(502, asList(new MatchDetails.PlayerLink(12, "İlqar Həsənov")),
                 asList(new MatchDetails.PlayerLink(11, "Şəms Quliyeva")), "16 Nov. 2026", "", "3-1", EVENT);
         new SavedDataStore<>(context, "match-502", MatchDetails.class).write(new SavedData<>(details, now));

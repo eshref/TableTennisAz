@@ -10,16 +10,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.view.ViewCompat;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.concurrent.CompletableFuture;
 
 public class TournamentResultsActivity extends MatchFeedActivity {
     private static final String EVENT_ID = "eventId";
     private static final String EVENT_NAME = "eventName";
-    private String name;
-    private ResultsSelection selection;
-    private EventCatalog catalog;
+    private EventCatalog.Event event;
 
     static Intent open(Context context, TournamentCatalogue.Tournament tournament) {
         return open(context, tournament.id, tournament.name);
@@ -32,23 +29,33 @@ public class TournamentResultsActivity extends MatchFeedActivity {
 
     @Override public void onCreate(Bundle state) {
         long id = getIntent().getLongExtra(EVENT_ID, 0);
-        name = getIntent().getStringExtra(EVENT_NAME);
+        String name = getIntent().getStringExtra(EVENT_NAME);
+        if (id > 0 && name != null) event = new EventCatalog.Event(id, name);
         super.onCreate(state);
-        if (id <= 0 || name == null) {
+        if (event == null) {
             finish();
             return;
         }
-        selection = new ResultsSelection(ResultsSelection.Type.EVENTS, id);
-        catalog = new EventCatalog(Collections.singletonList(new EventCatalog.Event(id, name)));
-        select(selection.key(), ResultsFeed.class);
+        // Older versions shared a snapshot with the general Results feed, which still pages incrementally.
+        String legacyKey = new ResultsSelection(ResultsSelection.Type.EVENTS, id).key();
+        select("tournament-results-" + id, ResultsFeed.class, legacyKey);
     }
 
     @Override protected int detailTitle() { return R.string.tournament_match_results; }
 
-    @Override protected String detailHeading() { return name == null ? super.detailHeading() : name; }
+    @Override protected String detailHeading() { return event == null ? super.detailHeading() : event.name; }
+
+    @Override protected boolean needsRefresh() { return super.needsRefresh() || saved.value.hasMore(); }
+
+    @Override protected boolean usesPagination() { return false; }
 
     @Override protected CompletableFuture<SavedData<ResultsFeed>> request(ResultsFeed previous, boolean more) {
-        return fetch(() -> new WebsiteSource(application.websiteClient()).feed(previous, more, catalog, selection), more);
+        return fetch(() -> new WebsiteSource(application.websiteClient()).tournamentResults(event), false);
+    }
+
+    @Override protected void render(ResultsFeed feed) {
+        if (feed.hasMore()) content.addView(label(getString(R.string.tournament_results_incomplete), 14));
+        super.render(feed);
     }
 
     @Override protected void renderRows(LinearLayout rows, ResultsFeed feed) {
