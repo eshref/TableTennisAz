@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -567,25 +568,36 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         assertThat(catalogueServer.takeRequest(50, TimeUnit.MILLISECONDS)).isNull();
     }
 
-    @Test public void recentlySavedPartialResultsStayReadableOfflineAndCompleteOnTheNextOnlineVisit() throws Exception {
+    @Test public void recentLegacyResultsStayVisibleThroughAFailedCompletionAndRecoverOnRefresh() throws Exception {
         // arrange
         givenPublishedTournaments();
-        givenSinglesStagePages();
+        String finalResult = website.get(SINGLES_RESULTS);
+        website.put(SINGLES_PAGE_TWO, org.jsoup.Jsoup.parse(finalResult).selectFirst("#center").outerHtml());
+        website.put(SINGLES_RESULTS, "<div id='center'><div class='matches-box'>"
+                + singlesResult(611, "17 Nov. 2026", "Qrup A", "Play-in")
+                + singlesResult(628, "16 Nov. 2026", "Yarımfinal A", "1/2")
+                + "</div></div><ul class='pagination'><li><a href='" + SINGLES_PAGE_TWO + "'>2</a></li></ul>");
         openScreen();
         awaitText("1. İlqar Həsənov — 800 xal");
         openSingles();
         awaitText(NEWER);
         back();
         var event = new EventCatalog.Event(901, NEWER);
-        var catalog = new EventCatalog(List.of(event));
-        var group = new MatchSummary(611, List.of("Qrup A"), List.of("Rəqib"), "17 Nov. 2026", "3-1",
+        var group = new MatchSummary(611, List.of("Qrup A"), List.of("Rəqib"), "17 Nov. 2026", "3-2",
                 901, NEWER, false, false, TournamentStage.GROUP);
+        var semifinal = new MatchSummary(628, List.of("Yarımfinal A"), List.of("Rəqib"), "16 Nov. 2026", "3-1",
+                901, NEWER, false, false, TournamentStage.SEMIFINAL);
         var pending = new ResultsFeed.Page(SINGLES_PAGE_TWO, 901, NEWER, false);
-        var partial = new ResultsFeed(List.of(group), catalog, List.of(WebsiteSource.eventResultsPage(event)),
-                List.of(pending), null);
+        var partial = new ResultsFeed(List.of(group, semifinal), new EventCatalog(List.of(event)),
+                List.of(WebsiteSource.eventResultsPage(event)), List.of(pending), null);
         new SavedDataStore<>(activity(), "results-events-901", ResultsFeed.class)
                 .write(new SavedData<>(partial, FixtureApplication.time.millis()));
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(10));
         FixtureApplication.online = false;
+        String semifinalCard = singlesCard("16 Nov. 2026", "Yarımfinal A", "1/2");
+        String savedGroupCard = "17 Nov. 2026 · Qrup A — Rəqib · 3-2 · " + NEWER + " · Tək · Turnir · Qrup oyunu";
+        String[] partialRows = {"1/2", semifinalCard, "Qrup oyunu", savedGroupCard};
+        String offline = "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.";
         requestedPaths();
 
         // act
@@ -594,23 +606,70 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         followNavigation();
 
         // assert
-        assertResultRows("Qrup oyunu", singlesCard("17 Nov. 2026", "Qrup A", "Qrup oyunu"));
-        assertThat(visibleText()).contains(INCOMPLETE, "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.")
-                .doesNotContain("Daha çox yüklə");
+        assertResultRows(partialRows);
+        assertThat(visibleText()).contains(INCOMPLETE, offline).doesNotContain("Daha çox yüklə");
+        String savedUpdate = updateTime();
+        assertThat(savedUpdate).isNotEmpty();
         assertThat(requestedPaths()).isEmpty();
 
         // arrange
         back();
         FixtureApplication.online = true;
+        var releaseLaterPage = new CountDownLatch(1);
+        responses.put(SINGLES_PAGE_TWO, () -> afterRelease(releaseLaterPage, new MockResponse().setResponseCode(503)));
 
         // act
         clickText(NEWER);
         followNavigation();
 
         // assert
+        try {
+            assertThat(server.takeRequest(3, TimeUnit.SECONDS)).as("automatic first-page request")
+                    .isNotNull().extracting(RecordedRequest::getPath).isEqualTo(SINGLES_RESULTS);
+            assertThat(server.takeRequest(3, TimeUnit.SECONDS)).as("automatic second-page request")
+                    .isNotNull().extracting(RecordedRequest::getPath).isEqualTo(SINGLES_PAGE_TWO);
+            assertThat(visibleText()).contains(LOADING, INCOMPLETE);
+            assertResultRows(partialRows);
+            assertThat(updateTime()).isEqualTo(savedUpdate);
+        } finally {
+            releaseLaterPage.countDown();
+        }
+        String savedFailure = "Yeniləmək mümkün olmadı. Saxlanmış məlumat göstərilir.";
+        awaitText(savedFailure);
+        assertThat(visibleText()).contains(INCOMPLETE).doesNotContain(LOADING);
+        assertResultRows(partialRows);
+        assertThat(updateTime()).isEqualTo(savedUpdate);
+
+        // arrange
+        responses.remove(SINGLES_PAGE_TWO);
+
+        // act
+        clickText("↻");
+
+        // assert
         awaitText(MATCH);
-        assertThat(visibleText()).contains("Final", "Qrup oyunu").doesNotContain(INCOMPLETE);
+        String correctedGroupCard = singlesCard("17 Nov. 2026", "Qrup A", "Qrup oyunu");
+        String[] completeRows = {"Final", MATCH, "1/2", semifinalCard, "Qrup oyunu", correctedGroupCard};
+        assertResultRows(completeRows);
+        assertThat(visibleText()).doesNotContain(INCOMPLETE, savedFailure);
+        String completedUpdate = updateTime();
+        assertThat(completedUpdate).isNotEmpty().isNotEqualTo(savedUpdate);
         assertThat(requestedPaths()).containsExactly(SINGLES_RESULTS, SINGLES_PAGE_TWO);
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        restart();
+        openSingles();
+        clickText(NEWER);
+        followNavigation();
+
+        // assert
+        assertResultRows(completeRows);
+        assertThat(visibleText()).contains(offline).doesNotContain(INCOMPLETE);
+        assertThat(updateTime()).isEqualTo(completedUpdate);
+        assertThat(requestedPaths()).isEmpty();
     }
 
     private void givenPublishedTournaments() throws Exception {
