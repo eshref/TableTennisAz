@@ -125,6 +125,10 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     }
 
     protected final void select(String key, Class<T> type) {
+        select(key, type, null);
+    }
+
+    protected final void select(String key, Class<T> type, String fallbackKey) {
         rememberScroll();
         selectionKey = key;
         selectionVersion++;
@@ -132,6 +136,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
         refresh.setEnabled(application.isOnline());
         store = new SavedDataStore<>(this, key, type);
         saved = store.read();
+        if (saved == null && fallbackKey != null) saved = new SavedDataStore<>(this, fallbackKey, type).read();
         showSaved();
     }
 
@@ -140,12 +145,16 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
         if (chrome != null) chrome.observeTournamentDots();
         if (store == null) return;
         showSaved();
-        if (saved == null || SavedData.needsRefresh(dataUpdatedAt(), application.clock().millis())) refresh(false);
+        if (needsRefresh()) refresh(false);
     }
 
     protected final void openSelection(String key, Class<T> type) {
         select(key, type);
-        if (saved == null || SavedData.needsRefresh(dataUpdatedAt(), application.clock().millis())) refresh(false);
+        if (needsRefresh()) refresh(false);
+    }
+
+    protected boolean needsRefresh() {
+        return saved == null || SavedData.needsRefresh(dataUpdatedAt(), application.clock().millis());
     }
 
     protected final void reloadSaved() {

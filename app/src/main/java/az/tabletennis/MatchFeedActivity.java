@@ -14,12 +14,14 @@ abstract class MatchFeedActivity extends SavedScreen<ResultsFeed> {
         rows.setOrientation(LinearLayout.VERTICAL);
         renderRows(rows, feed);
         content.addView(rows);
-        if (feed.hasMore()) {
+        if (usesPagination() && feed.hasMore()) {
             Button more = button(getString(R.string.load_more), () -> refresh(true));
             more.setEnabled(application.isOnline());
             content.addView(more);
         }
     }
+
+    protected boolean usesPagination() { return true; }
 
     protected void renderRows(LinearLayout rows, ResultsFeed feed) {
         String previousDay = null;

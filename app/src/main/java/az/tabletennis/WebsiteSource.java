@@ -2,6 +2,7 @@ package az.tabletennis;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +82,22 @@ final class WebsiteSource {
         List<MatchSummary> rows = new ArrayList<>(matches.values());
         sortResults(rows);
         return new ResultsFeed(rows, catalog, loaded, pending, duels);
+    }
+
+    ResultsFeed tournamentResults(EventCatalog.Event event) throws IOException {
+        var matches = new LinkedHashMap<Long, MatchSummary>();
+        var loaded = new ArrayList<ResultsFeed.Page>();
+        var page = eventResultsPage(event);
+        while (page != null) {
+            ResultPage result = resultPage(page);
+            mergeResults(matches, result.matches);
+            loaded.add(page);
+            page = result.next;
+        }
+        var rows = new ArrayList<>(matches.values());
+        sortResults(rows);
+        return new ResultsFeed(rows, new EventCatalog(Collections.singletonList(event)), loaded,
+                Collections.emptyList(), null);
     }
 
     private boolean containsPage(List<ResultsFeed.Page> pages, String path) {
