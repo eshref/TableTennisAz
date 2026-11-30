@@ -527,11 +527,18 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 doublesGroupResult(655, "14 Nov. 2026", "Nigar / Aysel", "Tural / Kamal", "3-2"),
                 doublesGroupResult(656, "16 Nov. 2026", "Erhan / Elçin", "Həsən / Qəmbər", "3-1", "Qrup C"),
                 doublesGroupResult(657, "14 Nov. 2026", "Tural / Kamal", "Fərid / Məryəm", "3-0"),
-                doublesGroupResult(658, "14 Nov. 2026", "Fərid / Məryəm", "Nigar / Aysel", "3-2"));
+                doublesGroupResult(658, "14 Nov. 2026", "Fərid / Məryəm", "Nigar / Aysel", "3-2"),
+                doublesGroupResult(659, "16 Nov. 2026", "İlqar / Əli", "Şəms / Işıl", "3-0"),
+                doublesGroupResult(662, "16 Nov. 2026", "Erhan / Elçin", "Mətin / Əliyar", "3-0"),
+                doublesGroupResult(663, "16 Nov. 2026", "Həsən / Qəmbər", "Mətin / Əliyar", "3-1"),
+                doublesGroupResult(664, "16 Nov. 2026", "Erhan / Elçin", "İlqar / Əli", "3-0"),
+                doublesGroupResult(665, "16 Nov. 2026", "Həsən / Qəmbər", "İlqar / Əli", "3-1"),
+                doublesGroupResult(666, "15 Nov. 2026", "Lalə / Ləman", "Səbinə / Lətafət", "0-3", "Group D"));
         appendDoublesResults(DOUBLES_PAGE_TWO,
                 doublesGroupResult(659, "16 Nov. 2026", "İlqar / Əli", "Şəms / Işıl", "3-0", "A qrupu"),
                 doublesGroupResult(660, "16 Nov. 2026", "Cavid / Kənan", "Leyla / Aydın", "3-2", "Group C"),
-                doublesGroupResult(661, "17 Nov. 2026", "Elçin / Erhan", "Cavid / Kənan", "2-3"));
+                doublesGroupResult(661, "17 Nov. 2026", "Elçin / Erhan", "Cavid / Kənan", "2-3"),
+                doublesGroupResult(666, "15 Nov. 2026", "Lalə / Ləman", "Səbinə / Lətafət", "0-3", "Group E"));
         openScreen();
         awaitText("1. İlqar Həsənov — 800 xal");
         openTournamentList("Qoşa turnirlər");
@@ -544,7 +551,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         // assert
         awaitText("C qrupu");
         assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
-                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu",
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "Qrup oyunu",
                 doublesGroupCard("16 Nov. 2026", "İlqar / Əli", "Şəms / Işıl", "3-0"));
 
         // act
@@ -552,10 +559,22 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
         // assert
         assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
-                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu",
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "Qrup oyunu",
                 doublesGroupCard("17 Nov. 2026", "Elçin / Erhan", "Cavid / Kənan", "2-3"),
                 doublesGroupCard("16 Nov. 2026", "Erhan / Elçin", "Həsən / Qəmbər", "3-1"),
+                doublesGroupCard("16 Nov. 2026", "Erhan / Elçin", "Mətin / Əliyar", "3-0"),
+                doublesGroupCard("16 Nov. 2026", "Həsən / Qəmbər", "Mətin / Əliyar", "3-1"),
                 doublesGroupCard("16 Nov. 2026", "Cavid / Kənan", "Leyla / Aydın", "3-2"));
+
+        // act
+        clickText("Qrup oyunu");
+
+        // assert
+        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "Qrup oyunu",
+                doublesGroupCard("16 Nov. 2026", "Erhan / Elçin", "İlqar / Əli", "3-0"),
+                doublesGroupCard("16 Nov. 2026", "Həsən / Qəmbər", "İlqar / Əli", "3-1"),
+                doublesGroupCard("15 Nov. 2026", "Lalə / Ləman", "Səbinə / Lətafət", "0-3"));
     }
 
     private void appendDoublesResults(String page, String... rows) {
@@ -1133,7 +1152,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     }
 
     private void assertResultRows(String... expected) {
-        List<String> headings = List.of("Final", "3-cü yer oyunu", "1/2", "1/4", "1/8", "1/16", "Qrup mərhələsi", "A qrupu", "B qrupu", "Qrup oyunu",
+        List<String> headings = List.of("Final", "3-cü yer oyunu", "1/2", "1/4", "1/8", "1/16", "Qrup mərhələsi", "Qrup oyunu",
                 "Mərhələ göstərilməyib");
         var rowsWithDates = new ArrayList<String>();
         for (String row : expected) {
@@ -1141,7 +1160,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
             int dateEnd = row.indexOf(" · ");
             if (dateEnd >= 0) rowsWithDates.add(row.substring(0, dateEnd));
         }
-        assertThat(visibleText()).filteredOn(text -> headings.contains(text)
+        assertThat(visibleText()).filteredOn(text -> headings.contains(text) || text.matches("[A-Z]+ qrupu")
                 || text.matches("\\d{1,2} [A-Z][a-z]{2}\\.? \\d{4}( · .*)?"))
                 .containsExactlyElementsOf(rowsWithDates);
     }

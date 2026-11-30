@@ -46,7 +46,8 @@ final class TournamentGroups {
 
         var letters = new HashMap<Long, String>();
         for (MatchSummary match : groupMatches.values()) {
-            if (match.publishedGroupLetter != null) letters.put(match.id, match.publishedGroupLetter);
+            var published = match.publishedGroupLetters();
+            if (published.size() == 1) letters.put(match.id, published.iterator().next());
         }
         if (!feed.hasMore() && feed.groupMatchSourceOrder != null) {
             inferLetters(groupMatches, feed.groupMatchSourceOrder, letters);
@@ -71,14 +72,17 @@ final class TournamentGroups {
         var pairings = new HashMap<Long, Pairing>();
         var publishedMemberships = new HashMap<Entrant, Set<String>>();
         for (MatchSummary match : groupMatches.values()) {
+            // Some results repeat across pages with conflicting labels.
+            if (match.publishedGroupLetters().size() > 1) continue;
             var pairing = new Pairing(Entrant.from(match.left), Entrant.from(match.right));
             pairings.put(match.id, pairing);
-            if (match.publishedGroupLetter == null) continue;
-            publishedMemberships.computeIfAbsent(pairing.left(), entrant -> new HashSet<>()).add(match.publishedGroupLetter);
-            publishedMemberships.computeIfAbsent(pairing.right(), entrant -> new HashSet<>()).add(match.publishedGroupLetter);
+            String publishedLetter = letters.get(match.id);
+            if (publishedLetter == null) continue;
+            publishedMemberships.computeIfAbsent(pairing.left(), entrant -> new HashSet<>()).add(publishedLetter);
+            publishedMemberships.computeIfAbsent(pairing.right(), entrant -> new HashSet<>()).add(publishedLetter);
         }
 
-        var memberships = inferGroups(pairings.values());
+        var memberships = inferGroups(pairings.values(), publishedMemberships);
         var groupEvidence = new HashMap<Set<Entrant>, Set<String>>();
         var inferredLetters = new HashMap<Set<Entrant>, String>();
         var reservedLetters = new HashSet<>(letters.values());
@@ -115,7 +119,8 @@ final class TournamentGroups {
         }
     }
 
-    private static Map<Entrant, Set<Entrant>> inferGroups(Iterable<Pairing> pairings) {
+    private static Map<Entrant, Set<Entrant>> inferGroups(Iterable<Pairing> pairings,
+                                                         Map<Entrant, Set<String>> publishedMemberships) {
         // The source prints names without profile IDs. Opponents with identical names establish an identity conflict.
         var ambiguousEntrants = new HashSet<Entrant>();
         for (Pairing pairing : pairings) {
@@ -126,6 +131,10 @@ final class TournamentGroups {
             Entrant left = pairing.left();
             Entrant right = pairing.right();
             if (ambiguousEntrants.contains(left) || ambiguousEntrants.contains(right)) continue;
+            // A match between entrants published in different groups provides no grouping evidence.
+            var leftLetters = publishedMemberships.get(left);
+            var rightLetters = publishedMemberships.get(right);
+            if (leftLetters != null && rightLetters != null && Collections.disjoint(leftLetters, rightLetters)) continue;
             opponents.computeIfAbsent(left, entrant -> new HashSet<>()).add(right);
             opponents.computeIfAbsent(right, entrant -> new HashSet<>()).add(left);
         }

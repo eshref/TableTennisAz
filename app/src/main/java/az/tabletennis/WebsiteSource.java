@@ -3,6 +3,7 @@ package az.tabletennis;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -153,8 +154,15 @@ final class WebsiteSource {
                 MatchSummary event = old.eventId != 0 || preserveHistoryStage ? old : match;
                 TournamentStage stage = event.stage;
                 if (stage == null && old.eventId == match.eventId) stage = match.stage;
+                var groupLetters = event.publishedGroupLetters();
+                var incomingLetters = match.publishedGroupLetters();
+                if (old.eventId == match.eventId && !incomingLetters.isEmpty()) {
+                    groupLetters = new HashSet<>(groupLetters);
+                    groupLetters.addAll(incomingLetters);
+                }
+                if (!groupLetters.isEmpty()) stage = TournamentStage.GROUP;
                 matches.put(match.id, new MatchSummary(match.id, match.left, match.right, match.date, match.score,
-                        event.eventId, event.eventName, old.duel || match.duel, false, stage));
+                        event.eventId, event.eventName, old.duel || match.duel, false, stage, groupLetters));
             }
         }
     }
@@ -410,7 +418,8 @@ final class WebsiteSource {
                     String groupLetter = eventId != 0 && !teamChild && left.size() == 2 ? groupLetter(stageName) : null;
                     results.put(match, new MatchSummary(sourceId(identity.group(1)), left, right,
                             date.text(), score.text().replaceAll("\\s", ""), eventId, name, duel, teamChild,
-                            groupLetter == null ? TournamentStage.fromSource(stageName) : TournamentStage.GROUP, groupLetter));
+                            groupLetter == null ? TournamentStage.fromSource(stageName) : TournamentStage.GROUP,
+                            groupLetter == null ? Collections.emptySet() : Collections.singleton(groupLetter)));
                 }
             }
             int count = box.select(".match-box, .team-matches-match").size();

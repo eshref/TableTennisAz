@@ -3,8 +3,11 @@ package az.tabletennis;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 final class MatchSummary implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -19,7 +22,7 @@ final class MatchSummary implements Serializable {
     final boolean duel;
     final boolean teamChild;
     final TournamentStage stage;
-    final String publishedGroupLetter;
+    private final Set<String> publishedGroupLetters;
 
     MatchSummary(long id, List<String> left, List<String> right, String date, String score,
                  long eventId, String eventName, boolean duel) {
@@ -28,11 +31,12 @@ final class MatchSummary implements Serializable {
 
     MatchSummary(long id, List<String> left, List<String> right, String date, String score,
                  long eventId, String eventName, boolean duel, boolean teamChild, TournamentStage stage) {
-        this(id, left, right, date, score, eventId, eventName, duel, teamChild, stage, null);
+        this(id, left, right, date, score, eventId, eventName, duel, teamChild, stage, Collections.emptySet());
     }
 
     MatchSummary(long id, List<String> left, List<String> right, String date, String score,
-                 long eventId, String eventName, boolean duel, boolean teamChild, TournamentStage stage, String publishedGroupLetter) {
+                 long eventId, String eventName, boolean duel, boolean teamChild, TournamentStage stage,
+                 Set<String> publishedGroupLetters) {
         this.id = id;
         this.left = new java.util.ArrayList<>(left);
         this.right = new java.util.ArrayList<>(right);
@@ -43,7 +47,12 @@ final class MatchSummary implements Serializable {
         this.duel = duel;
         this.teamChild = teamChild;
         this.stage = stage;
-        this.publishedGroupLetter = publishedGroupLetter;
+        this.publishedGroupLetters = publishedGroupLetters.isEmpty() ? null
+                : Collections.unmodifiableSet(new HashSet<>(publishedGroupLetters));
+    }
+
+    Set<String> publishedGroupLetters() {
+        return publishedGroupLetters == null ? Collections.emptySet() : publishedGroupLetters;
     }
 
     static LocalDate sourceDay(String date) { return LocalDate.parse(date.replace(".", ""), SOURCE_DAY); }
