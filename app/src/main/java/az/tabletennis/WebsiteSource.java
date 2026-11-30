@@ -95,9 +95,13 @@ final class WebsiteSource {
             page = result.next;
         }
         var rows = new ArrayList<>(matches.values());
+        var groupMatchSourceOrder = new ArrayList<Long>();
+        for (MatchSummary match : rows) {
+            if (match.stage == TournamentStage.GROUP) groupMatchSourceOrder.add(match.id);
+        }
         sortResults(rows);
         return new ResultsFeed(rows, new EventCatalog(Collections.singletonList(event)), loaded,
-                Collections.emptyList(), null);
+                Collections.emptyList(), null, groupMatchSourceOrder);
     }
 
     private boolean containsPage(List<ResultsFeed.Page> pages, String path) {

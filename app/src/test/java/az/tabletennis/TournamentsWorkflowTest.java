@@ -2,7 +2,9 @@ package az.tabletennis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import android.view.View;
 import android.widget.EditText;
+import androidx.core.view.ViewCompat;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
@@ -333,7 +335,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 "1/4", singlesCard("14 Nov. 2026", "Dörddəbir final", "1/4"),
                 "1/8", singlesCard("17 Nov. 2026", "Səkkizdəbir final", "1/8"),
                 "1/16", singlesCard("17 Nov. 2026", "Onaltıdabir final", "1/16"),
-                "Qrup oyunu", singlesCard("17 Nov. 2026", "Qrup A", "Qrup oyunu"),
+                "Qrup mərhələsi", "Qrup oyunu", singlesCard("17 Nov. 2026", "Qrup A", "Qrup oyunu"),
                 "Mərhələ göstərilməyib", singlesCard("18 Nov. 2026", "Naməlum mərhələ", null),
                 singlesCard("14 Nov. 2026", "Mərhələsiz matç", null)
         };
@@ -391,6 +393,14 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     @Test public void doublesSearchShowsPairsAndOpensTheSelectedTournamentsPublishedResults() throws Exception {
         // arrange
         givenPublishedTournaments();
+        website.compute("/matches/results/event/905?page=2", (path, body) -> {
+            var page = org.jsoup.Jsoup.parse(body);
+            var groupMatch = page.selectFirst("a[href='/matches/501'] > .match-box").parent().clone();
+            groupMatch.attr("href", "/matches/655");
+            groupMatch.selectFirst(".match-box-stage").text("Play-in");
+            page.selectFirst(".matches-box > div").appendChild(groupMatch);
+            return page.outerHtml();
+        });
         openScreen();
         awaitText("1. İlqar Həsənov — 800 xal");
         requestedPaths();
@@ -425,7 +435,8 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
         // assert
         awaitText(DOUBLES_MATCH);
-        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL);
+        String doublesGroup = DOUBLES_MATCH.replace(" · Final", " · Qrup oyunu");
+        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL, "Qrup oyunu", doublesGroup);
         assertThat(visibleText()).contains(DOUBLES).doesNotContain("Daha çox yüklə");
         assertThat(requestedPaths()).containsExactly("/matches/results/event/905", "/matches/results/event/905?page=2");
 
@@ -593,7 +604,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         // assert
         awaitText(MATCH);
         String[] completeRows = {"Final", MATCH, "1/2", singlesCard("16 Nov. 2026", "Yarımfinal A", "1/2"),
-                "Qrup oyunu", singlesCard("17 Nov. 2026", "Qrup A", "Qrup oyunu")};
+                "Qrup mərhələsi", "Qrup oyunu", singlesCard("17 Nov. 2026", "Qrup A", "Qrup oyunu")};
         assertResultRows(completeRows);
         assertThat(visibleText()).doesNotContain(INCOMPLETE);
         String completedUpdate = updateTime();
@@ -669,6 +680,109 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         assertThat(requestedPaths()).isEmpty();
     }
 
+    @Test public void singlesGroupPickerUsesAllPublishedPagesAndReopensSavedResultsOffline() throws Exception {
+        // arrange
+        givenPublishedTournaments();
+        website.put(SINGLES_RESULTS, """
+                <div id='center'><div class='matches-box'>
+                """ + singlesResult(601, "18 Nov. 2026", "Finalçı", "Final")
+                + singlesGroupResult(610, "12 Nov. 2026", "İlqar Həsənov", "Şəms Quliyeva")
+                + singlesGroupResult(611, "17 Nov. 2026", "Elçin", "Erhan")
+                + singlesGroupResult(612, "16 Nov. 2026", "Məryəm", "İlqar Həsənov")
+                + singlesGroupResult(613, "18 Nov. 2026", "Həsən", "Aysel")
+                + singlesResult(614, "19 Nov. 2026", "Mərhələsiz", "")
+                + "</div></div><ul class='pagination'><li><a href='" + SINGLES_PAGE_TWO + "'>2</a></li></ul>");
+        website.put(SINGLES_PAGE_TWO, "<div id='center'><div class='matches-box'>"
+                + singlesGroupResult(615, "15 Nov. 2026", "Məryəm", "Nigar")
+                + singlesGroupResult(616, "17 Nov. 2026", "Erhan", "Fərid")
+                + singlesGroupResult(617, "16 Nov. 2026", "Nigar", "Şəms Quliyeva")
+                + singlesGroupResult(618, "17 Nov. 2026", "Fərid", "Elçin")
+                + singlesGroupResult(619, "16 Nov. 2026", "Şəms Quliyeva", "Məryəm")
+                + singlesGroupResult(620, "18 Nov. 2026", "Kənan", "Leyla") + "</div></div>");
+        website.put("/matches/610", html("singles-detail.html").getBody().readUtf8()
+                .replace("16 Nov.", "12 Nov.").replace("Duello", NEWER));
+        openScreen();
+        openSingles();
+        awaitText(NEWER);
+
+        // act
+        openSelectedSinglesResults();
+
+        // assert
+        awaitText("A qrupu");
+        String[] groupA = {
+                groupCard("16 Nov. 2026", "Məryəm", "İlqar Həsənov"),
+                groupCard("16 Nov. 2026", "Nigar", "Şəms Quliyeva"),
+                groupCard("16 Nov. 2026", "Şəms Quliyeva", "Məryəm"),
+                groupCard("15 Nov. 2026", "Məryəm", "Nigar"),
+                groupCard("12 Nov. 2026", "İlqar Həsənov", "Şəms Quliyeva")
+        };
+        assertSinglesGroupRows(groupA);
+        assertGroupOptions("A qrupu");
+        assertThat(requestedPaths()).containsExactly(SINGLES_RESULTS, SINGLES_PAGE_TWO);
+
+        // act
+        clickText("B qrupu");
+
+        // assert
+        assertGroupOptions("B qrupu");
+        assertSinglesGroupRows(groupCard("17 Nov. 2026", "Elçin", "Erhan"),
+                groupCard("17 Nov. 2026", "Erhan", "Fərid"), groupCard("17 Nov. 2026", "Fərid", "Elçin"));
+
+        // act
+        clickText("Qrup oyunu");
+
+        // assert
+        assertGroupOptions("Qrup oyunu");
+        assertSinglesGroupRows(groupCard("18 Nov. 2026", "Həsən", "Aysel"),
+                groupCard("18 Nov. 2026", "Kənan", "Leyla"));
+        assertThat(requestedPaths()).isEmpty();
+
+        // act
+        clickText("A qrupu");
+        clickText(groupA[4]);
+        followNavigation();
+
+        // assert
+        awaitText("İlqar Həsənov");
+        assertThat(visibleText()).contains("Matç haqqında", NEWER, "12 Nov. 2026", "Şəms Quliyeva", "3", "1");
+        assertThat(requestedPaths()).containsExactly("/matches/610");
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        restart();
+        openSingles();
+        openSelectedSinglesResults();
+
+        // assert
+        assertThat(visibleText()).contains(OFFLINE_SAVED);
+        assertGroupOptions("A qrupu");
+        assertSinglesGroupRows(groupA);
+        assertThat(requestedPaths()).isEmpty();
+    }
+
+    private void assertSinglesGroupRows(String... cards) {
+        var rows = new ArrayList<>(List.of("Final", singlesCard("18 Nov. 2026", "Finalçı", "Final"),
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "Qrup oyunu"));
+        rows.addAll(List.of(cards));
+        rows.addAll(List.of("Mərhələ göstərilməyib", singlesCard("19 Nov. 2026", "Mərhələsiz", null)));
+        assertResultRows(rows.toArray(String[]::new));
+    }
+
+    private void assertGroupOptions(String checked) {
+        View root = activity().getWindow().getDecorView();
+        View heading = findText(root, "Qrup mərhələsi");
+        assertThat(ViewCompat.isAccessibilityHeading(heading)).isTrue();
+        for (String label : List.of("A qrupu", "B qrupu", "Qrup oyunu")) {
+            View option = findText(root, label);
+            var accessibility = option.createAccessibilityNodeInfo();
+            assertThat(accessibility.isCheckable()).isTrue();
+            assertThat(accessibility.isChecked()).isEqualTo(label.equals(checked));
+        }
+    }
+
     private void givenRecentLegacyTournament() throws Exception {
         givenPublishedTournaments();
         var finalPage = org.jsoup.Jsoup.parse(website.get(SINGLES_RESULTS));
@@ -704,7 +818,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
     private void assertLegacyResultRows() {
         String group = "17 Nov. 2026 · Qrup A — Rəqib · 3-2 · " + NEWER + " · Tək · Turnir · Qrup oyunu";
-        assertResultRows("1/2", singlesCard("16 Nov. 2026", "Yarımfinal A", "1/2"), "Qrup oyunu", group);
+        assertResultRows("1/2", singlesCard("16 Nov. 2026", "Yarımfinal A", "1/2"), "Qrup mərhələsi", "Qrup oyunu", group);
     }
 
     private void givenPublishedTournaments() throws Exception {
@@ -759,13 +873,25 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 + "</div></div><ul class='pagination'><li><a href='" + nextPath + "'>2</a></li></ul>");
     }
 
+    private String singlesGroupResult(long id, String date, String left, String right) {
+        return singlesResult(id, date, left, right, "Play-in");
+    }
+
+    private String groupCard(String date, String left, String right) {
+        return date + " · " + left + " — " + right + " · 3-1 · " + NEWER + " · Tək · Turnir · Qrup oyunu";
+    }
+
     private String singlesResult(long id, String date, String player, String stage) {
+        return singlesResult(id, date, player, "Rəqib", stage);
+    }
+
+    private String singlesResult(long id, String date, String left, String right, String stage) {
         String stageMarkup = stage.isEmpty() ? "" : "<div class='match-box-stage'>" + stage + "</div>";
         return """
                 <div><div class='divs-header'>%s</div><div><a href='/matches/%d'><div class='match-box'>
                 <div class='col-3'><div>%s</div></div><div class='col-2'><div class='center'>3-1</div></div>
-                <div class='col-3'><div>Rəqib</div></div>%s</div></a></div></div>
-                """.formatted(date, id, player, stageMarkup);
+                <div class='col-3'><div>%s</div></div>%s</div></a></div></div>
+                """.formatted(date, id, left, right, stageMarkup);
     }
 
     private String singlesCard(String date, String player, String stage) {
@@ -819,7 +945,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     }
 
     private void assertResultRows(String... expected) {
-        List<String> headings = List.of("Final", "3-cü yer oyunu", "1/2", "1/4", "1/8", "1/16", "Qrup oyunu",
+        List<String> headings = List.of("Final", "3-cü yer oyunu", "1/2", "1/4", "1/8", "1/16", "Qrup mərhələsi", "A qrupu", "B qrupu", "Qrup oyunu",
                 "Mərhələ göstərilməyib");
         var rowsWithDates = new ArrayList<String>();
         for (String row : expected) {

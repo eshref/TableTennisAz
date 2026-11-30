@@ -11,13 +11,21 @@ final class ResultsFeed implements Serializable {
     final List<Page> loaded;
     final List<Page> pendingEvents;
     final Page nextDuels;
+    // Null in older snapshots, which retain only the display order.
+    final List<Long> groupMatchSourceOrder;
 
     ResultsFeed(List<MatchSummary> matches, EventCatalog catalog, List<Page> loaded, List<Page> pendingEvents, Page nextDuels) {
+        this(matches, catalog, loaded, pendingEvents, nextDuels, null);
+    }
+
+    ResultsFeed(List<MatchSummary> matches, EventCatalog catalog, List<Page> loaded, List<Page> pendingEvents,
+                Page nextDuels, List<Long> groupMatchSourceOrder) {
         this.matches = new ArrayList<>(matches);
         this.catalog = catalog;
         this.loaded = new ArrayList<>(loaded);
         this.pendingEvents = new ArrayList<>(pendingEvents);
         this.nextDuels = nextDuels;
+        this.groupMatchSourceOrder = groupMatchSourceOrder == null ? null : new ArrayList<>(groupMatchSourceOrder);
     }
 
     boolean hasMore() { return nextDuels != null || !pendingEvents.isEmpty(); }

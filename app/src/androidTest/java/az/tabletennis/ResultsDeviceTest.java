@@ -289,13 +289,19 @@ public class ResultsDeviceTest {
     }
 
     private String publishedResult(int match, String left, String right, String score, String tournament, String stage) {
+        return "<div id='center'><div class='matches-box'>"
+                + publishedRow(match, "16 Nov. 2026", left, right, score, tournament, stage) + "</div></div>";
+    }
+
+    private String publishedRow(int match, String date, String left, String right, String score, String tournament,
+                                String stage) {
         return """
-                <div id='center'><div class='matches-box'><div><div class='divs-header'>16 Nov. 2026</div>
+                <div><div class='divs-header'>%s</div>
                 <div><a href='/matches/%d'><div class='match-box'>
                 <div class='col-3'><div>%s</div></div><div class='col-2'><div class='center'>%s</div></div>
                 <div class='col-3'><div>%s</div></div><div class='col-4'>%s</div><div class='match-box-stage'>%s</div>
-                </div></a></div></div></div></div>
-                """.formatted(match, left, score, right, tournament, stage);
+                </div></a></div></div>
+                """.formatted(date, match, left, score, right, tournament, stage);
     }
 
     private String nextPage(String path) {
@@ -447,7 +453,7 @@ public class ResultsDeviceTest {
         }
     }
 
-    @Test public void singlesMenuSearchOpensTheTournamentWithItsFinalFromTheLaterPage() throws Exception {
+    @Test public void singlesMenuSearchOpensTheTournamentWithItsFinalAndGroupsFromBothPages() throws Exception {
         // arrange
         var application = (FixtureTestRunner.FixtureApplication) InstrumentationRegistry.getInstrumentation()
                 .getTargetContext().getApplicationContext();
@@ -455,11 +461,24 @@ public class ResultsDeviceTest {
         givenSavedSinglesMatch(application, singlesId);
         givenSavedTournaments(singlesId);
         String firstPage = "/matches/results/event/" + singlesId;
-        String finalPage = firstPage + "?page=2";
+        String laterPage = firstPage + "?page=2";
         String finalCard = "16 Nov. 2026 · İlqar Həsənov — Şəms Quliyeva · 3-1 · " + EVENT + " · Tək · Turnir · Final";
+        String groupA = "14 Nov. 2026 · Nigar Həsənova — Kamal Əliyev · 3-2 · " + EVENT + " · Tək · Turnir · Qrup oyunu";
+        String groupB = "15 Nov. 2026 · Aysel Məmmədova — Tural Vəliyev · 3-2 · " + EVENT + " · Tək · Turnir · Qrup oyunu";
+        String unassigned = "15 Nov. 2026 · Kənan Hüseynov — Leyla Qasımova · 3-2 · " + EVENT + " · Tək · Turnir · Qrup oyunu";
         Map<String, String> pages = Map.of(
-                firstPage, publishedResult(503, FIRST, SECOND, "3-2", EVENT, "1/2") + nextPage(finalPage),
-                finalPage, publishedResult(502, "İlqar Həsənov", "Şəms Quliyeva", "3-1", EVENT, "Final"));
+                firstPage, "<div id='center'><div class='matches-box'>"
+                        + publishedRow(503, "16 Nov. 2026", FIRST, SECOND, "3-2", EVENT, "1/2")
+                        + publishedGroupRow(504, "14 Nov. 2026", "Nigar Həsənova", "Kamal Əliyev")
+                        + publishedGroupRow(505, "15 Nov. 2026", "Aysel Məmmədova", "Tural Vəliyev")
+                        + "</div></div>" + nextPage(laterPage),
+                laterPage, "<div id='center'><div class='matches-box'>"
+                        + publishedRow(502, "16 Nov. 2026", "İlqar Həsənov", "Şəms Quliyeva", "3-1", EVENT, "Final")
+                        + publishedGroupRow(506, "14 Nov. 2026", "Kamal Əliyev", "Məryəm İmanova")
+                        + publishedGroupRow(507, "14 Nov. 2026", "Məryəm İmanova", "Nigar Həsənova")
+                        + publishedGroupRow(508, "15 Nov. 2026", "Tural Vəliyev", "Həsən Səfərov")
+                        + publishedGroupRow(509, "15 Nov. 2026", "Həsən Səfərov", "Aysel Məmmədova")
+                        + publishedGroupRow(510, "15 Nov. 2026", "Kənan Hüseynov", "Leyla Qasımova") + "</div></div>");
         List<String> resultRequests = new CopyOnWriteArrayList<>();
 
         try (MockWebServer website = new MockWebServer()) {
@@ -491,7 +510,7 @@ public class ResultsDeviceTest {
                 awaitDisplayed(withContentDescription(finalCard));
                 onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
                 onView(withText(R.string.load_more)).check(doesNotExist());
-                assertEquals(List.of(firstPage, finalPage), resultRequests);
+                assertEquals(List.of(firstPage, laterPage), resultRequests);
                 capture("tournament-results");
 
                 // act
@@ -509,6 +528,42 @@ public class ResultsDeviceTest {
                 onView(withContentDescription(finalCard)).check(matches(isDisplayed()));
 
                 // act
+                onView(withContentDescription(groupA)).perform(scrollTo());
+
+                // assert
+                onView(withText(R.string.tournament_group_stage)).check((view, missing) -> {
+                    if (missing != null) throw missing;
+                    if (!AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).isHeading()) {
+                        throw new AssertionError("The group stage should be an accessibility heading");
+                    }
+                });
+                onView(withText("A qrupu")).check((view, missing) -> assertGroupSelection(view, missing, true));
+                onView(withText("B qrupu")).check((view, missing) -> assertGroupSelection(view, missing, false));
+                onView(withContentDescription(groupA)).check(matches(isDisplayed()));
+                onView(withContentDescription(groupB)).check(doesNotExist());
+                capture("singles-group-a");
+
+                // act
+                onView(withText("B qrupu")).perform(scrollTo(), click());
+                onView(withContentDescription(groupB)).perform(scrollTo());
+
+                // assert
+                onView(withText("A qrupu")).check((view, missing) -> assertGroupSelection(view, missing, false));
+                onView(withText("B qrupu")).check((view, missing) -> assertGroupSelection(view, missing, true));
+                onView(withContentDescription(groupA)).check(doesNotExist());
+                onView(withContentDescription(groupB)).check(matches(isDisplayed()));
+                capture("singles-group-b");
+
+                // act
+                onView(withText(R.string.stage_group)).perform(scrollTo(), click());
+                onView(withContentDescription(unassigned)).perform(scrollTo());
+
+                // assert
+                onView(withText(R.string.stage_group)).check((view, missing) -> assertGroupSelection(view, missing, true));
+                onView(withContentDescription(groupB)).check(doesNotExist());
+                onView(withContentDescription(unassigned)).check(matches(isDisplayed()));
+
+                // act
                 pressBack();
 
                 // assert
@@ -523,6 +578,17 @@ public class ResultsDeviceTest {
         } finally {
             application.fixtureClient = null;
         }
+    }
+
+    private String publishedGroupRow(int match, String date, String left, String right) {
+        return publishedRow(match, date, left, right, "3-2", EVENT, "Play-in");
+    }
+
+    private void assertGroupSelection(View view, NoMatchingViewException missing, boolean selected) {
+        if (missing != null) throw missing;
+        AccessibilityNodeInfo option = view.createAccessibilityNodeInfo();
+        if (!option.isCheckable()) throw new AssertionError("The group option should expose checked state");
+        assertEquals(selected, option.isChecked());
     }
 
     @Test public void doublesMenuSearchShowsPairsAndOpensTheSelectedTournament() throws Exception {
