@@ -36,6 +36,8 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
             + "Şəms Quliyeva / Işıl Əliyeva · 3-1 · " + DOUBLES + " · Qoşalar · Turnir · 1/2";
     private static final String SINGLES_RESULTS = "/matches/results/event/901";
     private static final String SINGLES_PAGE_TWO = SINGLES_RESULTS + "?page=2";
+    private static final String DOUBLES_RESULTS = "/matches/results/event/905";
+    private static final String DOUBLES_PAGE_TWO = DOUBLES_RESULTS + "?page=2";
     private static final String LOADING = "Məlumat yüklənir…";
     private static final String INCOMPLETE = "Saxlanmış turnir nəticələri tam deyil.";
     private static final String OFFLINE_SAVED = "İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.";
@@ -390,17 +392,30 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         assertThat(tournamentNames()).containsExactly(NEWER, OLDER);
     }
 
-    @Test public void doublesSearchShowsPairsAndOpensTheSelectedTournamentsPublishedResults() throws Exception {
+    @Test public void doublesSearchOpensTheGroupPickerAndReopensSavedResultsOffline() throws Exception {
         // arrange
         givenPublishedTournaments();
-        website.compute("/matches/results/event/905?page=2", (path, body) -> {
-            var page = org.jsoup.Jsoup.parse(body);
-            var groupMatch = page.selectFirst("a[href='/matches/501'] > .match-box").parent().clone();
-            groupMatch.attr("href", "/matches/655");
-            groupMatch.selectFirst(".match-box-stage").text("Play-in");
-            page.selectFirst(".matches-box > div").appendChild(groupMatch);
-            return page.outerHtml();
-        });
+        String ilqarAndAli = "İlqar Həsənov / Əli Məmmədov";
+        String aliAndIlqar = "Əli Məmmədov / İlqar Həsənov";
+        String shamsAndIshil = "Şəms Quliyeva / Işıl Əliyeva";
+        String elchinAndErhan = "Elçin Mustafayev / Erhan Əliyev";
+        String maryamAndNigar = "Məryəm İmanova / Nigar Həsənova";
+        String ilqarAndGambar = "İlqar Həsənov / Qəmbər Məmmədov";
+        String ayselAndTural = "Aysel Məmmədova / Tural Vəliyev";
+        String hasanAndJavid = "Həsən Səfərov / Cavid Hüseynov";
+        appendDoublesResults(DOUBLES_RESULTS,
+                doublesGroupResult(655, "14 Nov. 2026", ilqarAndAli, shamsAndIshil, "3-2"),
+                doublesGroupResult(656, "18 Nov. 2026", ilqarAndGambar, ayselAndTural, "1-3"),
+                doublesGroupResult(657, "16 Nov. 2026", aliAndIlqar, elchinAndErhan, "3-1"),
+                doublesGroupResult(658, "16 Nov. 2026", shamsAndIshil, elchinAndErhan, "0-3"));
+        appendDoublesResults(DOUBLES_PAGE_TWO,
+                doublesGroupResult(659, "17 Nov. 2026", maryamAndNigar, aliAndIlqar, "2-3"),
+                doublesGroupResult(660, "17 Nov. 2026", maryamAndNigar, elchinAndErhan, "3-0"),
+                doublesGroupResult(661, "17 Nov. 2026", ilqarAndGambar, hasanAndJavid, "3-2"),
+                doublesGroupResult(662, "16 Nov. 2026", hasanAndJavid, ayselAndTural, "2-3"),
+                doublesGroupResult(663, "19 Nov. 2026", shamsAndIshil, hasanAndJavid, "3-1"));
+        website.put("/matches/655", html("doubles-detail.html").getBody().readUtf8()
+                .replace("15 Nov.", "14 Nov.").replace("Kupa", DOUBLES));
         openScreen();
         awaitText("1. İlqar Həsənov — 800 xal");
         requestedPaths();
@@ -434,21 +449,138 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         followNavigation();
 
         // assert
-        awaitText(DOUBLES_MATCH);
-        String doublesGroup = DOUBLES_MATCH.replace(" · Final", " · Qrup oyunu");
-        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL, "Qrup oyunu", doublesGroup);
+        awaitText("A qrupu");
+        String groupMatch = doublesGroupCard("14 Nov. 2026", ilqarAndAli, shamsAndIshil, "3-2");
+        assertGroupOptions("A qrupu");
+        assertDoublesGroupRows(doublesGroupCard("17 Nov. 2026", maryamAndNigar, aliAndIlqar, "2-3"),
+                doublesGroupCard("17 Nov. 2026", maryamAndNigar, elchinAndErhan, "3-0"),
+                doublesGroupCard("16 Nov. 2026", aliAndIlqar, elchinAndErhan, "3-1"),
+                doublesGroupCard("16 Nov. 2026", shamsAndIshil, elchinAndErhan, "0-3"), groupMatch);
         assertThat(visibleText()).contains(DOUBLES).doesNotContain("Daha çox yüklə");
-        assertThat(requestedPaths()).containsExactly("/matches/results/event/905", "/matches/results/event/905?page=2");
+        assertThat(requestedPaths()).containsExactly(DOUBLES_RESULTS, DOUBLES_PAGE_TWO);
 
         // act
-        clickText(DOUBLES_MATCH);
+        clickText("B qrupu");
+
+        // assert
+        String[] groupB = {
+                doublesGroupCard("18 Nov. 2026", ilqarAndGambar, ayselAndTural, "1-3"),
+                doublesGroupCard("17 Nov. 2026", ilqarAndGambar, hasanAndJavid, "3-2"),
+                doublesGroupCard("16 Nov. 2026", hasanAndJavid, ayselAndTural, "2-3")
+        };
+        assertGroupOptions("B qrupu");
+        assertDoublesGroupRows(groupB);
+
+        // act
+        clickText("Qrup oyunu");
+
+        // assert
+        assertGroupOptions("Qrup oyunu");
+        assertDoublesGroupRows(doublesGroupCard("19 Nov. 2026", shamsAndIshil, hasanAndJavid, "3-1"));
+        assertThat(requestedPaths()).isEmpty();
+
+        // act
+        clickText("A qrupu");
+        clickText(groupMatch);
         followNavigation();
 
         // assert
         awaitText("Matç haqqında");
         awaitText("İlqar Həsənov");
-        assertThat(visibleText()).contains("Əli Məmmədov", "Işıl Əliyeva", "3", "2");
-        assertThat(requestedPaths()).containsExactly("/matches/501");
+        assertThat(visibleText()).contains("Əli Məmmədov", "Şəms Quliyeva", "Işıl Əliyeva",
+                DOUBLES, "14 Nov. 2026 · 18:00", "3", "2");
+        assertThat(requestedPaths()).containsExactly("/matches/655");
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        restart();
+        openTournamentList("Qoşa turnirlər");
+        clickText(DOUBLES);
+        followNavigation();
+
+        // assert
+        assertThat(visibleText()).contains(OFFLINE_SAVED, groupMatch);
+        assertGroupOptions("A qrupu");
+
+        // act
+        clickText("B qrupu");
+
+        // assert
+        assertGroupOptions("B qrupu");
+        assertDoublesGroupRows(groupB);
+        assertThat(requestedPaths()).isEmpty();
+    }
+
+    private void assertDoublesGroupRows(String... cards) {
+        var rows = new ArrayList<>(List.of("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "Qrup oyunu"));
+        rows.addAll(List.of(cards));
+        assertResultRows(rows.toArray(String[]::new));
+    }
+
+    @Test public void doublesPickerUsesPublishedLettersAndKeepsThemAvailableForIncompleteGroups() throws Exception {
+        // arrange
+        givenPublishedTournaments();
+        appendDoublesResults(DOUBLES_RESULTS,
+                doublesGroupResult(655, "14 Nov. 2026", "Nigar / Aysel", "Tural / Kamal", "3-2"),
+                doublesGroupResult(656, "16 Nov. 2026", "Erhan / Elçin", "Həsən / Qəmbər", "3-1", "Qrup C"),
+                doublesGroupResult(657, "14 Nov. 2026", "Tural / Kamal", "Fərid / Məryəm", "3-0"),
+                doublesGroupResult(658, "14 Nov. 2026", "Fərid / Məryəm", "Nigar / Aysel", "3-2"));
+        appendDoublesResults(DOUBLES_PAGE_TWO,
+                doublesGroupResult(659, "16 Nov. 2026", "İlqar / Əli", "Şəms / Işıl", "3-0", "A qrupu"),
+                doublesGroupResult(660, "16 Nov. 2026", "Cavid / Kənan", "Leyla / Aydın", "3-2", "Group C"),
+                doublesGroupResult(661, "17 Nov. 2026", "Elçin / Erhan", "Cavid / Kənan", "2-3"));
+        openScreen();
+        awaitText("1. İlqar Həsənov — 800 xal");
+        openTournamentList("Qoşa turnirlər");
+        awaitText(DOUBLES);
+
+        // act
+        clickText(DOUBLES);
+        followNavigation();
+
+        // assert
+        awaitText("C qrupu");
+        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu",
+                doublesGroupCard("16 Nov. 2026", "İlqar / Əli", "Şəms / Işıl", "3-0"));
+
+        // act
+        clickText("C qrupu");
+
+        // assert
+        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu",
+                doublesGroupCard("17 Nov. 2026", "Elçin / Erhan", "Cavid / Kənan", "2-3"),
+                doublesGroupCard("16 Nov. 2026", "Erhan / Elçin", "Həsən / Qəmbər", "3-1"),
+                doublesGroupCard("16 Nov. 2026", "Cavid / Kənan", "Leyla / Aydın", "3-2"));
+    }
+
+    private void appendDoublesResults(String page, String... rows) {
+        website.compute(page, (path, body) -> {
+            var document = org.jsoup.Jsoup.parse(body);
+            document.selectFirst(".matches-box").append(String.join("", rows));
+            return document.outerHtml();
+        });
+    }
+
+    private String doublesGroupResult(long id, String date, String left, String right, String score) {
+        return doublesGroupResult(id, date, left, right, score, "Play-in");
+    }
+
+    private String doublesGroupResult(long id, String date, String left, String right, String score, String stage) {
+        return """
+                <div><div class='divs-header'>%s</div><div><a href='/matches/%d'><div class='match-box'>
+                <div class='col-3'><div>%s</div></div><div class='col-2'><div class='center'>%s</div></div>
+                <div class='col-3'><div>%s</div></div><div class='match-box-stage'>%s</div></div></a></div></div>
+                """.formatted(date, id, left.replace(" / ", "</div><div>"), score,
+                        right.replace(" / ", "</div><div>"), stage);
+    }
+
+    private String doublesGroupCard(String date, String left, String right, String score) {
+        return date + " · " + left + " — " + right + " · " + score + " · " + DOUBLES + " · Qoşalar · Turnir · Qrup oyunu";
     }
 
     @Test public void firstVisitWaitsForTheLaterPageAndRetriesAfterItFails() throws Exception {

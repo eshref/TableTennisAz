@@ -19,6 +19,7 @@ final class MatchSummary implements Serializable {
     final boolean duel;
     final boolean teamChild;
     final TournamentStage stage;
+    final String publishedGroupLetter;
 
     MatchSummary(long id, List<String> left, List<String> right, String date, String score,
                  long eventId, String eventName, boolean duel) {
@@ -27,6 +28,11 @@ final class MatchSummary implements Serializable {
 
     MatchSummary(long id, List<String> left, List<String> right, String date, String score,
                  long eventId, String eventName, boolean duel, boolean teamChild, TournamentStage stage) {
+        this(id, left, right, date, score, eventId, eventName, duel, teamChild, stage, null);
+    }
+
+    MatchSummary(long id, List<String> left, List<String> right, String date, String score,
+                 long eventId, String eventName, boolean duel, boolean teamChild, TournamentStage stage, String publishedGroupLetter) {
         this.id = id;
         this.left = new java.util.ArrayList<>(left);
         this.right = new java.util.ArrayList<>(right);
@@ -37,6 +43,7 @@ final class MatchSummary implements Serializable {
         this.duel = duel;
         this.teamChild = teamChild;
         this.stage = stage;
+        this.publishedGroupLetter = publishedGroupLetter;
     }
 
     static LocalDate sourceDay(String date) { return LocalDate.parse(date.replace(".", ""), SOURCE_DAY); }

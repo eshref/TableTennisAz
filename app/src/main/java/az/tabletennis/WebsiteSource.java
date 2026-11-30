@@ -15,6 +15,7 @@ import org.jsoup.nodes.Element;
 final class WebsiteSource {
     static final ResultsFeed.Page FIRST_DUELS_PAGE = new ResultsFeed.Page("/matches/duellos", 0, "Duello", true);
     static final String LINKED_RESULT_ROWS = "a[href] > .match-box, a[href] > .team-matches-match";
+    private static final Pattern GROUP_STAGE_LABEL = Pattern.compile("(?:(?:Group|Qrup) ([A-Z]+)|([A-Z]+) qrupu)");
     private final WebsiteClient client;
     private final HttpUrl website;
 
@@ -405,9 +406,11 @@ final class WebsiteSource {
                         stage = match.selectFirst(".match-box-stage");
                         if (stage == null && team != null) stage = team.selectFirst(".team-match-main > .match-box-stage");
                     }
+                    String stageName = stage == null ? "" : stage.text();
+                    String groupLetter = eventId != 0 && !teamChild && left.size() == 2 ? groupLetter(stageName) : null;
                     results.put(match, new MatchSummary(sourceId(identity.group(1)), left, right,
                             date.text(), score.text().replaceAll("\\s", ""), eventId, name, duel, teamChild,
-                            stage == null ? null : TournamentStage.fromSource(stage.text())));
+                            groupLetter == null ? TournamentStage.fromSource(stageName) : TournamentStage.GROUP, groupLetter));
                 }
             }
             int count = box.select(".match-box, .team-matches-match").size();
@@ -415,6 +418,12 @@ final class WebsiteSource {
                     && box.selectFirst(".no-info, .team-match-box") == null)) throw new IOException("Incomplete source result list");
         }
         return results;
+    }
+
+    private String groupLetter(String stageName) {
+        var label = GROUP_STAGE_LABEL.matcher(stageName);
+        if (!label.matches()) return null;
+        return label.group(1) != null ? label.group(1) : label.group(2);
     }
 
     private long sourceId(String value) throws IOException {
