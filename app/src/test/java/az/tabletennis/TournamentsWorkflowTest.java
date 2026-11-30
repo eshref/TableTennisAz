@@ -489,7 +489,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         awaitText("1. İlqar Həsənov — 800 xal");
         openSingles();
         awaitText(NEWER);
-        assertCatalogueRequest();
+        var initialCatalogueRequest = catalogueServer.takeRequest(3, TimeUnit.SECONDS);
         clickText(NEWER);
         followNavigation();
         awaitText(UNSTAGED_MATCH);
@@ -530,6 +530,8 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         // assert
         awaitText(savedFailure);
         assertThat(tournamentNames()).containsExactly(NEWER, OTHER, OLDER);
+        assertThat(initialCatalogueRequest).isNotNull();
+        assertThat(initialCatalogueRequest.getPath()).isEqualTo(CATALOGUE);
         assertCatalogueRequest();
         assertThat(requestedPaths()).isEmpty();
 
