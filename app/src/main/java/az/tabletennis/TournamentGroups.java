@@ -71,18 +71,22 @@ final class TournamentGroups {
     private static void inferLetters(Map<Long, MatchSummary> groupMatches, List<Long> sourceOrder, Map<Long, String> letters) {
         var pairings = new HashMap<Long, Pairing>();
         var publishedMemberships = new HashMap<Entrant, Set<String>>();
+        // The source prints names without profile IDs. Opponents with identical names establish an identity conflict.
+        var ambiguousEntrants = new HashSet<Entrant>();
         for (MatchSummary match : groupMatches.values()) {
+            var pairing = new Pairing(Entrant.from(match.left), Entrant.from(match.right));
+            if (pairing.left().equals(pairing.right())) ambiguousEntrants.add(pairing.left());
             // Some results repeat across pages with conflicting labels.
             if (match.publishedGroupLetters().size() > 1) continue;
-            var pairing = new Pairing(Entrant.from(match.left), Entrant.from(match.right));
             pairings.put(match.id, pairing);
             String publishedLetter = letters.get(match.id);
             if (publishedLetter == null) continue;
             publishedMemberships.computeIfAbsent(pairing.left(), entrant -> new HashSet<>()).add(publishedLetter);
             publishedMemberships.computeIfAbsent(pairing.right(), entrant -> new HashSet<>()).add(publishedLetter);
         }
+        publishedMemberships.keySet().removeAll(ambiguousEntrants);
 
-        var memberships = inferGroups(pairings.values(), publishedMemberships);
+        var memberships = inferGroups(pairings.values(), publishedMemberships, ambiguousEntrants);
         var groupEvidence = new HashMap<Set<Entrant>, Set<String>>();
         var inferredLetters = new HashMap<Set<Entrant>, String>();
         var reservedLetters = new HashSet<>(letters.values());
@@ -120,12 +124,8 @@ final class TournamentGroups {
     }
 
     private static Map<Entrant, Set<Entrant>> inferGroups(Iterable<Pairing> pairings,
-                                                         Map<Entrant, Set<String>> publishedMemberships) {
-        // The source prints names without profile IDs. Opponents with identical names establish an identity conflict.
-        var ambiguousEntrants = new HashSet<Entrant>();
-        for (Pairing pairing : pairings) {
-            if (pairing.left().equals(pairing.right())) ambiguousEntrants.add(pairing.left());
-        }
+                                                         Map<Entrant, Set<String>> publishedMemberships,
+                                                         Set<Entrant> ambiguousEntrants) {
         var opponents = new HashMap<Entrant, Set<Entrant>>();
         for (Pairing pairing : pairings) {
             Entrant left = pairing.left();

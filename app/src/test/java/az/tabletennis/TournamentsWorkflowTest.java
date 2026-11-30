@@ -533,9 +533,11 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 doublesGroupResult(663, "16 Nov. 2026", "Həsən / Qəmbər", "Mətin / Əliyar", "3-1"),
                 doublesGroupResult(664, "16 Nov. 2026", "Erhan / Elçin", "İlqar / Əli", "3-0"),
                 doublesGroupResult(665, "16 Nov. 2026", "Həsən / Qəmbər", "İlqar / Əli", "3-1"),
-                doublesGroupResult(666, "15 Nov. 2026", "Lalə / Ləman", "Səbinə / Lətafət", "0-3", "Group D"));
+                doublesGroupResult(666, "15 Nov. 2026", "Lalə / Ləman", "Səbinə / Lətafət", "0-3", "Group D"),
+                doublesGroupResult(667, "15 Nov. 2026", "Zaur / Faiq", "Rəşad / Anar", "3-0", "Group F"),
+                doublesGroupResult(668, "15 Nov. 2026", "Zaur / Faiq", "Faiq / Zaur", "3-1"));
         appendDoublesResults(DOUBLES_PAGE_TWO,
-                doublesGroupResult(659, "16 Nov. 2026", "İlqar / Əli", "Şəms / Işıl", "3-0", "A qrupu"),
+                doublesGroupResult(659, "16 Nov. 2026", "Əli / İlqar", "Şəms / Işıl", "3-0", "A qrupu"),
                 doublesGroupResult(660, "16 Nov. 2026", "Cavid / Kənan", "Leyla / Aydın", "3-2", "Group C"),
                 doublesGroupResult(661, "17 Nov. 2026", "Elçin / Erhan", "Cavid / Kənan", "2-3"),
                 doublesGroupResult(666, "15 Nov. 2026", "Lalə / Ləman", "Səbinə / Lətafət", "0-3", "Group E"));
@@ -551,7 +553,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         // assert
         awaitText("C qrupu");
         assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
-                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "Qrup oyunu",
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "F qrupu", "Qrup oyunu",
                 doublesGroupCard("16 Nov. 2026", "İlqar / Əli", "Şəms / Işıl", "3-0"));
 
         // act
@@ -559,7 +561,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
         // assert
         assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
-                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "Qrup oyunu",
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "F qrupu", "Qrup oyunu",
                 doublesGroupCard("17 Nov. 2026", "Elçin / Erhan", "Cavid / Kənan", "2-3"),
                 doublesGroupCard("16 Nov. 2026", "Erhan / Elçin", "Həsən / Qəmbər", "3-1"),
                 doublesGroupCard("16 Nov. 2026", "Erhan / Elçin", "Mətin / Əliyar", "3-0"),
@@ -571,10 +573,11 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
         // assert
         assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
-                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "Qrup oyunu",
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "F qrupu", "Qrup oyunu",
                 doublesGroupCard("16 Nov. 2026", "Erhan / Elçin", "İlqar / Əli", "3-0"),
                 doublesGroupCard("16 Nov. 2026", "Həsən / Qəmbər", "İlqar / Əli", "3-1"),
-                doublesGroupCard("15 Nov. 2026", "Lalə / Ləman", "Səbinə / Lətafət", "0-3"));
+                doublesGroupCard("15 Nov. 2026", "Lalə / Ləman", "Səbinə / Lətafət", "0-3"),
+                doublesGroupCard("15 Nov. 2026", "Zaur / Faiq", "Faiq / Zaur", "3-1"));
     }
 
     private void appendDoublesResults(String page, String... rows) {

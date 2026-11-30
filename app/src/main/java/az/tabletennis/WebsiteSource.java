@@ -148,7 +148,7 @@ final class WebsiteSource {
             if (old == null) matches.put(match.id, match);
             else {
                 if (!old.date.equals(match.date) || !old.score.equals(match.score)
-                        || !old.left.equals(match.left) || !old.right.equals(match.right)) throw new IOException("Conflicting match identity");
+                        || !sameSide(old.left, match.left) || !sameSide(old.right, match.right)) throw new IOException("Conflicting match identity");
                 // History pages can repeat a match without its tournament metadata.
                 boolean preserveHistoryStage = match.eventId == 0 && match.stage == null && old.stage != null;
                 MatchSummary event = old.eventId != 0 || preserveHistoryStage ? old : match;
@@ -161,10 +161,15 @@ final class WebsiteSource {
                     groupLetters.addAll(incomingLetters);
                 }
                 if (!groupLetters.isEmpty()) stage = TournamentStage.GROUP;
-                matches.put(match.id, new MatchSummary(match.id, match.left, match.right, match.date, match.score,
+                matches.put(match.id, new MatchSummary(match.id, old.left, old.right, match.date, match.score,
                         event.eventId, event.eventName, old.duel || match.duel, false, stage, groupLetters));
             }
         }
+    }
+
+    private boolean sameSide(List<String> first, List<String> second) {
+        return first.equals(second) || (first.size() == 2 && second.size() == 2
+                && first.get(0).equals(second.get(1)) && first.get(1).equals(second.get(0)));
     }
 
     static ResultsFeed.Page playerHistoryPage(String path) {
