@@ -10,28 +10,29 @@ final class DoublesRankingSearch {
     private static final Locale AZERBAIJANI = Locale.forLanguageTag("az");
     private static final Pattern SEPARATORS = Pattern.compile("[\\s\\p{Z}\\x85/]+");
     private static final Pattern WORD_PARTS = Pattern.compile("sh|[sş]|[^sş]+");
-    private final Map<String, Pattern> words = new LinkedHashMap<>();
+    private final Map<String, Pattern> wordPatterns = new LinkedHashMap<>();
 
     DoublesRankingSearch(String query) {
         for (String word : SEPARATORS.split(foldLetters(query))) {
-            if (!word.isEmpty()) words.put(word, null);
+            if (!word.isEmpty()) wordPatterns.put(word, null);
         }
     }
 
-    boolean isEmpty() { return words.isEmpty(); }
+    boolean isEmpty() { return wordPatterns.isEmpty(); }
 
     boolean matches(DoublesPair pair) {
         if (isEmpty()) return true;
         String first = foldLetters(pair.first.name);
         String second = foldLetters(pair.second.name);
         long longestPossibleWord = 2L * Math.max(first.length(), second.length());
-        for (var word : words.entrySet()) {
+        for (var entry : wordPatterns.entrySet()) {
+            String word = entry.getKey();
             // A query can consume at most two characters per name character (sh for ş).
-            if (word.getKey().length() > longestPossibleWord) return false;
-            Pattern pattern = word.getValue();
+            if (word.length() > longestPossibleWord) return false;
+            Pattern pattern = entry.getValue();
             if (pattern == null) {
-                pattern = wordPattern(word.getKey());
-                word.setValue(pattern);
+                pattern = wordPattern(word);
+                entry.setValue(pattern);
             }
             if (!pattern.matcher(first).find() && !pattern.matcher(second).find()) return false;
         }
@@ -45,9 +46,8 @@ final class DoublesRankingSearch {
         while (parts.find()) {
             String part = parts.group();
             pattern.append(switch (part) {
-                case "sh" -> "(?:[sş]h|ş)";
-                case "ş" -> "(?:sh|[sş])";
-                case "s" -> "[sş]";
+                case "sh" -> "[sş]h?";
+                case "s", "ş" -> "(?:sh|[sş])";
                 default -> Pattern.quote(part);
             });
         }

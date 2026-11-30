@@ -60,7 +60,7 @@ public class NativeAcceptanceDeviceTest {
     private static final String ILQAR = "İlqar Həsənov";
     private static final String ELIXAN = "Əlixan Əlizadə";
     private static final String XEYAL = "Xəyal Həşimli";
-    private static final String DOUBLES_QUERY = "HaShiM LiXaN";
+    private static final String DOUBLES_QUERY = "HeShiM LiXaN";
     private static final String EVENT = "Bakı həvəskarlar kuboku";
     private static final String LONG_EVENT = "Bakı həvəskarlar kuboku 2026 — final mərhələsi";
     private static final String SINGLE_CARD = "16 Nov. 2026 · İlqar Həsənov — Məryəm İmanova · 3-1 · " + EVENT + " · Tək · Turnir";
