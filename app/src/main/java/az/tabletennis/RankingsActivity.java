@@ -364,16 +364,19 @@ public class RankingsActivity extends Activity {
             DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, AZERBAIJANI);
             updated.setText(getString(R.string.updated_at, format.format(new Date(time))));
         }
-        String query = search.getText().toString().trim().toLowerCase(AZERBAIJANI);
+        boolean hasQuery = false;
         if (doublesMode && doubles != null) {
+            DoublesRankingSearch query = new DoublesRankingSearch(search.getText().toString());
+            hasQuery = !query.isEmpty();
             for (DoublesRanking.Row row : doubles.value.rows) {
-                if (row.pair.first.name.toLowerCase(AZERBAIJANI).contains(query)
-                        || row.pair.second.name.toLowerCase(AZERBAIJANI).contains(query)) {
+                if (query.matches(row.pair)) {
                     visiblePairs.add(row);
                     visible.add(getString(R.string.doubles_row, row.position, row.pair.names(), row.points));
                 }
             }
         } else if (!doublesMode && snapshot != null) {
+            String query = search.getText().toString().trim().toLowerCase(AZERBAIJANI);
+            hasQuery = !query.isEmpty();
             int rank = 0;
             int previousPoints = -1;
             for (int i = 0; i < snapshot.players.size(); i++) {
@@ -394,7 +397,7 @@ public class RankingsActivity extends Activity {
         empty.setText(doublesMode ? R.string.no_pairs : R.string.no_matches);
         boolean noMatches = time != 0 && visible.isEmpty();
         empty.setVisibility(noMatches ? View.VISIBLE : View.GONE);
-        clearSearch.setVisibility(noMatches && !query.isEmpty() ? View.VISIBLE : View.GONE);
+        clearSearch.setVisibility(noMatches && hasQuery ? View.VISIBLE : View.GONE);
         renderStatus();
     }
 

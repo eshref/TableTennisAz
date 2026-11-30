@@ -149,6 +149,39 @@ public class DoublesWorkflowTest extends DoublesUiScenario {
         // assert
         assertThat(visibleText()).contains("1. İlqar Həsənov / Əli Məmmədov — 800 xal",
                 "2. İlqar Həsənov / Şəms Quliyeva — 800 xal").doesNotContain("3. Işıl Əliyeva / Əli Məmmədov — 600 xal");
+
+        // act
+        ((EditText) activity().findViewById(R.id.search)).setText(" /  / ");
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        // assert
+        assertThat(visibleText()).containsSubsequence("1. İlqar Həsənov / Əli Məmmədov — 800 xal",
+                "2. İlqar Həsənov / Şəms Quliyeva — 800 xal", "3. Işıl Əliyeva / Əli Məmmədov — 600 xal");
+
+        // act
+        ((EditText) activity().findViewById(R.id.search)).setText("İlqar tapılmayan");
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        // assert
+        assertThat(visibleText()).contains("Axtarışa uyğun qoşa tapılmadı.")
+                .doesNotContain("1. İlqar Həsənov / Əli Məmmədov — 800 xal",
+                        "2. İlqar Həsənov / Şəms Quliyeva — 800 xal", "3. Işıl Əliyeva / Əli Məmmədov — 600 xal");
+
+        // act
+        ((EditText) activity().findViewById(R.id.search)).setText("İlqar " + "sh".repeat(30_000));
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        // assert
+        assertThat(visibleText()).contains("Axtarışa uyğun qoşa tapılmadı.");
+
+        // act
+        activity().findViewById(R.id.clear_search).performClick();
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        // assert
+        assertThat(visibleText()).containsSubsequence("1. İlqar Həsənov / Əli Məmmədov — 800 xal",
+                "2. İlqar Həsənov / Şəms Quliyeva — 800 xal", "3. Işıl Əliyeva / Əli Məmmədov — 600 xal")
+                .doesNotContain("Axtarışa uyğun qoşa tapılmadı.");
     }
 
     @Test public void pairHistoryPagesEventsAndDuelsLinksBothPlayersAndRestoresSearchAfterOfflineRelaunch() throws Exception {
