@@ -1,6 +1,7 @@
 package az.tabletennis;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,7 +23,14 @@ final class TournamentGroups {
         }
     }
 
-    private record Pairing(Entrant left, Entrant right) {}
+    private record Pairing(Entrant left, Entrant right) {
+        private static final Comparator<Entrant> ENTRANT_ORDER = Comparator.comparing(Entrant::first)
+                .thenComparing(Entrant::partner, Comparator.nullsFirst(Comparator.naturalOrder()));
+
+        static Pairing between(Entrant left, Entrant right) {
+            return ENTRANT_ORDER.compare(left, right) <= 0 ? new Pairing(left, right) : new Pairing(right, left);
+        }
+    }
 
     static List<Option> from(ResultsFeed feed) {
         var groupMatches = new LinkedHashMap<Long, MatchSummary>();
@@ -31,10 +39,10 @@ final class TournamentGroups {
             if (match.stage != TournamentStage.GROUP) continue;
             if (playersPerSide == 0) playersPerSide = match.left.size();
             if (match.teamChild || playersPerSide < 1 || playersPerSide > 2
-                    || match.left.size() != playersPerSide || match.right.size() != playersPerSide) return List.of();
+                    || match.left.size() != playersPerSide || match.right.size() != playersPerSide) return Collections.emptyList();
             groupMatches.put(match.id, match);
         }
-        if (groupMatches.isEmpty()) return List.of();
+        if (groupMatches.isEmpty()) return Collections.emptyList();
 
         var letters = new HashMap<Long, String>();
         for (MatchSummary match : groupMatches.values()) {
@@ -45,11 +53,13 @@ final class TournamentGroups {
         }
 
         var unassigned = new Option(null, new ArrayList<>());
-        var namedGroups = new TreeMap<String, Option>(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
+        var namedGroups = new TreeMap<String, Option>(
+                Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
         // The saved feed already has the stable newest-first display order.
         for (MatchSummary match : groupMatches.values()) {
             String label = letters.get(match.id);
-            var option = label == null ? unassigned : namedGroups.computeIfAbsent(label, key -> new Option(key, new ArrayList<>()));
+            var option = label == null ? unassigned
+                    : namedGroups.computeIfAbsent(label, key -> new Option(key, new ArrayList<>()));
             option.matches().add(match);
         }
         var options = new ArrayList<>(namedGroups.values());
@@ -76,8 +86,8 @@ final class TournamentGroups {
         for (long id : sourceOrder) {
             Pairing pairing = pairings.get(id);
             if (pairing == null || letters.containsKey(id)) continue;
-            var leftLetters = publishedMemberships.getOrDefault(pairing.left(), Set.of());
-            var rightLetters = publishedMemberships.getOrDefault(pairing.right(), Set.of());
+            var leftLetters = publishedMemberships.getOrDefault(pairing.left(), Collections.emptySet());
+            var rightLetters = publishedMemberships.getOrDefault(pairing.right(), Collections.emptySet());
             if (leftLetters.size() == 1 && leftLetters.equals(rightLetters)) {
                 letters.put(id, leftLetters.iterator().next());
                 continue;
@@ -86,7 +96,7 @@ final class TournamentGroups {
             if (group == null || group != memberships.get(pairing.right())) continue;
             var evidence = groupEvidence.computeIfAbsent(group, members -> {
                 var labels = new HashSet<String>();
-                for (Entrant member : members) labels.addAll(publishedMemberships.getOrDefault(member, Set.of()));
+                for (Entrant member : members) labels.addAll(publishedMemberships.getOrDefault(member, Collections.emptySet()));
                 return labels;
             });
             if (evidence.size() > 1) continue;
@@ -139,22 +149,26 @@ final class TournamentGroups {
 
     private static List<Set<Entrant>> corroboratedGroups(Map<Entrant, Set<Entrant>> opponents) {
         var groups = new ArrayList<Set<Entrant>>();
-        var visited = new HashSet<Set<Entrant>>();
+        var visited = new HashSet<Pairing>();
         for (var entrant : opponents.entrySet()) {
             for (Entrant opponent : entrant.getValue()) {
-                Pairing first = new Pairing(entrant.getKey(), opponent);
-                if (!visited.add(Set.of(first.left(), first.right()))) continue;
+                Pairing first = Pairing.between(entrant.getKey(), opponent);
+                if (!visited.add(first)) continue;
 
                 // Follow three-entrant round robins that share a pairing.
-                var pairings = new ArrayList<>(List.of(first));
-                var members = new HashSet<>(List.of(first.left(), first.right()));
+                var pairings = new ArrayList<>(Collections.singletonList(first));
+                var members = new HashSet<Entrant>();
+                members.add(first.left());
+                members.add(first.right());
                 for (int i = 0; i < pairings.size(); i++) {
                     Pairing pairing = pairings.get(i);
                     for (Entrant common : opponents.get(pairing.left())) {
                         if (!opponents.get(pairing.right()).contains(common)) continue;
                         members.add(common);
-                        if (visited.add(Set.of(pairing.left(), common))) pairings.add(new Pairing(pairing.left(), common));
-                        if (visited.add(Set.of(pairing.right(), common))) pairings.add(new Pairing(pairing.right(), common));
+                        Pairing left = Pairing.between(pairing.left(), common);
+                        Pairing right = Pairing.between(pairing.right(), common);
+                        if (visited.add(left)) pairings.add(left);
+                        if (visited.add(right)) pairings.add(right);
                     }
                 }
                 if (members.size() >= 3) groups.add(members);
