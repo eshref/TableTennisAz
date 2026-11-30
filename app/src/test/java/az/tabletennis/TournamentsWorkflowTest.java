@@ -703,7 +703,13 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 + singlesGroupResult(621, "14 Nov. 2026", "Fərid Məmmədov", "Fərid Məmmədov")
                 + singlesGroupResult(622, "14 Nov. 2026", "Fərid Məmmədov", "Cavid")
                 + singlesGroupResult(623, "14 Nov. 2026", "Fərid Məmmədov", "Samir")
-                + singlesGroupResult(624, "14 Nov. 2026", "Cavid", "Samir") + "</div></div>");
+                + singlesGroupResult(624, "14 Nov. 2026", "Cavid", "Samir")
+                + singlesGroupResult(625, "13 Nov. 2026", "Rəşad Əliyev", "Aydın")
+                + singlesGroupResult(626, "13 Nov. 2026", "Aydın", "Səbinə")
+                + singlesGroupResult(627, "13 Nov. 2026", "Səbinə", "Rəşad Əliyev")
+                + singlesGroupResult(628, "13 Nov. 2026", "Rəşad Əliyev", "Vüsal")
+                + singlesGroupResult(629, "13 Nov. 2026", "Vüsal", "Murad")
+                + singlesGroupResult(630, "13 Nov. 2026", "Murad", "Rəşad Əliyev") + "</div></div>");
         website.put("/matches/610", html("singles-detail.html").getBody().readUtf8()
                 .replace("16 Nov.", "12 Nov.").replace("Duello", NEWER));
         openScreen();
@@ -745,7 +751,10 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 groupCard("18 Nov. 2026", "Həsən", "Aysel"), groupCard("18 Nov. 2026", "Kənan", "Leyla"),
                 groupCard("14 Nov. 2026", "Fərid Məmmədov", "Fərid Məmmədov"),
                 groupCard("14 Nov. 2026", "Fərid Məmmədov", "Cavid"),
-                groupCard("14 Nov. 2026", "Fərid Məmmədov", "Samir"), groupCard("14 Nov. 2026", "Cavid", "Samir"));
+                groupCard("14 Nov. 2026", "Fərid Məmmədov", "Samir"), groupCard("14 Nov. 2026", "Cavid", "Samir"),
+                groupCard("13 Nov. 2026", "Rəşad Əliyev", "Aydın"), groupCard("13 Nov. 2026", "Aydın", "Səbinə"),
+                groupCard("13 Nov. 2026", "Səbinə", "Rəşad Əliyev"), groupCard("13 Nov. 2026", "Rəşad Əliyev", "Vüsal"),
+                groupCard("13 Nov. 2026", "Vüsal", "Murad"), groupCard("13 Nov. 2026", "Murad", "Rəşad Əliyev"));
         assertThat(requestedPaths()).isEmpty();
 
         // act
