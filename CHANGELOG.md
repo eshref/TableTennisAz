@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.12.0 - 2026-11-30
+
+- In singles and doubles tournament results, choose a group such as
+  **A qrupu** or **B qrupu** to see its matches. Matches without a clear
+  group appear under **Qrup oyunu**. The group picker works with saved results
+  offline.
+- Tournament results load all published pages when first opened and show the
+  final first when available. Opening an older incomplete save online refreshes
+  it, and saved matches stay available if the refresh fails.
+- In **Qoşalar**, search for a pair using words from both players' names.
+  Search accepts Azerbaijani and English keyboard spellings and works with the
+  saved ranking offline.
+
 ## 0.11.0 - 2026-11-29
 
 - Open **Liqalar** from the app menu to browse league seasons, see team
