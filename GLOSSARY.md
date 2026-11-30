@@ -70,8 +70,11 @@ The medal placements and their finishers published by the website for a complete
 **Tournament stage**:
 The part of a tournament in which a match is played, such as group play, a knockout round, or the third-place match.
 
+**Tournament group**:
+A set of entrants assigned to play one another during the group stage. An entrant is a **Player** in a **Singles tournament** or a **Doubles pair** in a **Doubles tournament**.
+
 **Group match**:
-A match between entrants assigned to the same tournament group.
+A match played during the group stage between entrants in the same **Tournament group**.
 
 **Duel**:
 A match published in the website's separate duels section. Duels can be singles or doubles.

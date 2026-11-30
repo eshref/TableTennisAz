@@ -1,0 +1,327 @@
+<!doctype html>
+<!-- Throwaway prototype. Compare direct headings, nested headings, and a group picker using ?variant=direct|nested|picker. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tournament group results · Prototype</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #edf2ee; color: #183125; font: 16px/1.45 system-ui, sans-serif; }
+  button { cursor: pointer; font: inherit; }
+  button:focus-visible, .results:focus-visible { outline: 2px solid #006b50; outline-offset: 2px; }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(225px, 268px) minmax(0, 412px);
+    justify-content: center;
+    align-items: start;
+    gap: clamp(24px, 6vw, 72px);
+    padding: 28px 16px 84px;
+  }
+  .controls { padding-top: 14px; }
+  .controls p { margin: 0 0 8px; color: #536b5d; font-size: 14px; }
+  h1 { margin: 0 0 18px; font-size: 28px; line-height: 1.16; }
+  fieldset { min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
+  legend { margin-bottom: 6px; padding: 0; font-size: 13px; font-weight: 700; }
+  .options { display: flex; flex-wrap: wrap; gap: 6px; }
+  .layout-options { display: grid; }
+  .options button, .jump {
+    min-height: 40px;
+    padding: 6px 10px;
+    color: inherit;
+    text-align: start;
+    border: 1px solid #c6d8ca;
+    border-radius: 8px;
+    background: #f8fbf8;
+    font-size: 14px;
+  }
+  .options button[aria-pressed="true"] { background: #006b50; border-color: #006b50; color: white; }
+  .jump { margin-top: 6px; color: #006b50; }
+  .phone {
+    --background: #f5f9f6;
+    --surface: white;
+    --secondary: #536b5d;
+    --primary: #006b50;
+    --soft: #dcefe2;
+    --line: #dbe6de;
+    display: flex;
+    flex-direction: column;
+    height: min(891px, calc(100dvh - 106px));
+    min-height: 390px;
+    overflow: hidden;
+    background: var(--background);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    box-shadow: 0 12px 36px #1831251a;
+    font: 16px/1.35 Roboto, Arial, sans-serif;
+  }
+  .app-header { padding: 8px 16px 6px; }
+  .toolbar { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; }
+  .toolbar h2 { margin: 0; font-size: 22px; font-weight: 400; line-height: 1.2; }
+  .toolbar span { text-align: center; color: var(--primary); font-size: 28px; line-height: 48px; }
+  .toolbar span:last-child { font-size: 24px; }
+  .updated { margin: 4px 0 7px; color: var(--secondary); font-size: 13px; }
+  .results { flex: 1; overflow: auto; padding: 0 16px 14px; }
+  .stage-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 2px 9px;
+    padding-top: 9px;
+    color: var(--primary);
+    font-size: 14px;
+  }
+  .stage-heading::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .stage-heading.unknown, .subheading.unknown { color: var(--secondary); }
+  .nested-groups { border-inline-start: 2px solid #bddac8; padding-inline-start: 12px; }
+  .subheading { margin: 0 2px 8px; padding-top: 6px; color: var(--primary); font-size: 14px; }
+  .group-options { margin-bottom: 10px; }
+  .group-options button { min-height: 40px; padding-inline: 9px; border-radius: 20px; font-size: 13px; }
+  .card {
+    margin: 0 0 11px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--surface);
+  }
+  .meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px 8px; }
+  .meta, .event { color: var(--secondary); font-size: 12px; }
+  .badge { padding: 3px 7px; border-radius: 6px; background: var(--soft); }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 5px 0; }
+  .side strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .winner { font-weight: 700; }
+  .event { padding-top: 5px; margin-top: 4px; border-top: 1px solid var(--line); }
+  .switcher {
+    position: fixed;
+    inset: auto 0 max(12px, env(safe-area-inset-bottom));
+    width: max-content;
+    max-width: calc(100% - 16px);
+    margin: auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px;
+    border-radius: 30px;
+    background: #183125;
+    color: white;
+    box-shadow: 0 4px 20px #1831253a;
+  }
+  .switcher button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #315244; color: white; }
+  .switcher button:focus-visible { outline-color: white; }
+  .switcher output { min-width: 152px; text-align: center; font-size: 14px; }
+  @media (max-width: 665px) {
+    .workspace { grid-template-columns: minmax(0, 412px); gap: 14px; padding: 14px 8px 82px; }
+    .controls { padding: 0 4px; }
+    h1 { margin-bottom: 12px; font-size: 23px; }
+    .layout-options { display: flex; }
+    .phone { height: min(770px, 80dvh); }
+  }
+  @media (max-width: 355px) {
+    .toolbar h2 { font-size: 19px; }
+    .app-header, .results { padding-inline: 10px; }
+  }
+</style>
+</head>
+<body>
+<main class="workspace">
+  <section class="controls" aria-labelledby="page-title">
+    <p>Prototype · Sample results</p>
+    <h1 id="page-title">Tournament group results</h1>
+    <fieldset>
+      <legend>Layout</legend>
+      <div class="options layout-options">
+        <button type="button" data-variant="direct">Direct headings</button>
+        <button type="button" data-variant="nested">Nested headings</button>
+        <button type="button" data-variant="picker">Group picker</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Tournament format</legend>
+      <div class="options">
+        <button type="button" data-format="singles">Singles</button>
+        <button type="button" data-format="doubles">Doubles</button>
+      </div>
+    </fieldset>
+    <p id="description"></p>
+    <button class="jump" type="button" id="jump">Jump to group matches ↓</button>
+  </section>
+
+  <section class="phone" lang="az" aria-labelledby="tournament">
+    <header class="app-header">
+      <div class="toolbar">
+        <span aria-hidden="true">‹</span>
+        <h2 id="tournament"></h2>
+        <span aria-hidden="true">↻</span>
+      </div>
+      <p class="updated">Son uğurlu yenilənmə: 18 noy. 2026, 19:30</p>
+    </header>
+    <div class="results" id="results" tabindex="0" role="region" aria-label="Matç nəticələri">
+      <div id="knockout"></div>
+      <div id="groups"></div>
+    </div>
+  </section>
+</main>
+<nav class="switcher" aria-label="Switch layout">
+  <button type="button" id="previous" aria-label="Previous layout">←</button>
+  <output id="current" aria-live="polite"></output>
+  <button type="button" id="next" aria-label="Next layout">→</button>
+</nav>
+<script>
+  const variants = {
+    direct: ['Direct headings', 'Each group has a heading at the same level as the knockout rounds. Unclear matches come last.'],
+    nested: ['Nested headings', 'One group stage section contains all group headings and their matches.'],
+    picker: ['Group picker', 'Choose a group to see its matches. The last option shows matches whose group is unclear.']
+  };
+  const formats = {
+    singles: {
+      title: 'Bakı şəxsi reytinq turniri',
+      badge: 'Tək · Turnir',
+      entrants: [
+        'Aynur Məmmədova', 'Əşrəf Səfərov', 'Məryəm İmanova', 'İlqar Həsənov',
+        'Nigar Məmmədova', 'Fidan Qasımova', 'Leyla Hüseynova',
+        'Ayan Əhmədova', 'Günel Nəcəfova', 'Nərmin Hacıyeva', 'Şəbnəm İsmayılzadə'
+      ]
+    },
+    doubles: {
+      title: 'Bakı qoşa reytinq turniri',
+      badge: 'Qoşalar · Turnir',
+      entrants: [
+        'Aynur Məmmədova<br>Məryəm İmanova', 'Əşrəf Səfərov<br>İlqar Həsənov',
+        'Elçin Mustafayev<br>Erhan Əliyev', 'Əli Məmmədov<br>Qəmbər Məmmədov',
+        'Nigar Məmmədova<br>Fidan Qasımova', 'Leyla Hüseynova<br>Aysel Rzayeva',
+        'Etibar Yunusov<br>Faiq Bağırov', 'Ayan Əhmədova<br>Günel Nəcəfova',
+        'Nərmin Hacıyeva<br>Şəbnəm İsmayılzadə', 'Xəyal Həşimli<br>Əlixan Əlizadə',
+        'İsmayıl Rzayev<br>Məzahir Həsənov'
+      ]
+    }
+  };
+  // Both formats use the same sample pairings so the layouts show the same results.
+  const groupData = [
+    { id: 'a', label: 'A qrupu', matches: [[0, 1, 3, 2], [2, 3, 1, 3], [0, 2, 3, 0], [1, 3, 2, 3], [0, 3, 3, 2]] },
+    { id: 'b', label: 'B qrupu', matches: [[4, 5, 3, 1], [4, 6, 3, 2], [5, 6, 1, 3]] },
+    { id: 'unknown', label: 'Qrup oyunu', matches: [[7, 8, 3, 2], [9, 10, 0, 3]] }
+  ];
+  const results = document.querySelector('#results');
+  const groups = document.querySelector('#groups');
+  const query = new URLSearchParams(location.search || location.hash.slice(1));
+  const variantKeys = Object.keys(variants);
+  let variant = variantKeys.includes(query.get('variant')) ? query.get('variant') : 'direct';
+  let format = query.get('format') === 'doubles' ? 'doubles' : 'singles';
+  let selectedGroup = 'a';
+
+  function card([left, right, leftScore, rightScore], day) {
+    const sample = formats[format];
+    return `<article class="card">
+      <div class="meta"><time datetime="2026-11-${day}">${day} Nov. 2026</time><span class="badge">${sample.badge}</span></div>
+      <div class="side"><span class="${leftScore > rightScore ? 'winner' : ''}">${sample.entrants[left]}</span><strong>${leftScore}</strong></div>
+      <div class="side"><span class="${rightScore > leftScore ? 'winner' : ''}">${sample.entrants[right]}</span><strong>${rightScore}</strong></div>
+      <footer class="event">${sample.title}</footer>
+    </article>`;
+  }
+
+  function section(label, cards, heading = 'h3', style = 'stage-heading') {
+    return `<section aria-label="${label}"><${heading} class="${style}">${label}</${heading}>${cards}</section>`;
+  }
+
+  function groupCards(group) {
+    return group.matches.map(match => card(match, 16)).join('');
+  }
+
+  function groupSections(heading, style) {
+    return groupData.map(group => section(group.label, groupCards(group),
+      heading, group.id === 'unknown' ? style + ' unknown' : style)).join('');
+  }
+
+  function picker() {
+    const options = groupData.map(group =>
+      `<button type="button" data-group="${group.id}" aria-pressed="${group.id === selectedGroup}">${group.label}</button>`
+    ).join('');
+    return section('Qrup mərhələsi', `
+      <div class="options group-options" role="group" aria-label="Turnir qrupu">${options}</div>
+      <div id="group-matches"></div>`);
+  }
+
+  function showSelectedGroup() {
+    const group = groupData.find(group => group.id === selectedGroup);
+    groups.querySelector('#group-matches').innerHTML = groupCards(group);
+    groups.querySelectorAll('[data-group]').forEach(button => {
+      button.setAttribute('aria-pressed', button.dataset.group === selectedGroup);
+    });
+  }
+
+  function render() {
+    document.querySelector('#tournament').textContent = formats[format].title;
+    document.querySelector('#knockout').innerHTML =
+      section('Final', card([0, 4, 3, 2], 18)) + section('1/2', card([4, 3, 3, 1], 18) + card([0, 6, 3, 0], 18));
+    if (variant === 'direct') {
+      groups.innerHTML = groupSections('h3', 'stage-heading');
+    } else if (variant === 'nested') {
+      groups.innerHTML = section('Qrup mərhələsi', `<div class="nested-groups">${groupSections('h4', 'subheading')}</div>`);
+    } else {
+      groups.innerHTML = picker();
+      showSelectedGroup();
+    }
+    document.querySelector('#current').textContent = variants[variant][0];
+    document.querySelector('#description').textContent = variants[variant][1];
+    document.querySelectorAll('[data-variant], [data-format]').forEach(button => {
+      button.setAttribute('aria-pressed', button.dataset.variant === variant || button.dataset.format === format);
+    });
+  }
+
+  function groupTop() {
+    return groups.getBoundingClientRect().top - results.getBoundingClientRect().top + results.scrollTop;
+  }
+
+  function update(nextVariant, nextFormat) {
+    const viewingGroups = results.scrollTop >= groupTop() - 30;
+    variant = nextVariant;
+    format = nextFormat;
+    render();
+    if (viewingGroups) results.scrollTop = groupTop();
+
+    const url = new URL(location.href);
+    const params = new URLSearchParams({ variant, format });
+    if (url.protocol === 'file:') {
+      url.hash = params.toString();
+    } else {
+      url.search = params.toString();
+    }
+    history.replaceState(null, '', url);
+  }
+
+  function cycle(step) {
+    const index = variantKeys.indexOf(variant);
+    update(variantKeys[(index + step + variantKeys.length) % variantKeys.length], format);
+  }
+
+  document.querySelectorAll('[data-variant]').forEach(button => {
+    button.addEventListener('click', () => update(button.dataset.variant, format));
+  });
+  document.querySelectorAll('[data-format]').forEach(button => {
+    button.addEventListener('click', () => update(variant, button.dataset.format));
+  });
+  groups.addEventListener('click', event => {
+    const button = event.target.closest('[data-group]');
+    if (!button) return;
+    selectedGroup = button.dataset.group;
+    showSelectedGroup();
+  });
+  document.querySelector('#jump').addEventListener('click', () => {
+    results.focus({ preventScroll: true });
+    results.scrollTop = groupTop();
+    results.scrollIntoView({ block: 'nearest' });
+  });
+  document.querySelector('#previous').addEventListener('click', () => cycle(-1));
+  document.querySelector('#next').addEventListener('click', () => cycle(1));
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        event.target.closest('input, textarea, [contenteditable]')) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    cycle(event.key === 'ArrowLeft' ? -1 : 1);
+  });
+
+  render();
+</script>
+</body>
+</html>
