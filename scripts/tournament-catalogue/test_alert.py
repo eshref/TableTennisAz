@@ -280,6 +280,9 @@ class BatchAlertPublisher(unittest.TestCase):
         scan = self.scan("recovery-scan.json", previous=self.live, recovery=recovery)
         self.index.write_text(self.index.read_text(encoding="utf-8").replace(
             "BTTC Qoşa Reytinq Turniri #120", "Corrected historical doubles tournament"), encoding="utf-8")
+        detail = BeautifulSoup(event.read_text(encoding="utf-8"), "html.parser")
+        detail.select_one('.duo-id[value="1234"]').decompose()
+        event.write_text(str(detail), encoding="utf-8")
         newer_scan = self.scan("newer-scan.json", previous=self.live)
         self.stage(newer_scan)
         first_publication = published_at + timedelta(minutes=1)
