@@ -113,10 +113,10 @@ class BatchAlertPublisher(unittest.TestCase):
                     "matches": [{"id": match_id}] if bucket == 255 else [],
                 }), encoding="utf-8")
 
-    def stage(self, scan, indexes=None, recovery=None):
+    def stage(self, scan=None, indexes=None, recovery=None):
         output = self.directory / "pages-source"
         output.mkdir(exist_ok=True)
-        arguments = ["--scan", str(scan), "--track-alerts"]
+        arguments = ["--scan", str(scan), "--track-alerts"] if scan else []
         if indexes:
             arguments += ["--indexes", str(indexes)]
         if recovery:
@@ -243,6 +243,134 @@ class BatchAlertPublisher(unittest.TestCase):
                 for directory, match_id in (("singles-index-v1", 91), ("doubles-index-v1", 92)):
                     bucket = self.pages_json(f"{directory}/255.json")
                     self.assertEqual((bucket["refreshedAt"], bucket["matches"]), (updated_refresh, [{"id": match_id}]))
+
+    def test_independent_publications_keep_the_latest_catalogue_and_both_indexes_in_either_order(self):
+        for indexes_first in (False, True):
+            with self.subTest(indexes_first=indexes_first):
+                # arrange
+                self.live.unlink(missing_ok=True)
+                self.set_index(944)
+                self.build(track_alerts=False)
+                self.deploy(self.modified)
+                baseline = self.pages_json("tournaments-v1.json")
+                self.index_set(self.live_indexes, "2026-01-05T01:02:03Z", (81, 82))
+                self.set_index()
+                scan = self.scan("tournament-scan.json", previous=self.live)
+                updated = self.directory / "updated-indexes"
+                updated_refresh = "2026-01-06T04:05:06Z"
+                self.index_set(updated, updated_refresh, (91, 92))
+                older = self.directory / "older-indexes"
+                self.index_set(older, "2026-01-04T01:02:03Z", (71, 72))
+                updates = [(scan, None), (None, updated)]
+                if indexes_first:
+                    updates.reverse()
+
+                # act
+                verified = []
+                deployments = []
+                for tournament_scan, indexes in updates:
+                    self.stage(tournament_scan, indexes)
+                    deployments.append(json.loads((self.directory / "publication.json").read_bytes())["deploy"])
+                    verified.append(self.deploy_staged(self.modified + timedelta(minutes=1)))
+                self.stage(indexes=older)
+                stale = json.loads((self.directory / "publication.json").read_bytes())
+
+                # assert
+                self.assertEqual(deployments, [True, True])
+                for result in verified:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse(stale["deploy"])
+                catalogue = self.pages_json("tournaments-v1.json")
+                self.assertEqual({entry["id"] for entry in catalogue["tournaments"]}, {7, 941, 944, 993})
+                self.assertEqual({event: catalogue["firstListed"][event] for event in baseline["firstListed"]},
+                                 baseline["firstListed"])
+                for directory, match_id in (("singles-index-v1", 91), ("doubles-index-v1", 92)):
+                    bucket = self.pages_json(f"{directory}/255.json")
+                    self.assertEqual((bucket["refreshedAt"], bucket["matches"]), (updated_refresh, [{"id": match_id}]))
+
+    def test_failed_daily_refresh_leaves_both_live_indexes_when_tournaments_change(self):
+        # arrange
+        self.set_index(944)
+        self.build(track_alerts=False)
+        self.deploy(self.modified)
+        original_refresh = "2026-01-05T01:02:03Z"
+        self.index_set(self.live_indexes, original_refresh, (81, 82))
+        (self.live_indexes / "players").write_text("<p>Player directory unavailable</p>", encoding="utf-8")
+        self.set_index()
+        scan = self.scan("tournament-scan.json", previous=self.live)
+        failed_indexes = self.directory / "failed-indexes"
+
+        # act
+        failed = subprocess.run(
+            [sys.executable, str(ROOT.parent / "singles-index/generate.py"), "--source", self.endpoint,
+             str(failed_indexes / "singles-index-v1"), "--doubles-output", str(failed_indexes / "doubles-index-v1")],
+            capture_output=True, text=True, timeout=10,
+        )
+        self.stage(scan)
+        verified = self.deploy_staged(self.modified + timedelta(minutes=1))
+
+        # assert
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("missing page content", failed.stderr)
+        self.assertFalse(failed_indexes.exists())
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        catalogue = self.pages_json("tournaments-v1.json")
+        self.assertIn(944, {entry["id"] for entry in catalogue["tournaments"]})
+        for directory, match_id in (("singles-index-v1", 81), ("doubles-index-v1", 82)):
+            bucket = self.pages_json(f"{directory}/255.json")
+            self.assertEqual((bucket["refreshedAt"], bucket["matches"]), (original_refresh, [{"id": match_id}]))
+
+    def test_index_only_publication_preserves_pending_alert_time_and_expiry(self):
+        for age, eligible in ((timedelta(hours=1), True), (timedelta(hours=25), False)):
+            with self.subTest(age=age):
+                # arrange
+                now = datetime.now(timezone.utc).replace(microsecond=0)
+                first_publication = now - age
+                self.live.unlink(missing_ok=True)
+                self.receipts.unlink(missing_ok=True)
+                self.requests.clear()
+                self.set_index(944)
+                self.build(track_alerts=False)
+                self.deploy(first_publication - timedelta(minutes=1))
+                self.index_set(self.live_indexes, "2026-01-05T01:02:03Z", (81, 82))
+                self.set_index()
+                scan = self.scan("tournament-scan.json", previous=self.live)
+                self.stage(scan)
+                # The tournament job stops after deployment and leaves no Firebase receipt.
+                tournament = self.deploy_staged(first_publication)
+                baseline = self.pages_json("tournaments-v1.json")
+                updated = self.directory / "updated-indexes"
+                self.index_set(updated, "2026-01-06T04:05:06Z", (91, 92))
+
+                # act
+                self.stage(indexes=updated)
+                indexes = self.deploy_staged(now)
+                requests_before_recovery = self.requests.copy()
+                catalogue = self.pages_json("tournaments-v1.json")
+                self.stage()
+                recovered = self.verify_publication("publication.json")
+                sent = self.send()
+
+                # assert
+                for result in (tournament, indexes, recovered, sent):
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(requests_before_recovery, [])
+                published_at = int(first_publication.timestamp()) * 1000
+                self.assertIsNone(baseline["alertPublications"]["944"]["publishedAt"])
+                self.assertEqual(catalogue, {
+                    **baseline,
+                    "alertPublications": {
+                        **baseline["alertPublications"],
+                        "944": {"name": "BTTC Şəxsi Reytinq Turniri", "publishedAt": published_at},
+                    },
+                })
+                if eligible:
+                    self.assertEqual([message["data"] for message in self.requests], [{
+                        "eventId": "944", "name": "BTTC Şəxsi Reytinq Turniri", "publishedAt": str(published_at),
+                    }])
+                    self.assertAlmostEqual(int(self.requests[0]["android"]["ttl"][:-1]), 82800, delta=30)
+                else:
+                    self.assertEqual(self.requests, [])
 
     def test_recovery_restores_only_unresolved_medals_after_a_newer_scan_publishes(self):
         # arrange

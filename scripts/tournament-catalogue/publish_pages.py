@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 from generate import catalogue_tournaments, publish, reconcile_catalogue
-from publish_alerts import read_deployment, read_live_file
+from publish_alerts import PUBLICATIONS, publication_history, read_deployment, read_live_file
 from report_recovery import report
 
 CATALOGUE = "tournaments-v1.json"
@@ -67,10 +67,6 @@ def stage(args):
     }
     if args.previous_metadata:
         publish(args.previous_metadata, live_metadata)
-    if not args.scan:
-        publish(args.metadata, live_metadata)
-        return
-
     source = live_file
     if args.indexes:
         def candidate_file(path):
@@ -81,13 +77,28 @@ def stage(args):
             refreshed = candidate_refresh
             source = candidate_file
 
-    recovery = json.loads(args.recovery.read_bytes()) if args.recovery else None
-    catalogue = reconcile_catalogue(json.loads(args.scan.read_bytes()), previous, recovery, modified, args.track_alerts)
-    if recovery is not None:
-        report(previous, recovery, catalogue)
+    if not args.scan and refreshed == live_metadata["indexesRefreshedAt"]:
+        publish(args.metadata, live_metadata)
+        return
+
+    catalogue = previous
+    if args.scan:
+        recovery = json.loads(args.recovery.read_bytes()) if args.recovery else None
+        catalogue = reconcile_catalogue(
+            json.loads(args.scan.read_bytes()), previous, recovery, modified, args.track_alerts,
+        )
+        if recovery is not None:
+            report(previous, recovery, catalogue)
+    elif PUBLICATIONS in previous:
+        # Preserve first publication before Pages changes the catalogue's Last-Modified.
+        catalogue = {**previous, PUBLICATIONS: publication_history(previous, modified)}
+
     stage_indexes(args.output, source, refreshed)
     output = args.output / CATALOGUE
-    publish(output, catalogue)
+    if catalogue == previous:
+        output.write_bytes(live_body)
+    else:
+        publish(output, catalogue)
 
     publish(args.metadata, {
         "deploy": True,

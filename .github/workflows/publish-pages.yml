@@ -1,0 +1,170 @@
+name: Publish site to GitHub Pages
+on:
+  workflow_call:
+    inputs:
+      scan:
+        description: Verified tournament scan artifact
+        type: string
+      indexes:
+        description: Complete singles and doubles index artifact
+        type: string
+      recovery_snapshot:
+        description: Verified doubles podium snapshot used by the scan
+        type: string
+      send_alerts:
+        type: boolean
+    secrets:
+      FIREBASE_TOURNAMENT_ALERTS_SERVICE_ACCOUNT:
+        required: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: tournament-catalogue-refs/heads/main
+      queue: max
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.base_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+        id: pages
+      - uses: actions/checkout@v4
+        if: inputs.scan != '' || inputs.indexes != ''
+        with:
+          ref: main
+          path: live-site
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/tournament-catalogue/requirements.txt
+      - uses: actions/download-artifact@v4
+        if: inputs.scan != ''
+        with:
+          name: ${{ inputs.scan }}
+          path: ${{ runner.temp }}/catalogue-scan
+      - uses: actions/download-artifact@v4
+        if: inputs.indexes != ''
+        with:
+          name: ${{ inputs.indexes }}
+          path: ${{ runner.temp }}/head-to-head-indexes
+      - name: Combine the verified update with the latest live Pages data
+        id: stage
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.base_url }}
+          SCAN_ARTIFACT: ${{ inputs.scan }}
+          INDEX_ARTIFACT: ${{ inputs.indexes }}
+          ALERTS_ENABLED: ${{ inputs.send_alerts }}
+          RECOVERY_SNAPSHOT: ${{ inputs.recovery_snapshot }}
+        run: |
+          options=()
+          if [[ -n "$SCAN_ARTIFACT" || -n "$INDEX_ARTIFACT" ]]; then cp -a live-site/docs pages-source; fi
+          if [[ -n "$SCAN_ARTIFACT" ]]; then
+            options+=(--scan "$RUNNER_TEMP/catalogue-scan/tournament-scan.json")
+            if [[ -n "$RECOVERY_SNAPSHOT" ]]; then options+=(--recovery "$RECOVERY_SNAPSHOT"); fi
+          fi
+          if [[ -n "$INDEX_ARTIFACT" ]]; then
+            options+=(--indexes "$RUNNER_TEMP/head-to-head-indexes")
+          fi
+          if [[ "$ALERTS_ENABLED" == true ]]; then options+=(--track-alerts); fi
+          python scripts/tournament-catalogue/publish_pages.py stage --pages "$PAGE_URL" --output pages-source \
+            --metadata "$RUNNER_TEMP/publication.json" --previous-metadata "$RUNNER_TEMP/previous-publication.json" \
+            "${options[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '"deploy=\(.deploy)"' "$RUNNER_TEMP/publication.json" >> "$GITHUB_OUTPUT"
+      - uses: actions/jekyll-build-pages@v1
+        if: steps.stage.outputs.deploy == 'true'
+        with:
+          source: ./pages-source
+          destination: ./_site
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.stage.outputs.deploy == 'true'
+        with:
+          name: github-pages-${{ github.run_attempt }}
+      - uses: actions/deploy-pages@v4
+        id: deploy
+        if: steps.stage.outputs.deploy == 'true'
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Verify the live catalogue and both index refresh dates
+        id: verify
+        if: ${{ !cancelled() }}
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.base_url }}
+          PUBLICATION_SUCCEEDED: >-
+            ${{ steps.stage.outcome == 'success' &&
+                (steps.stage.outputs.deploy == 'false' || steps.deploy.outcome == 'success') }}
+        run: |
+          metadata="$RUNNER_TEMP/publication.json"
+          if [[ "$PUBLICATION_SUCCEEDED" != true ]]; then
+            metadata="$RUNNER_TEMP/previous-publication.json"
+            if [[ ! -f "$metadata" ]]; then exit 0; fi
+          fi
+          python scripts/tournament-catalogue/publish_pages.py verify --pages "$PAGE_URL" \
+            --metadata "$metadata" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '"sha256=\(.catalogueSha256)"' "$metadata" >> "$GITHUB_OUTPUT"
+      - name: Load the latest Firebase receipts
+        id: receipts
+        if: ${{ !cancelled() && steps.verify.outputs.sha256 != '' && inputs.send_alerts }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifact=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" | \
+            jq -sr --arg repository "$GITHUB_REPOSITORY_ID" '
+              [.[].artifacts[] | select(.expired == false and (.name | startswith("tournament-alert-receipts-")))
+                | select(.workflow_run.head_branch == "main" and (.workflow_run.head_repository_id | tostring) == $repository)]
+              | max_by(.id) | .id // empty')
+          if [[ -n "$artifact" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/receipts.zip"
+            unzip -p "$RUNNER_TEMP/receipts.zip" tournament-alert-receipts.json > "$RUNNER_TEMP/previous-receipts.json"
+          fi
+      - uses: google-github-actions/auth@v3
+        id: firebase
+        if: ${{ !cancelled() && steps.receipts.outcome == 'success' }}
+        with:
+          credentials_json: ${{ secrets.FIREBASE_TOURNAMENT_ALERTS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/firebase.messaging
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Send pending alerts from the verified live catalogue
+        id: send
+        if: ${{ !cancelled() && steps.firebase.outcome == 'success' }}
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.base_url }}
+          CATALOGUE_SHA256: ${{ steps.verify.outputs.sha256 }}
+          FIREBASE_PROJECT: ${{ steps.firebase.outputs.project_id }}
+          FCM_ACCESS_TOKEN: ${{ steps.firebase.outputs.access_token }}
+        run: |
+          python scripts/tournament-catalogue/publish_alerts.py --catalogue "${PAGE_URL%/}/tournaments-v1.json" \
+            --sha256 "$CATALOGUE_SHA256" --receipts "$RUNNER_TEMP/previous-receipts.json" \
+            --accepted "$RUNNER_TEMP/tournament-alert-receipts.json" --project "$FIREBASE_PROJECT"
+      - name: Record time through live verification and alert sending
+        if: success() && inputs.scan != '' && steps.stage.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" --jq .run_started_at)
+          elapsed=$(( $(date +%s) - $(date -d "$started" +%s) ))
+          printf 'Workflow start through live verification and any enabled alert sending took %dm %02ds. Target is 12m.\n' \
+            "$(( elapsed / 60 ))" "$(( elapsed % 60 ))" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.send.outcome == 'success' || steps.send.outcome == 'failure') }}
+        with:
+          name: tournament-alert-receipts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tournament-alert-receipts.json
+          if-no-files-found: ignore
+          retention-days: 2
