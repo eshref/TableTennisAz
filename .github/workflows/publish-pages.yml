@@ -8,8 +8,9 @@ on:
       indexes:
         description: Complete singles and doubles index artifact
         type: string
-      recover_doubles_podiums:
-        type: boolean
+      recovery_snapshot:
+        description: Verified doubles podium snapshot used by the scan
+        type: string
       send_alerts:
         type: boolean
     secrets:
@@ -19,9 +20,6 @@ on:
 defaults:
   run:
     shell: bash
-
-env:
-  RECOVERY_SNAPSHOT: scripts/tournament-catalogue/recovery/doubles-podiums-45130487896.json
 
 jobs:
   publish:
@@ -71,18 +69,18 @@ jobs:
           SCAN_ARTIFACT: ${{ inputs.scan }}
           INDEX_ARTIFACT: ${{ inputs.indexes }}
           ALERTS_ENABLED: ${{ inputs.send_alerts }}
-          RECOVER_DOUBLES_PODIUMS: ${{ inputs.recover_doubles_podiums }}
+          RECOVERY_SNAPSHOT: ${{ inputs.recovery_snapshot }}
         run: |
           options=()
           if [[ -n "$SCAN_ARTIFACT" || -n "$INDEX_ARTIFACT" ]]; then cp -a live-site/docs pages-source; fi
           if [[ -n "$SCAN_ARTIFACT" ]]; then
             options+=(--scan "$RUNNER_TEMP/catalogue-scan/tournament-scan.json")
+            if [[ -n "$RECOVERY_SNAPSHOT" ]]; then options+=(--recovery "$RECOVERY_SNAPSHOT"); fi
           fi
           if [[ -n "$INDEX_ARTIFACT" ]]; then
             options+=(--indexes "$RUNNER_TEMP/head-to-head-indexes")
           fi
           if [[ "$ALERTS_ENABLED" == true ]]; then options+=(--track-alerts); fi
-          if [[ "$RECOVER_DOUBLES_PODIUMS" == true ]]; then options+=(--recovery "$RECOVERY_SNAPSHOT"); fi
           python scripts/tournament-catalogue/publish_pages.py stage --pages "$PAGE_URL" --output pages-source \
             --metadata "$RUNNER_TEMP/publication.json" --previous-metadata "$RUNNER_TEMP/previous-publication.json" \
             "${options[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

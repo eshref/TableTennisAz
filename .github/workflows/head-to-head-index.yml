@@ -40,6 +40,7 @@ jobs:
         id: pages
       - name: Rehearse an index-only Pages build against the live catalogue
         if: github.ref != 'refs/heads/main'
+        id: stage
         env:
           PAGE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
@@ -48,8 +49,9 @@ jobs:
           python scripts/tournament-catalogue/publish_pages.py stage --pages "$PAGE_URL" --output pages-source \
             --indexes "$RUNNER_TEMP/head-to-head-indexes" --metadata "$RUNNER_TEMP/publication.json"
           cat "$RUNNER_TEMP/publication.json" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"deploy=\(.deploy)"' "$RUNNER_TEMP/publication.json" >> "$GITHUB_OUTPUT"
       - uses: actions/jekyll-build-pages@v1
-        if: github.ref != 'refs/heads/main'
+        if: steps.stage.outputs.deploy == 'true'
         with:
           source: ./pages-source
           destination: ./_site

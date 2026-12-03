@@ -56,6 +56,7 @@ jobs:
     timeout-minutes: 120
     outputs:
       artifact: ${{ steps.scan.outputs.artifact }}
+      recovery_snapshot: ${{ steps.scan.outputs.recovery_snapshot }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,7 +77,10 @@ jobs:
             "${PAGE_URL%/}/tournaments-v1.json?scan=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             -o "$RUNNER_TEMP/previous-catalogue.json"
           recovery=()
-          if [[ "$RECOVER_DOUBLES_PODIUMS" == true ]]; then recovery+=(--recovery "$RECOVERY_SNAPSHOT"); fi
+          if [[ "$RECOVER_DOUBLES_PODIUMS" == true ]]; then
+            recovery+=(--recovery "$RECOVERY_SNAPSHOT")
+            echo "recovery_snapshot=$RECOVERY_SNAPSHOT" >> "$GITHUB_OUTPUT"
+          fi
           python scripts/tournament-catalogue/generate.py --previous "$RUNNER_TEMP/previous-catalogue.json" \
             --observations-only "${recovery[@]}" "$RUNNER_TEMP/tournament-scan.json"
           echo "artifact=tournament-scan-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
@@ -119,7 +123,7 @@ jobs:
     uses: ./.github/workflows/publish-pages.yml
     with:
       scan: ${{ needs.scan.result == 'success' && needs.scan.outputs.artifact || '' }}
-      recover_doubles_podiums: ${{ inputs.recover_doubles_podiums == true }}
+      recovery_snapshot: ${{ needs.scan.outputs.recovery_snapshot }}
       send_alerts: ${{ vars.TOURNAMENT_ALERTS_ENABLED == 'true' }}
     secrets:
       FIREBASE_TOURNAMENT_ALERTS_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_TOURNAMENT_ALERTS_SERVICE_ACCOUNT }}
