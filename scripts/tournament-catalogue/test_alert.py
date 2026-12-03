@@ -12,6 +12,8 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import time
 import unittest
+from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 from bs4 import BeautifulSoup
 from test_catalogue import ROOT, generate, podium_ids
@@ -28,6 +30,7 @@ class BatchAlertPublisher(unittest.TestCase):
         self.receipts = self.directory / "receipts.json"
         self.catalogue = self.directory / "candidate.json"
         self.live = self.directory / "live.json"
+        self.live_indexes = self.directory / "live-indexes"
         self.requests = []
         self.rejected = set()
         self.modified = datetime.now(timezone.utc).replace(microsecond=0)
@@ -35,13 +38,15 @@ class BatchAlertPublisher(unittest.TestCase):
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
-                if not fixture.live.exists():
+                path = urlsplit(self.path).path.lstrip("/")
+                file = fixture.live if path == "tournaments-v1.json" else fixture.live_indexes / path
+                if not file.is_file():
                     self.send_error(503)
                     return
                 self.send_response(200)
                 self.send_header("Last-Modified", format_datetime(fixture.modified, usegmt=True))
                 self.end_headers()
-                self.wfile.write(fixture.live.read_bytes())
+                self.wfile.write(file.read_bytes())
 
             def do_POST(self):
                 message = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["message"]
@@ -98,7 +103,148 @@ class BatchAlertPublisher(unittest.TestCase):
             accepted.replace(self.receipts)
         return result
 
-    def test_recovery_restores_only_unresolved_medals_and_alerts_only_on_new_results(self):
+    def index_set(self, output, refreshed_at, match_ids):
+        for directory, match_id in zip(("singles-index-v1", "doubles-index-v1"), match_ids):
+            for bucket in range(256):
+                path = output / directory / f"{bucket}.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({
+                    "schema": 1, "bucket": bucket, "refreshedAt": refreshed_at,
+                    "matches": [{"id": match_id}] if bucket == 255 else [],
+                }), encoding="utf-8")
+
+    def stage(self, scan, indexes=None, recovery=None):
+        output = self.directory / "pages-source"
+        output.mkdir(exist_ok=True)
+        arguments = ["--scan", str(scan), "--track-alerts"]
+        if indexes:
+            arguments += ["--indexes", str(indexes)]
+        if recovery:
+            arguments += ["--recovery", str(recovery)]
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "publish_pages.py"), "stage",
+             "--pages", self.endpoint, "--output", str(output),
+             "--metadata", str(self.directory / "publication.json"),
+             "--previous-metadata", str(self.directory / "previous-publication.json"), *arguments],
+            capture_output=True, text=True, timeout=30,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(result.stderr)
+        return result.stdout
+
+    def scan(self, name, *, previous, recovery=None):
+        output = self.directory / name
+        options = ["--observations-only"]
+        if recovery:
+            options += ["--recovery", str(recovery)]
+        result = generate(self.fixtures, output, previous=previous, options=options)
+        if result.returncode != 0:
+            raise RuntimeError(result.stderr)
+        return output
+
+    def deploy_staged(self, modified):
+        source = self.directory / "pages-source"
+        self.catalogue.write_bytes((source / "tournaments-v1.json").read_bytes())
+        for directory in ("singles-index-v1", "doubles-index-v1"):
+            copytree(source / directory, self.live_indexes / directory, dirs_exist_ok=True)
+        self.deploy(modified)
+        return self.verify_publication("publication.json")
+
+    def verify_publication(self, file):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "publish_pages.py"), "verify",
+             "--pages", self.endpoint, "--metadata", str(self.directory / file),
+             "--wait", "0"],
+            capture_output=True, text=True, timeout=10,
+        )
+
+    def pages_json(self, path):
+        with urlopen(f"{self.endpoint}/{path}", timeout=5) as response:
+            return json.load(response)
+
+    def test_manual_scan_publishes_from_legacy_pages_and_sends_after_live_verification(self):
+        # arrange
+        self.set_index(944)
+        self.build(track_alerts=False)
+        self.deploy(self.modified - timedelta(minutes=5))
+        baseline = self.pages_json("tournaments-v1.json")
+        original_refresh = "2026-01-05T01:02:03Z"
+        self.index_set(self.live_indexes, original_refresh, (81, 82))
+        self.set_index()
+        self.index.write_text(self.index.read_text(encoding="utf-8").replace(
+            "BTTC Qoşa Reytinq Turniri #120", "Corrected historical doubles tournament"), encoding="utf-8")
+
+        # act
+        manual = self.scan("manual.json", previous=self.live)
+        self.stage(manual)
+        verified = self.deploy_staged(self.modified)
+        sent = self.send()
+
+        # assert
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertEqual(sent.returncode, 0, sent.stderr)
+        catalogue = self.pages_json("tournaments-v1.json")
+        names = {entry["id"]: entry["name"] for entry in catalogue["tournaments"]}
+        self.assertEqual(names[941], "Corrected historical doubles tournament")
+        self.assertEqual(names[944], "BTTC Şəxsi Reytinq Turniri")
+        self.assertEqual({event: catalogue["firstListed"][event] for event in baseline["firstListed"]},
+                         baseline["firstListed"])
+        for directory, match_id in (("singles-index-v1", 81), ("doubles-index-v1", 82)):
+            bucket = self.pages_json(f"{directory}/255.json")
+            self.assertEqual((bucket["refreshedAt"], bucket["matches"]), (original_refresh, [{"id": match_id}]))
+        self.assertEqual([message["data"] for message in self.requests], [{
+            "eventId": "944", "name": "BTTC Şəxsi Reytinq Turniri",
+            "publishedAt": str(int(self.modified.timestamp()) * 1000),
+        }])
+
+    def test_overlapping_publications_preserve_current_results_indexes_and_alert_receipts(self):
+        for scheduled_first in (False, True):
+            with self.subTest(scheduled_first=scheduled_first):
+                # arrange
+                self.live.unlink(missing_ok=True)
+                self.set_index(941, 944)
+                self.build(track_alerts=False)
+                self.deploy(self.modified - timedelta(minutes=10))
+                self.index_set(self.live_indexes, "2026-01-05T01:02:03Z", (81, 82))
+                self.receipts.unlink(missing_ok=True)
+                self.requests.clear()
+
+                self.set_index(944)
+                scheduled = self.scan("scheduled.json", previous=self.live)
+                self.set_index(941)
+                manual = self.scan("manual.json", previous=self.live)
+                updated = self.directory / "updated-indexes"
+                updated_refresh = "2026-01-06T04:05:06Z"
+                self.index_set(updated, updated_refresh, (91, 92))
+                older = self.directory / "older-indexes"
+                self.index_set(older, "2026-01-04T01:02:03Z", (71, 72))
+                publications = [(scheduled, updated), (manual, None)]
+                if not scheduled_first:
+                    publications.reverse()
+
+                # act
+                results = []
+                for scan, indexes in publications:
+                    self.stage(scan, indexes)
+                    results += [self.deploy_staged(self.modified + timedelta(minutes=1)), self.send()]
+                self.stage(scheduled, older)
+                results += [self.deploy_staged(self.modified + timedelta(minutes=1)), self.send()]
+
+                # assert
+                for result in results:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                catalogue = self.pages_json("tournaments-v1.json")
+                self.assertEqual({entry["id"] for entry in catalogue["tournaments"]}, {7, 944, 993})
+                self.assertLess(catalogue["firstListed"]["941"], catalogue["firstListed"]["944"])
+                self.assertIn("944", catalogue["alertPublications"])
+                self.assertEqual("941" in catalogue["alertPublications"], scheduled_first)
+                self.assertCountEqual([message["data"]["eventId"] for message in self.requests],
+                                      ["941", "944"] if scheduled_first else ["944"])
+                for directory, match_id in (("singles-index-v1", 91), ("doubles-index-v1", 92)):
+                    bucket = self.pages_json(f"{directory}/255.json")
+                    self.assertEqual((bucket["refreshedAt"], bucket["matches"]), (updated_refresh, [{"id": match_id}]))
+
+    def test_recovery_restores_only_unresolved_medals_after_a_newer_scan_publishes(self):
         # arrange
         self.build(track_alerts=False)
         recovery = self.directory / "recovery.json"
@@ -114,8 +260,7 @@ class BatchAlertPublisher(unittest.TestCase):
         self.build()
         self.deploy(published_at)
         baseline = json.loads(self.live.read_bytes())
-        affected = self.directory / "affected.json"
-        affected.write_bytes(self.live.read_bytes())
+        self.index_set(self.live_indexes, "2026-01-05T01:02:03Z", (81, 82))
 
         self.set_index(993)
         event = self.fixtures / "events/941.html"
@@ -132,30 +277,39 @@ class BatchAlertPublisher(unittest.TestCase):
         (self.fixtures / "api/getDuoInfo-883.json").write_text(json.dumps({
             "player1Id": 144, "player2Id": 457, "resultsUrl": "/matches/results/duo/883",
         }), encoding="utf-8")
+        scan = self.scan("recovery-scan.json", previous=self.live, recovery=recovery)
+        self.index.write_text(self.index.read_text(encoding="utf-8").replace(
+            "BTTC Qoşa Reytinq Turniri #120", "Corrected historical doubles tournament"), encoding="utf-8")
+        detail = BeautifulSoup(event.read_text(encoding="utf-8"), "html.parser")
+        detail.select_one('.duo-id[value="1234"]').decompose()
+        event.write_text(str(detail), encoding="utf-8")
+        newer_scan = self.scan("newer-scan.json", previous=self.live)
+        self.stage(newer_scan)
+        first_publication = published_at + timedelta(minutes=1)
+        self.deploy_staged(first_publication)
 
         # act
-        self.build(recovery=recovery)
-        self.deploy(published_at + timedelta(minutes=1))
-        report = subprocess.run(
-            [sys.executable, str(ROOT / "report_recovery.py"), str(affected), str(recovery), str(self.live)],
-            capture_output=True, text=True, timeout=10,
-        )
+        report = self.stage(scan, recovery=recovery)
+        verified = self.deploy_staged(first_publication + timedelta(minutes=1))
         result = self.send()
 
         # assert
+        self.assertEqual(verified.returncode, 0, verified.stderr)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(podium_ids(self.live, 941), {"gold": [40, 1118], "bronze": [457, 144]})
         catalogue = json.loads(self.live.read_bytes())
-        self.assertEqual({entry["id"] for entry in catalogue["tournaments"]}, {7, 941, 944})
+        names = {entry["id"]: entry["name"] for entry in catalogue["tournaments"]}
+        self.assertEqual(set(names), {7, 941, 944})
+        self.assertEqual(names[941], "Corrected historical doubles tournament")
         self.assertNotIn("993", catalogue["firstListed"])
         self.assertEqual({key: catalogue["firstListed"][key] for key in baseline["firstListed"]},
                          baseline["firstListed"])
         self.assertEqual({key: catalogue["alertPublications"][key] for key in baseline["alertPublications"]},
                          baseline["alertPublications"])
         self.assertEqual([message["data"]["eventId"] for message in self.requests], ["944"])
-        self.assertEqual(report.returncode, 0, report.stderr)
-        self.assertIn("Withheld after a confirmed pair change — 1", report.stdout)
-        self.assertIn("Tournament 941 medalist IDs — gold 40/1118, bronze 144/457", report.stdout)
+        self.assertEqual(self.requests[0]["data"]["publishedAt"], str(int(first_publication.timestamp()) * 1000))
+        self.assertIn("Withheld after a confirmed pair change — 1", report)
+        self.assertIn("Tournament 941 medalist IDs — gold 40/1118, bronze 144/457", report)
 
     def test_rollout_and_late_verification_survive_deployment_interruption_and_partial_firebase_failure(self):
         # arrange
@@ -240,14 +394,21 @@ class BatchAlertPublisher(unittest.TestCase):
         self.set_index(941)
         self.build()
         self.deploy(first_publication)
+        self.index_set(self.live_indexes, "2026-01-05T01:02:03Z", (81, 82))
         self.set_index()
-        self.build()
+        pending = self.scan("unpublished-scan.json", previous=self.live)
+        self.stage(pending)
+        prior = json.loads((self.directory / "previous-publication.json").read_bytes())
 
         # act
-        fallback = self.send(check_digest=False)
+        unverified = self.verify_publication("publication.json")
+        verified = self.verify_publication("previous-publication.json")
+        sent = self.send(check_digest=False, options=("--sha256", prior["catalogueSha256"]))
 
         # assert
-        self.assertEqual(fallback.returncode, 0, fallback.stderr)
+        self.assertIn("does not match this run's build", unverified.stderr)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertEqual(sent.returncode, 0, sent.stderr)
         self.assertEqual([message["data"]["eventId"] for message in self.requests], ["944"])
 
     def test_pending_sends_expire_from_first_publication_even_after_a_new_deployment(self):

@@ -32,8 +32,12 @@ received messages by tournament ID on the device so a send retry produces at
 most one alert.
 
 The live catalogue carries first-publication history, using the deployment's
-`Last-Modified` time for new entries. The workflow keeps Firebase acceptance
-receipts in Actions artifacts for two days, covering the delivery window.
+`Last-Modified` time for new entries. Before a subsequent deployment, the
+publication job copies that time into the catalogue for each previously live
+entry, including pending sends. The job verifies the live catalogue digest
+before sending alerts and serializes sending with other Pages publications so
+they use the latest Firebase acceptance receipts. The workflow keeps receipts
+in Actions artifacts for two days, covering the delivery window.
 Batch sending is enabled by the `TOURNAMENT_ALERTS_ENABLED` repository variable
 and uses the `FIREBASE_TOURNAMENT_ALERTS_SERVICE_ACCOUNT` secret.
 

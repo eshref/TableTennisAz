@@ -12,6 +12,12 @@ successful source refresh in Üz-üzə. The completed list and **Qələbə sayı
 cover the published history as of that refresh. Newly published results and
 corrections appear after the next successful refresh.
 
+The scheduled tournament workflow builds the two indexes together. The shared
+Pages publication job selects the latest complete pair, and manual tournament
+scans copy the current pair from live Pages. Failed refreshes carry forward
+both live indexes. Every bucket keeps its source refresh timestamp when the
+site is redeployed.
+
 When Android cannot fetch the index, show the latest completed result saved for
 the same matchup with its original source refresh date. If there is no saved
 result for that matchup, show **Axtarış tamamlanmadı** and **Yenidən cəhd et**.

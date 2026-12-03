@@ -25,9 +25,12 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: tournament-catalogue-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref || github.run_id }}
-  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+
+env:
+  RECOVERY_SNAPSHOT: scripts/tournament-catalogue/recovery/doubles-podiums-45130487896.json
 
 jobs:
   fixtures:
@@ -43,14 +46,12 @@ jobs:
       - run: python -m unittest discover -s scripts/tournament-catalogue -v
       - run: python -m unittest discover -s scripts/singles-index -v
 
-  build:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    needs: fixtures
+  scan:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     outputs:
-      catalogue_sha256: ${{ steps.catalogue-digest.outputs.sha256 }}
-      previous_catalogue_sha256: ${{ steps.catalogue-digest.outputs.previous_sha256 }}
+      artifact: ${{ steps.scan.outputs.artifact }}
       page_url: ${{ steps.pages.outputs.base_url }}
     steps:
       - uses: actions/checkout@v4
@@ -61,145 +62,199 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -r scripts/tournament-catalogue/requirements.txt -r scripts/singles-index/requirements.txt
-      - name: Generate the catalogue for the existing site
+      - run: python -m pip install -r scripts/tournament-catalogue/requirements.txt
+      - name: Scan and verify the full Results index
+        id: scan
         env:
-          CATALOGUE_URL: ${{ steps.pages.outputs.base_url }}/tournaments-v1.json
+          PAGE_URL: ${{ steps.pages.outputs.base_url }}
+          RECOVER_DOUBLES_PODIUMS: ${{ inputs.recover_doubles_podiums }}
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 30 --header 'Cache-Control: no-cache' \
+            "${PAGE_URL%/}/tournaments-v1.json?scan=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            -o "$RUNNER_TEMP/previous-catalogue.json"
+          recovery=()
+          if [[ "$RECOVER_DOUBLES_PODIUMS" == true ]]; then recovery+=(--recovery "$RECOVERY_SNAPSHOT"); fi
+          python scripts/tournament-catalogue/generate.py --previous "$RUNNER_TEMP/previous-catalogue.json" \
+            --observations-only "${recovery[@]}" "$RUNNER_TEMP/tournament-scan.json"
+          echo "artifact=tournament-scan-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.scan.outputs.artifact }}
+          path: ${{ runner.temp }}/tournament-scan.json
+          retention-days: 7
+      - name: Rehearse the Pages build from the live site
+        if: github.ref != 'refs/heads/main'
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.base_url }}
           ALERTS_ENABLED: ${{ vars.TOURNAMENT_ALERTS_ENABLED }}
           RECOVER_DOUBLES_PODIUMS: ${{ inputs.recover_doubles_podiums }}
         run: |
-          curl --fail --silent --show-error --retry 3 --max-time 30 \
-            --header 'Cache-Control: no-cache' \
-            --dump-header "$RUNNER_TEMP/previous-catalogue.headers" \
-            "$CATALOGUE_URL?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$RUNNER_TEMP/previous-catalogue.json"
-          modified=$(awk 'tolower($1) == "last-modified:" {sub(/^[^:]*: */, ""); sub(/\r$/, ""); value=$0} END {print value}' \
-            "$RUNNER_TEMP/previous-catalogue.headers")
-          alerts=()
-          if [[ "$ALERTS_ENABLED" == true ]]; then alerts+=(--track-alerts); fi
-          recovery=()
-          if [[ "$RECOVER_DOUBLES_PODIUMS" == true ]]; then
-            snapshot=scripts/tournament-catalogue/recovery/doubles-podiums-45130487896.json
-            recovery+=(--recovery "$snapshot")
-          fi
           cp -a docs pages-source
-          python scripts/tournament-catalogue/generate.py --previous "$RUNNER_TEMP/previous-catalogue.json" \
-            --previous-modified "$modified" "${alerts[@]}" "${recovery[@]}" pages-source/tournaments-v1.json
-          if [[ "$RECOVER_DOUBLES_PODIUMS" == true ]]; then
-            python scripts/tournament-catalogue/report_recovery.py "$RUNNER_TEMP/previous-catalogue.json" \
-              "$snapshot" pages-source/tournaments-v1.json >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Choose the daily head-to-head refresh date
-        id: head-to-head
-        run: date -u '+date=%F' >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
-        id: head-to-head-cache
-        with:
-          path: ${{ runner.temp }}/head-to-head-indexes
-          key: head-to-head-indexes-${{ hashFiles('scripts/singles-index/generate.py', 'scripts/singles-index/requirements.txt') }}-${{ steps.head-to-head.outputs.date }}
-          restore-keys: head-to-head-indexes-${{ hashFiles('scripts/singles-index/generate.py', 'scripts/singles-index/requirements.txt') }}-
-      - name: Generate the complete head-to-head indexes
-        id: refresh-head-to-head
-        if: steps.head-to-head-cache.outputs.cache-hit != 'true'
-        run: |
-          indexes="$RUNNER_TEMP/head-to-head-indexes"
-          refreshed=$(mktemp -d "$RUNNER_TEMP/head-to-head-refresh.XXXXXX")
-          if python scripts/singles-index/generate.py "$refreshed/singles-index-v1" \
-            --doubles-output "$refreshed/doubles-index-v1"; then
-            mkdir -p "$indexes"
-            cp -a "$refreshed/." "$indexes/"
-            echo 'refreshed=true' >> "$GITHUB_OUTPUT"
-          elif [[ -d "$indexes/singles-index-v1" && -d "$indexes/doubles-index-v1" ]]; then
-            echo '::warning::The head-to-head refresh failed. Publishing the last successful indexes.'
-          else
-            exit 1
-          fi
-      - uses: actions/cache/save@v4
-        if: steps.refresh-head-to-head.outputs.refreshed == 'true'
-        with:
-          path: ${{ runner.temp }}/head-to-head-indexes
-          key: ${{ steps.head-to-head-cache.outputs.cache-primary-key }}
-      - name: Include the head-to-head indexes in Pages
-        run: cp -a "$RUNNER_TEMP/head-to-head-indexes/." pages-source/
+          options=()
+          if [[ "$ALERTS_ENABLED" == true ]]; then options+=(--track-alerts); fi
+          if [[ "$RECOVER_DOUBLES_PODIUMS" == true ]]; then options+=(--recovery "$RECOVERY_SNAPSHOT"); fi
+          python scripts/tournament-catalogue/publish_pages.py stage --pages "$PAGE_URL" --output pages-source \
+            --scan "$RUNNER_TEMP/tournament-scan.json" --metadata "$RUNNER_TEMP/publication.json" "${options[@]}"
       - uses: actions/jekyll-build-pages@v1
+        if: github.ref != 'refs/heads/main'
         with:
           source: ./pages-source
           destination: ./_site
-      - name: Record the catalogue being deployed
-        id: catalogue-digest
+
+  refresh-indexes:
+    if: github.event_name == 'schedule'
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      artifact: ${{ steps.index-artifact.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Choose the daily head-to-head refresh date
+        id: date
+        run: date -u '+date=%F' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: ${{ runner.temp }}/head-to-head-indexes
+          key: head-to-head-indexes-${{ hashFiles('scripts/singles-index/generate.py', 'scripts/singles-index/requirements.txt') }}-${{ steps.date.outputs.date }}
+      - name: Generate the complete head-to-head indexes
+        id: refresh
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          sha256sum _site/tournaments-v1.json | awk '{print "sha256=" $1}' >> "$GITHUB_OUTPUT"
-          sha256sum "$RUNNER_TEMP/previous-catalogue.json" | awk '{print "previous_sha256=" $1}' >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-pages-artifact@v3
+          python -m pip install -r scripts/singles-index/requirements.txt
+          indexes="$RUNNER_TEMP/head-to-head-indexes"
+          if python scripts/singles-index/generate.py "$indexes/singles-index-v1" \
+            --doubles-output "$indexes/doubles-index-v1"; then
+            echo 'refreshed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::warning::The head-to-head refresh failed. The publication will use both live indexes.'
+          fi
+      - uses: actions/cache/save@v4
+        if: steps.refresh.outputs.refreshed == 'true'
+        with:
+          path: ${{ runner.temp }}/head-to-head-indexes
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Name the verified index artifact
+        id: index-artifact
+        if: steps.cache.outputs.cache-hit == 'true' || steps.refresh.outputs.refreshed == 'true'
+        run: echo "name=head-to-head-indexes-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.index-artifact.outputs.name != ''
+        with:
+          name: ${{ steps.index-artifact.outputs.name }}
+          path: ${{ runner.temp }}/head-to-head-indexes
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
-    needs: build
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      needs.fixtures.result == 'success' &&
+      (needs.scan.result == 'success' || vars.TOURNAMENT_ALERTS_ENABLED == 'true')
+    needs: [fixtures, scan, refresh-indexes]
     runs-on: ubuntu-latest
+    concurrency:
+      group: tournament-catalogue-refs/heads/main
+      queue: max
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ needs.build.outputs.page_url }}
-    steps:
-      - name: Check that publication history has not advanced since the build
-        id: catalogue
-        env:
-          PAGE_URL: ${{ needs.build.outputs.page_url }}
-          PREVIOUS_SHA256: ${{ needs.build.outputs.previous_catalogue_sha256 }}
-          CANDIDATE_SHA256: ${{ needs.build.outputs.catalogue_sha256 }}
-        run: |
-          curl --fail --silent --show-error --retry 3 --max-time 30 --header 'Cache-Control: no-cache' \
-            "${PAGE_URL%/}/tournaments-v1.json?publish=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$RUNNER_TEMP/live.json"
-          live_sha256=$(sha256sum "$RUNNER_TEMP/live.json" | awk '{print $1}')
-          if [[ "$live_sha256" == "$PREVIOUS_SHA256" ]]; then
-            echo 'deploy=true' >> "$GITHUB_OUTPUT"
-          elif [[ "$live_sha256" != "$CANDIDATE_SHA256" ]]; then
-            echo 'The live catalogue has advanced. Build a new catalogue before deploying.' >&2
-            exit 1
-          fi
-      - uses: actions/deploy-pages@v4
-        if: steps.catalogue.outputs.deploy == 'true'
-      - uses: actions/checkout@v4
-        if: inputs.recover_doubles_podiums
-        with:
-          persist-credentials: false
-      - name: Verify Pages serves the reviewed recovery catalogue
-        if: inputs.recover_doubles_podiums
-        env:
-          PAGE_URL: ${{ needs.build.outputs.page_url }}
-          CANDIDATE_SHA256: ${{ needs.build.outputs.catalogue_sha256 }}
-          PYTHONPATH: scripts/tournament-catalogue
-        run: |
-          python3 - <<'PY'
-          import os
-          from publish_alerts import read_deployment
-
-          digest = os.environ["CANDIDATE_SHA256"]
-          catalogue_url = os.environ["PAGE_URL"].rstrip("/") + "/tournaments-v1.json"
-          read_deployment(catalogue_url, digest, wait=120)
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write(f"Verified the live recovery catalogue SHA-256 `{digest}`.\n")
-          PY
-
-  firebase-alerts:
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.TOURNAMENT_ALERTS_ENABLED == 'true' }}
-    needs: [build, publish]
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
+      url: ${{ steps.pages.outputs.base_url }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/configure-pages@v5
         id: pages
+      - uses: actions/checkout@v4
+        if: needs.scan.result == 'success'
+        with:
+          ref: main
+          path: live-site
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/tournament-catalogue/requirements.txt
+      - uses: actions/download-artifact@v4
+        if: needs.scan.result == 'success'
+        with:
+          name: ${{ needs.scan.outputs.artifact }}
+          path: ${{ runner.temp }}/catalogue-scan
+      - uses: actions/download-artifact@v4
+        if: needs.refresh-indexes.result == 'success' && needs.refresh-indexes.outputs.artifact != ''
+        with:
+          name: ${{ needs.refresh-indexes.outputs.artifact }}
+          path: ${{ runner.temp }}/head-to-head-indexes
+      - name: Combine the verified scan with the latest live Pages data
+        id: stage
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.base_url }}
+          ALERTS_ENABLED: ${{ vars.TOURNAMENT_ALERTS_ENABLED }}
+          RECOVER_DOUBLES_PODIUMS: ${{ inputs.recover_doubles_podiums }}
+        run: |
+          options=()
+          if [[ -f "$RUNNER_TEMP/catalogue-scan/tournament-scan.json" ]]; then
+            cp -a live-site/docs pages-source
+            options+=(--scan "$RUNNER_TEMP/catalogue-scan/tournament-scan.json")
+          fi
+          if [[ -d "$RUNNER_TEMP/head-to-head-indexes" ]]; then
+            options+=(--indexes "$RUNNER_TEMP/head-to-head-indexes")
+          fi
+          if [[ "$ALERTS_ENABLED" == true ]]; then options+=(--track-alerts); fi
+          if [[ "$RECOVER_DOUBLES_PODIUMS" == true ]]; then options+=(--recovery "$RECOVERY_SNAPSHOT"); fi
+          python scripts/tournament-catalogue/publish_pages.py stage --pages "$PAGE_URL" --output pages-source \
+            --metadata "$RUNNER_TEMP/publication.json" --previous-metadata "$RUNNER_TEMP/previous-publication.json" \
+            "${options[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '"deploy=\(.deploy)"' "$RUNNER_TEMP/publication.json" >> "$GITHUB_OUTPUT"
+      - uses: actions/jekyll-build-pages@v1
+        if: steps.stage.outputs.deploy == 'true'
+        with:
+          source: ./pages-source
+          destination: ./_site
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.stage.outputs.deploy == 'true'
+        with:
+          name: github-pages-${{ github.run_attempt }}
+      - uses: actions/deploy-pages@v4
+        id: deploy
+        if: steps.stage.outputs.deploy == 'true'
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Verify the live catalogue and both index refresh dates
+        id: verify
+        if: ${{ !cancelled() }}
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.base_url }}
+          PUBLICATION_SUCCEEDED: >-
+            ${{ steps.stage.outcome == 'success' &&
+                (steps.stage.outputs.deploy == 'false' || steps.deploy.outcome == 'success') }}
+        run: |
+          metadata="$RUNNER_TEMP/publication.json"
+          if [[ "$PUBLICATION_SUCCEEDED" != true ]]; then
+            metadata="$RUNNER_TEMP/previous-publication.json"
+            if [[ ! -f "$metadata" ]]; then exit 0; fi
+          fi
+          python scripts/tournament-catalogue/publish_pages.py verify --pages "$PAGE_URL" \
+            --metadata "$metadata" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '"sha256=\(.catalogueSha256)"' "$metadata" >> "$GITHUB_OUTPUT"
       - name: Load the latest Firebase receipts
+        id: receipts
+        if: ${{ !cancelled() && steps.verify.outputs.sha256 != '' && vars.TOURNAMENT_ALERTS_ENABLED == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -o pipefail
           artifact=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" | \
             jq -sr --arg repository "$GITHUB_REPOSITORY_ID" '
               [.[].artifacts[] | select(.expired == false and (.name | startswith("tournament-alert-receipts-")))
@@ -211,27 +266,36 @@ jobs:
           fi
       - uses: google-github-actions/auth@v3
         id: firebase
+        if: ${{ !cancelled() && steps.receipts.outcome == 'success' }}
         with:
           credentials_json: ${{ secrets.FIREBASE_TOURNAMENT_ALERTS_SERVICE_ACCOUNT }}
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/firebase.messaging
           create_credentials_file: false
           export_environment_variables: false
-      - name: Send pending alerts from the live catalogue
+      - name: Send pending alerts from the verified live catalogue
         id: send
+        if: ${{ !cancelled() && steps.firebase.outcome == 'success' }}
         env:
-          CATALOGUE_URL: ${{ steps.pages.outputs.base_url }}/tournaments-v1.json
-          CATALOGUE_SHA256: ${{ needs.publish.result == 'success' && github.run_attempt == '1' && needs.build.outputs.catalogue_sha256 || '' }}
+          PAGE_URL: ${{ steps.pages.outputs.base_url }}
+          CATALOGUE_SHA256: ${{ steps.verify.outputs.sha256 }}
           FIREBASE_PROJECT: ${{ steps.firebase.outputs.project_id }}
           FCM_ACCESS_TOKEN: ${{ steps.firebase.outputs.access_token }}
         run: |
-          deployment=()
-          if [[ -n "$CATALOGUE_SHA256" ]]; then deployment+=(--sha256 "$CATALOGUE_SHA256"); fi
-          python3 scripts/tournament-catalogue/publish_alerts.py --catalogue "$CATALOGUE_URL" "${deployment[@]}" \
-            --receipts "$RUNNER_TEMP/previous-receipts.json" \
+          python scripts/tournament-catalogue/publish_alerts.py --catalogue "${PAGE_URL%/}/tournaments-v1.json" \
+            --sha256 "$CATALOGUE_SHA256" --receipts "$RUNNER_TEMP/previous-receipts.json" \
             --accepted "$RUNNER_TEMP/tournament-alert-receipts.json" --project "$FIREBASE_PROJECT"
+      - name: Record time through live verification and alert sending
+        if: success() && steps.stage.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" --jq .run_started_at)
+          elapsed=$(( $(date +%s) - $(date -d "$started" +%s) ))
+          printf 'Workflow start through live verification and any enabled alert sending took %dm %02ds. Target is 12m.\n' \
+            "$(( elapsed / 60 ))" "$(( elapsed % 60 ))" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.send.outcome != 'skipped' }}
+        if: ${{ !cancelled() && (steps.send.outcome == 'success' || steps.send.outcome == 'failure') }}
         with:
           name: tournament-alert-receipts-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/tournament-alert-receipts.json

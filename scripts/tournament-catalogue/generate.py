@@ -29,6 +29,7 @@ TEAM_MARKUP = ".team-ranking-list, .team-match-box, .team-matches-match"
 DOUBLES_NAME = re.compile(r"\b(?:qoşa(?:lar)?|doubles|cüt(?:lər|lük|lüklər)?)\b", re.IGNORECASE)
 DOUBLES_PODIUM = ".winners-div .rank-duo-box"
 DOUBLES_PODIUM_STATE = "doublesPodiumState"
+DOUBLES_PODIUM_OBSERVATIONS = "doublesPodiumObservations"
 MEDALS = ("gold", "silver", "bronze")
 SINGLES_PLACES = (".first-place", ".second-place", ".third-place")
 PAIR_COUNT_LABELS = ("Qoşa sayı", "Qoşalar", "Cüt sayı", "Cütlük sayı", "Cütlüklər")
@@ -510,17 +511,13 @@ def resolve_doubles_podium(observations, fallback, previous_state):
     return podium, state
 
 
-def build_catalogue(source, previous, recovery):
+def scan_catalogue(source, previous, recovery):
     previous_tournaments = catalogue_tournaments(previous)
-    first_listed = previous_index(previous, previous_tournaments)
     previous_podiums = doubles_podiums(previous_tournaments)
     recovery_podiums = doubles_podiums(catalogue_tournaments(recovery))
     previous_state = previous.get(DOUBLES_PODIUM_STATE, {}) if previous else {}
+    observed_at = time_ns() // 1_000_000
     events = published_events(source)
-    observed_at = max(time_ns() // 1_000_000, max(first_listed.values(), default=0) + 1)
-    first_listed = {key: value or observed_at for key, value in first_listed.items()}
-    for event_id in events:
-        first_listed.setdefault(str(event_id), observed_at)
 
     def verify(item):
         event_id, _ = item
@@ -530,28 +527,132 @@ def build_catalogue(source, previous, recovery):
             ),
         )
 
+    with ThreadPoolExecutor(max_workers=4) as fetchers:
+        tournaments = [result for result in fetchers.map(verify, events.items()) if result is not None]
+    if not tournaments:
+        raise ValueError("No verified tournaments in the Results index")
+    print(f"Verified {len(tournaments)} singles and doubles tournaments from {len(events)} completed event entries")
+    return {
+        "observedAt": observed_at,
+        "eventIds": list(events),
+        "verified": [
+            [tournament, {
+                medal: {
+                    "pair_id": pair.pair_id,
+                    "player_ids": sorted(pair.player_ids or ()),
+                    "medalists": pair.medalists,
+                }
+                for medal, pair in pairs.items()
+            }]
+            for tournament, pairs in tournaments
+        ],
+    }
+
+
+def pair_identity(pair):
+    return {"pair_id": pair["pair_id"], "player_ids": pair["player_ids"]}
+
+
+def recovery_observations(scan, live):
+    saved = live.get(DOUBLES_PODIUM_OBSERVATIONS, {}).copy()
+    current_state = live.get(DOUBLES_PODIUM_STATE, {})
+    earlier_pairs = {str(row["id"]): pairs for row, pairs in scan["verified"]}
+    verified = []
+    for row in live["tournaments"]:
+        key = str(row["id"])
+        pairs = saved.get(key, {}).copy()
+        verified.append([row, pairs])
+        if key not in saved:
+            continue
+        saved[key] = pairs.copy()
+        for medal, earlier in earlier_pairs.get(key, {}).items():
+            if placement_withheld(current_state.get(key, {}), medal):
+                continue
+            latest = pairs.get(medal)
+            observed_at = scan["observedAt"]
+            if latest:
+                latest_at = latest.get("observedAt", live["sourceObservedAt"])
+                if latest_at >= observed_at:
+                    same_pair = latest["pair_id"] == earlier["pair_id"] and set(latest["player_ids"]).issubset(
+                        earlier["player_ids"]
+                    )
+                    if not (same_pair and earlier["medalists"] and medal not in row.get("podium", {})):
+                        continue
+                    observed_at = latest_at
+            pairs[medal] = {**earlier, "observedAt": observed_at}
+            saved[key][medal] = {**pair_identity(earlier), "observedAt": observed_at}
+    return verified, saved
+
+
+def reconcile_catalogue(scan, previous, recovery, previous_modified, track_alerts):
+    previous_tournaments = catalogue_tournaments(previous)
+    first_listed = previous_index(previous, previous_tournaments)
+    stale = previous is not None and scan["observedAt"] <= previous.get("sourceObservedAt", 0)
+    observed_at = scan["observedAt"]
+    if not stale:
+        observed_at = max(observed_at, max(first_listed.values(), default=0) + 1)
+    first_listed = {key: value or observed_at for key, value in first_listed.items()}
+    for event_id in scan["eventIds"]:
+        first_listed.setdefault(str(event_id), observed_at)
+
+    if stale:
+        print("The live catalogue is from a newer or identical Results index scan")
+        catalogue = {**previous, "firstListed": first_listed}
+        if recovery is not None:
+            # Judge the snapshot against the current rows and pair observations.
+            verified, observations = recovery_observations(scan, previous)
+            catalogue.update(reconcile_tournaments(verified, previous, previous_tournaments, recovery))
+            if observations:
+                catalogue[DOUBLES_PODIUM_OBSERVATIONS] = observations
+    else:
+        catalogue = {
+            "version": 1,
+            "sourceObservedAt": scan["observedAt"],
+            "firstListed": first_listed,
+            **reconcile_tournaments(scan["verified"], previous, previous_tournaments, recovery),
+        }
+        incomplete = {
+            str(row["id"]): {medal: pair_identity(pair) for medal, pair in pairs.items()}
+            for row, pairs in scan["verified"]
+            if row["format"] == "doubles" and sum(bool(pair["medalists"]) for pair in pairs.values()) < len(MEDALS)
+        }
+        if incomplete:
+            catalogue[DOUBLES_PODIUM_OBSERVATIONS] = incomplete
+    if track_alerts or (previous and PUBLICATIONS in previous):
+        if previous is None:
+            raise ValueError("A live catalogue is required to seed tournament alert history")
+        history = publication_history(previous, previous_modified)
+        for tournament in catalogue["tournaments"]:
+            history.setdefault(str(tournament["id"]), {"name": tournament["name"], "publishedAt": None})
+        catalogue[PUBLICATIONS] = history
+    return catalogue
+
+
+def reconcile_tournaments(verified, previous, previous_tournaments, recovery):
+    previous_podiums = doubles_podiums(previous_tournaments)
+    recovery_podiums = doubles_podiums(catalogue_tournaments(recovery))
+    previous_state = previous.get(DOUBLES_PODIUM_STATE, {}) if previous else {}
     tournaments = []
     state = previous_state.copy()
     current_doubles = set()
-    with ThreadPoolExecutor(max_workers=4) as fetchers:
-        for result in fetchers.map(verify, events.items()):
-            if result is None:
-                continue
-            tournament, observations = result
-            tournaments.append(tournament)
-            if tournament["format"] == "doubles":
-                event_id = tournament["id"]
-                current_doubles.add(event_id)
-                key = str(event_id)
-                prior = previous_state.get(key, {})
-                archived = {medal: entry["medalists"] for medal, entry in prior.items()
-                            if entry is not None and "medalists" in entry}
-                fallback = recovery_podiums.get(event_id, {}) | archived | previous_podiums.get(event_id, {})
-                podium, state[key] = resolve_doubles_podium(observations, fallback, prior)
-                if podium:
-                    tournament["podium"] = podium
-    if not tournaments:
-        raise ValueError("No verified tournaments in the Results index")
+    for row, pairs in verified:
+        tournament = row.copy()
+        tournaments.append(tournament)
+        if tournament["format"] != "doubles":
+            continue
+        event_id = tournament["id"]
+        current_doubles.add(event_id)
+        key = str(event_id)
+        prior = previous_state.get(key, {})
+        archived = {medal: entry["medalists"] for medal, entry in prior.items()
+                    if entry is not None and "medalists" in entry}
+        fallback = recovery_podiums.get(event_id, {}) | archived | previous_podiums.get(event_id, {})
+        observations = {medal: PairObservation(pair["pair_id"], frozenset(pair["player_ids"]), pair.get("medalists"))
+                        for medal, pair in pairs.items()}
+        podium, state[key] = resolve_doubles_podium(observations, fallback, prior)
+        tournament.pop("podium", None)
+        if podium:
+            tournament["podium"] = podium
     # Remember the last verified placement if a tournament temporarily leaves the catalogue.
     for event_id in previous_podiums.keys() - current_doubles:
         key = str(event_id)
@@ -561,8 +662,7 @@ def build_catalogue(source, previous, recovery):
                 archived[medal] = {**archived.get(medal, {}), "medalists": players}
         state[key] = archived
     tournaments.sort(key=lambda tournament: tournament["end"], reverse=True)
-    print(f"Verified {len(tournaments)} singles and doubles tournaments from {len(events)} completed event entries")
-    catalogue = {"version": 1, "firstListed": first_listed, "tournaments": tournaments}
+    catalogue: dict[str, object] = {"tournaments": tournaments}
     if state := {key: medals for key, medals in state.items() if medals}:
         catalogue[DOUBLES_PODIUM_STATE] = state
     return catalogue
@@ -589,21 +689,22 @@ def main():
     parser.add_argument("--recovery", type=Path, help="earlier verified catalogue for missing doubles placements")
     parser.add_argument("--previous-modified", help="Last-Modified header from the live catalogue response")
     parser.add_argument("--track-alerts", action="store_true", help="track first publication for tournament alerts")
+    parser.add_argument("--observations-only", action="store_true", help="record the scan for later Pages publication")
     arguments = parser.parse_args()
     try:
         previous = json.loads(arguments.previous.read_bytes()) if arguments.previous else None
         recovery = json.loads(arguments.recovery.read_bytes()) if arguments.recovery else None
         if arguments.recovery and previous is None:
             raise ValueError("A live catalogue is required for podium recovery")
-        catalogue = build_catalogue(arguments.source.rstrip("/"), previous, recovery)
-        if arguments.track_alerts or (previous and PUBLICATIONS in previous):
-            if previous is None:
-                raise ValueError("A live catalogue is required to seed tournament alert history")
-            history = publication_history(previous, arguments.previous_modified)
-            for tournament in catalogue["tournaments"]:
-                history.setdefault(str(tournament["id"]), {"name": tournament["name"], "publishedAt": None})
-            catalogue[PUBLICATIONS] = history
-        publish(arguments.output, catalogue)
+        scan = scan_catalogue(arguments.source.rstrip("/"), previous, recovery)
+        if arguments.observations_only:
+            publish(arguments.output, scan)
+        else:
+            catalogue = reconcile_catalogue(scan, previous, recovery, arguments.previous_modified, arguments.track_alerts)
+            # Retain the standalone generator's version 1 output for existing callers.
+            catalogue.pop("sourceObservedAt", None)
+            catalogue.pop(DOUBLES_PODIUM_OBSERVATIONS, None)
+            publish(arguments.output, catalogue)
     except (OSError, ValueError, KeyError, TypeError) as error:
         sys.exit(f"Catalogue generation failed: {error}")
 

@@ -292,8 +292,8 @@ def main():
     parser.add_argument("--source", default="https://tabletennis.az")
     parser.add_argument("--workers", type=int, default=10)
     args = parser.parse_args()
-    singles, doubles = build(Website(args.source), args.workers)
     refreshed = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    singles, doubles = build(Website(args.source), args.workers)
     # The Pages workflow deploys the entire staging tree as one publication.
     publish(args.output, singles, refreshed)
     if args.doubles_output is not None:
