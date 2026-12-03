@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 from generate import catalogue_tournaments, publish, reconcile_catalogue
-from publish_alerts import PUBLICATIONS, publication_history, read_deployment, read_live_file
+from publish_alerts import read_deployment, read_live_file
 from report_recovery import report
 
 CATALOGUE = "tournaments-v1.json"
@@ -59,39 +59,39 @@ def stage(args):
     live_body, modified = read_live_file(f"{args.pages}/{CATALOGUE}", args.wait)
     previous = json.loads(live_body)
     catalogue_tournaments(previous)
-    live_refresh = index_set_refresh(live_file)
-    refreshed = live_refresh
+    refreshed = index_set_refresh(live_file)
+    live_metadata = {
+        "deploy": False,
+        "catalogueSha256": sha256(live_body).hexdigest(),
+        "indexesRefreshedAt": refreshed,
+    }
+    if args.previous_metadata:
+        publish(args.previous_metadata, live_metadata)
+    if not args.scan:
+        publish(args.metadata, live_metadata)
+        return
+
     source = live_file
     if args.indexes:
         def candidate_file(path):
             return (args.indexes / path).read_bytes()
 
         candidate_refresh = index_set_refresh(candidate_file)
-        if datetime.fromisoformat(candidate_refresh) > datetime.fromisoformat(live_refresh):
+        if datetime.fromisoformat(candidate_refresh) > datetime.fromisoformat(refreshed):
             refreshed = candidate_refresh
             source = candidate_file
 
-    deploy = args.scan is not None or refreshed != live_refresh
-    if deploy:
-        if args.scan:
-            recovery = json.loads(args.recovery.read_bytes()) if args.recovery else None
-            catalogue = reconcile_catalogue(
-                json.loads(args.scan.read_bytes()), previous, recovery, modified, args.track_alerts,
-            )
-            if recovery is not None:
-                report(previous, recovery, catalogue)
-        else:
-            catalogue = previous.copy()
-            if PUBLICATIONS in previous:
-                catalogue[PUBLICATIONS] = publication_history(previous, modified)
-        stage_indexes(args.output, source, refreshed)
-        output = args.output / CATALOGUE
-        publish(output, catalogue)
-        live_body = output.read_bytes()
+    recovery = json.loads(args.recovery.read_bytes()) if args.recovery else None
+    catalogue = reconcile_catalogue(json.loads(args.scan.read_bytes()), previous, recovery, modified, args.track_alerts)
+    if recovery is not None:
+        report(previous, recovery, catalogue)
+    stage_indexes(args.output, source, refreshed)
+    output = args.output / CATALOGUE
+    publish(output, catalogue)
 
     publish(args.metadata, {
-        "deploy": deploy,
-        "catalogueSha256": sha256(live_body).hexdigest(),
+        "deploy": True,
+        "catalogueSha256": sha256(output.read_bytes()).hexdigest(),
         "indexesRefreshedAt": refreshed,
     })
 
@@ -115,6 +115,7 @@ def main():
     stage_parser.add_argument("--scan", type=Path)
     stage_parser.add_argument("--indexes", type=Path)
     stage_parser.add_argument("--recovery", type=Path)
+    stage_parser.add_argument("--previous-metadata", type=Path, help="save the prior live state for alert retries")
     stage_parser.add_argument("--track-alerts", action="store_true")
     stage_parser.set_defaults(operation=stage)
     commands.add_parser("verify").set_defaults(operation=verify)

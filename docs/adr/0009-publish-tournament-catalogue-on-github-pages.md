@@ -88,6 +88,8 @@ observations have been considered. The regular crawl verifies tournament
 membership and matches, and the live catalogue supplies first-listed and
 publication history. The recovery run summarizes coverage by format, accounts
 for every historical doubles placement, and reports medalist IDs for tournament
-941. Its publication job verifies the live JSON against that reviewed build.
+941. If a newer scan publishes first, recovery applies the snapshot using the
+live tournament rows and their latest unresolved pair observations. Its
+publication job verifies the live JSON against that reviewed build.
 After publication, refresh **Qoşa turnirlər** and check that tournament 941
 shows the medalists reported in the run summary.

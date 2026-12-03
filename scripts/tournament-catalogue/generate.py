@@ -29,6 +29,7 @@ TEAM_MARKUP = ".team-ranking-list, .team-match-box, .team-matches-match"
 DOUBLES_NAME = re.compile(r"\b(?:qoşa(?:lar)?|doubles|cüt(?:lər|lük|lüklər)?)\b", re.IGNORECASE)
 DOUBLES_PODIUM = ".winners-div .rank-duo-box"
 DOUBLES_PODIUM_STATE = "doublesPodiumState"
+UNRESOLVED_DOUBLES_PODIUMS = "unresolvedDoublesPodiums"
 MEDALS = ("gold", "silver", "bronze")
 SINGLES_PLACES = (".first-place", ".second-place", ".third-place")
 PAIR_COUNT_LABELS = ("Qoşa sayı", "Qoşalar", "Cüt sayı", "Cütlük sayı", "Cütlüklər")
@@ -562,6 +563,11 @@ def reconcile_catalogue(scan, previous, recovery, previous_modified, track_alert
     if stale:
         print("The live catalogue is from a newer or identical Results index scan")
         catalogue = {**previous, "firstListed": first_listed}
+        if recovery is not None:
+            # Judge the snapshot against the current rows and pair observations.
+            unresolved = catalogue.pop(UNRESOLVED_DOUBLES_PODIUMS, {})
+            verified = [[row, unresolved.get(str(row["id"]), {})] for row in previous_tournaments]
+            catalogue.update(reconcile_tournaments(verified, previous, previous_tournaments, recovery))
     else:
         catalogue = {
             "version": 1,
@@ -585,6 +591,7 @@ def reconcile_tournaments(verified, previous, previous_tournaments, recovery):
     previous_state = previous.get(DOUBLES_PODIUM_STATE, {}) if previous else {}
     tournaments = []
     state = previous_state.copy()
+    unresolved = {}
     current_doubles = set()
     for row, pairs in verified:
         tournament = row.copy()
@@ -598,11 +605,15 @@ def reconcile_tournaments(verified, previous, previous_tournaments, recovery):
         archived = {medal: entry["medalists"] for medal, entry in prior.items()
                     if entry is not None and "medalists" in entry}
         fallback = recovery_podiums.get(event_id, {}) | archived | previous_podiums.get(event_id, {})
-        observations = {medal: PairObservation(pair["pair_id"], frozenset(pair["player_ids"]), pair["medalists"])
+        observations = {medal: PairObservation(pair["pair_id"], frozenset(pair["player_ids"]), pair.get("medalists"))
                         for medal, pair in pairs.items()}
         podium, state[key] = resolve_doubles_podium(observations, fallback, prior)
+        tournament.pop("podium", None)
         if podium:
             tournament["podium"] = podium
+        if len(podium) < len(MEDALS) and pairs:
+            unresolved[key] = {medal: {"pair_id": pair["pair_id"], "player_ids": pair["player_ids"]}
+                               for medal, pair in pairs.items()}
     # Remember the last verified placement if a tournament temporarily leaves the catalogue.
     for event_id in previous_podiums.keys() - current_doubles:
         key = str(event_id)
@@ -612,9 +623,11 @@ def reconcile_tournaments(verified, previous, previous_tournaments, recovery):
                 archived[medal] = {**archived.get(medal, {}), "medalists": players}
         state[key] = archived
     tournaments.sort(key=lambda tournament: tournament["end"], reverse=True)
-    catalogue = {"tournaments": tournaments}
+    catalogue: dict[str, object] = {"tournaments": tournaments}
     if state := {key: medals for key, medals in state.items() if medals}:
         catalogue[DOUBLES_PODIUM_STATE] = state
+    if unresolved:
+        catalogue[UNRESOLVED_DOUBLES_PODIUMS] = unresolved
     return catalogue
 
 
@@ -653,6 +666,7 @@ def main():
             catalogue = reconcile_catalogue(scan, previous, recovery, arguments.previous_modified, arguments.track_alerts)
             # Retain the standalone generator's version 1 output for existing callers.
             catalogue.pop("sourceObservedAt", None)
+            catalogue.pop(UNRESOLVED_DOUBLES_PODIUMS, None)
             publish(arguments.output, catalogue)
     except (OSError, ValueError, KeyError, TypeError) as error:
         sys.exit(f"Catalogue generation failed: {error}")
