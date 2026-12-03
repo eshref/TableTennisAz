@@ -18,7 +18,7 @@ WINDOW_MS = 24 * 60 * 60 * 1000
 PUBLICATIONS = "alertPublications"
 
 
-def read_deployment(url, expected_digest, wait):
+def read_live_file(url, wait, matches=None):
     deadline = monotonic() + wait
     check = time_ns()
     attempt = 0
@@ -30,15 +30,24 @@ def read_deployment(url, expected_digest, wait):
             with urlopen(request, timeout=15) as response:
                 body = response.read()
                 modified = response.headers.get("Last-Modified")
-            if expected_digest is None or sha256(body).hexdigest() == expected_digest:
-                return json.loads(body), modified
+            if matches is None or matches(body):
+                return body, modified
         except (URLError, TimeoutError):
             pass
         if monotonic() >= deadline:
-            if expected_digest is not None:
-                raise ValueError("The deployed catalogue does not match this run's build")
-            raise ValueError("The live catalogue could not be read")
+            raise ValueError(f"Could not read the expected live file at {url}")
         sleep(min(5, max(0, deadline - monotonic())))
+
+
+def read_deployment(url, expected_digest, wait):
+    matches = None if expected_digest is None else lambda body: sha256(body).hexdigest() == expected_digest
+    try:
+        body, modified = read_live_file(url, wait, matches)
+    except ValueError as error:
+        if expected_digest is not None:
+            raise ValueError("The deployed catalogue does not match this run's build") from error
+        raise ValueError("The live catalogue could not be read") from error
+    return json.loads(body), modified
 
 
 def publication_history(live, last_modified):

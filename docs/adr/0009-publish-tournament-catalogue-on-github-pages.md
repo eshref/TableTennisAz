@@ -20,9 +20,20 @@ are preserved. Catalogue scans are scheduled for 00:17, 08:17, 12:17, 16:17,
 and 20:17 in Asia/Baku. If GitHub misses a run, the next scheduled scan can
 pick up the latest results. For urgent publication, dispatch the workflow on
 `main`. A push to `main` can run fixture checks. Site changes go out on the
-next scheduled or manual deployment. The head-to-head indexes refresh daily.
-Builds reuse the last successful indexes between refreshes and when a refresh
-fails.
+next scheduled or manual deployment. Scheduled tournament runs still perform
+the daily Üz-üzə refresh. Manual scans verify the same full Results index and
+carry forward the two live Üz-üzə indexes without crawling their sources.
+
+Source crawls run before entering the shared Pages publication job. The job
+serializes deployments, live verification, and Firebase receipt handling.
+It reconciles the scan with the live catalogue and picks the newest complete
+pair of indexes. This allows a manual scan to publish while a scheduled scan
+is refreshing Üz-üzə. An older scan can contribute first-listing observations
+while the newer catalogue supplies the verified tournament rows. A dispatch
+on a feature branch rehearses the crawl and Pages build against live data.
+Production publication and alert sending run on `main`. The publication job
+records the elapsed time from workflow start through live verification and
+any enabled alert sending for comparison with the 12-minute target.
 
 The version 1 document contains a `tournaments` array. Each entry includes the
 numeric Results index ID, published name, `singles` or `doubles` format and ISO
