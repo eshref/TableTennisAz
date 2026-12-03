@@ -32,12 +32,16 @@ received messages by tournament ID on the device so a send retry produces at
 most one alert.
 
 The live catalogue carries first-publication history, using the deployment's
-`Last-Modified` time for new entries. Before a subsequent deployment, the
-publication job copies that time into the catalogue for each previously live
-entry, including pending sends. The job verifies the live catalogue digest
-before sending alerts and serializes sending with other Pages publications so
-they use the latest Firebase acceptance receipts. The workflow keeps receipts
-in Actions artifacts for two days, covering the delivery window.
+`Last-Modified` time for new entries. Before each subsequent deployment, the
+[shared Pages workflow](../../.github/workflows/publish-pages.yml) copies that
+time into the catalogue for each previously live entry with a pending timestamp.
+This also happens when only Üz-üzə changes, so alert eligibility and the
+24-hour expiry still use the original catalogue publication time if the first
+sender stops before recording a receipt. Only tournament runs send alerts.
+The job verifies the live catalogue digest before sending, and uses the
+latest Firebase acceptance receipts while other Pages publications wait.
+The workflow keeps receipts in Actions artifacts for two days, covering the
+delivery window.
 Batch sending is enabled by the `TOURNAMENT_ALERTS_ENABLED` repository variable
 and uses the `FIREBASE_TOURNAMENT_ALERTS_SERVICE_ACCOUNT` secret.
 
@@ -66,5 +70,6 @@ next scheduled scan can pick up the latest results if GitHub misses a run.
 This cadence replaces the 30-minute schedule and the one-hour delivery target
 and reduces repeated requests to tabletennis.az.
 
-Publish changes to the public site with the next scheduled run. Dispatch the
-workflow on `main` when results or a site update need to go out sooner.
+The separate daily Üz-üzə refresh also deploys the public site and preserves
+pending alerts for the next tournament run. Dispatch **Tournament catalogue**
+on `main` when results or a site update need to go out sooner.

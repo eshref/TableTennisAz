@@ -12,11 +12,14 @@ successful source refresh in Üz-üzə. The completed list and **Qələbə sayı
 cover the published history as of that refresh. Newly published results and
 corrections appear after the next successful refresh.
 
-The scheduled tournament workflow builds the two indexes together. The shared
-Pages publication job selects the latest complete pair, and manual tournament
-scans copy the current pair from live Pages. Failed refreshes carry forward
-both live indexes. Every bucket keeps its source refresh timestamp when the
-site is redeployed.
+The [Head-to-head indexes workflow](../../.github/workflows/head-to-head-index.yml)
+builds both indexes daily at 04:17 in Asia/Baku and can be dispatched manually.
+As soon as the complete refresh succeeds, the
+[shared Pages workflow](../../.github/workflows/publish-pages.yml) publishes
+both indexes together alongside the current live tournament catalogue.
+Tournament scans carry the latest published pair forward. A failed refresh
+or a retry with an older pair leaves both live indexes and their source
+refresh timestamp in place.
 
 When Android cannot fetch the index, show the latest completed result saved for
 the same matchup with its original source refresh date. If there is no saved

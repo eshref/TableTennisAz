@@ -11,29 +11,31 @@ A scheduled job centralizes the source requests and parsing needed to build the
 catalogue. Android fetches the selected tournament's match results and the duel
 feed directly from tabletennis.az.
 
-The [Pages workflow](../../.github/workflows/tournament-catalogue.yml) builds
+The [shared Pages workflow](../../.github/workflows/publish-pages.yml) builds
 the existing site from `docs/`, adds `tournaments-v1.json`, and deploys the
 whole site. After merging the workflow, set the repository's **Settings →
 Pages → Source** to **GitHub Actions** and dispatch **Tournament catalogue**
 on `main` for the first publication. The site URL and the privacy policy URL
 are preserved. Catalogue scans are scheduled for 00:17, 08:17, 12:17, 16:17,
 and 20:17 in Asia/Baku. If GitHub misses a run, the next scheduled scan can
-pick up the latest results. For urgent publication, dispatch the workflow on
-`main`. A push to `main` can run fixture checks. Site changes go out on the
-next scheduled or manual deployment. Scheduled tournament runs still perform
-the daily Üz-üzə refresh. Manual scans verify the same full Results index and
-carry forward the two live Üz-üzə indexes without crawling their sources.
+pick up the latest results. For urgent publication, dispatch **Tournament
+catalogue** on `main`. Scheduled and manual scans verify the full Results
+index and carry forward both live Üz-üzə indexes. Üz-üzə has its own
+[daily workflow](../../.github/workflows/head-to-head-index.yml). A push to
+`main` can run fixture checks. Site changes go out with the next deployment
+from either workflow.
 
-Source crawls run before entering the shared Pages publication job. The job
+Source crawls run before entering the shared Pages publication job, which
 serializes deployments, live verification, and Firebase receipt handling.
-It reconciles the scan with the live catalogue and picks the newest complete
-pair of indexes. This allows a manual scan to publish while a scheduled scan
-is refreshing Üz-üzə. An older scan can contribute first-listing observations
-while the newer catalogue supplies the verified tournament rows. A dispatch
-on a feature branch rehearses the crawl and Pages build against live data.
-Production publication and alert sending run on `main`. The publication job
-records the elapsed time from workflow start through live verification and
-any enabled alert sending for comparison with the 12-minute target.
+The job combines each verified update with the current live data for the
+other feature. An older scan can contribute first-listing observations
+while the newer catalogue supplies the verified tournament rows. An older
+Üz-üzə refresh leaves the current pair of indexes in place. A dispatch on a
+feature branch rehearses the crawl and Pages build against live data.
+Production publication and alert sending run on `main`. For tournament
+runs the publication job records the elapsed time from workflow start
+through live verification and any enabled alert sending for comparison
+with the 12-minute target.
 
 The version 1 document contains a `tournaments` array. Each entry includes the
 numeric Results index ID, published name, `singles` or `doubles` format and ISO
