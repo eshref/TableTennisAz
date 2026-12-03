@@ -1,5 +1,7 @@
 name: Head-to-head indexes
 on:
+  push:
+    branches: [feat/independent-head-to-head-publication]
   schedule:
     - cron: '17 4 * * *'
       timezone: Asia/Baku
