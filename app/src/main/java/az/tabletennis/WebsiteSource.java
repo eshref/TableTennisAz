@@ -216,21 +216,32 @@ final class WebsiteSource {
         }
     }
 
+    private record PlayerHeader(String name, String photoUrl) {}
+
+    static String playerPhotoUrl(WebsiteClient client, long id) throws IOException {
+        return readPlayerHeader(client, id).photoUrl();
+    }
+
+    private static PlayerHeader readPlayerHeader(WebsiteClient client, long id) throws IOException {
+        Document document = Jsoup.parse(client.get("/players/" + id));
+        Element sourceName = document.selectFirst("#center .player-block .name-div");
+        Element identity = document.selectFirst("#chart-user-id");
+        if (sourceName == null || sourceName.text().trim().isEmpty() || identity == null || !identity.text().equals(Long.toString(id))) {
+            throw new IOException("Unusable player identity");
+        }
+        Element photo = document.selectFirst("#center .player-block .player-block-picture img[src]");
+        return new PlayerHeader(sourceName.text(), photo == null ? null : client.photoUrl(photo.attr("src")));
+    }
+
     ProfileLoad profile(long id, PlayerProfile previous, boolean more) throws IOException {
         String name = previous == null ? "" : previous.name;
         Integer points = previous == null ? null : previous.points;
         String photoUrl = previous == null ? null : previous.photoUrl;
         Integer amateurPosition = previous == null ? null : previous.amateurPosition;
         if (!more || previous == null) {
-            Document document = Jsoup.parse(client.get("/players/" + id));
-            Element sourceName = document.selectFirst("#center .player-block .name-div");
-            Element identity = document.selectFirst("#chart-user-id");
-            if (sourceName == null || sourceName.text().trim().isEmpty() || identity == null || !identity.text().equals(Long.toString(id))) {
-                throw new IOException("Unusable player identity");
-            }
-            name = sourceName.text();
-            Element photo = document.selectFirst("#center .player-block .player-block-picture img[src]");
-            photoUrl = photo == null ? null : client.photoUrl(photo.attr("src"));
+            PlayerHeader header = readPlayerHeader(client, id);
+            name = header.name();
+            photoUrl = header.photoUrl();
             points = null;
             amateurPosition = null;
             RankingsSource rankings = new RankingsSource(website);

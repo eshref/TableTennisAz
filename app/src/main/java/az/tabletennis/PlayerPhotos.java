@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -26,6 +27,7 @@ final class PlayerPhotos implements AutoCloseable {
     private final DoublesRepository doubles;
     private final ExecutorService metadataWorker = Executors.newFixedThreadPool(2);
     private final Map<Long, CompletableFuture<DoublesPair>> pairMetadata = new HashMap<>();
+    private final Map<Long, CompletableFuture<String>> profilePhotos = new HashMap<>();
     // AtomicFile supplies atomic replacement, not locking. Serialize every portrait read/write here.
     private final ExecutorService storage = Executors.newSingleThreadExecutor();
     private final ExecutorService worker = Executors.newFixedThreadPool(3);
@@ -86,10 +88,31 @@ final class PlayerPhotos implements AutoCloseable {
         download.finished.thenAccept(image -> main.post(() -> binding.show(image, true)));
     }
 
+    void bindProfile(ImageView view, long playerId, String suppliedUrl, boolean online) {
+        String knownUrl = suppliedUrl == null ? latestUrls.get(playerId) : suppliedUrl;
+        bind(view, playerId, knownUrl, online);
+        if (!online || knownUrl != null || memory.get(playerId) != null) return;
+        Object binding = view.getTag();
+        WeakReference<ImageView> target = new WeakReference<>(view);
+        profilePhotos.computeIfAbsent(playerId, id -> CompletableFuture.supplyAsync(() -> {
+            try {
+                return WebsiteSource.playerPhotoUrl(client, id);
+            } catch (IOException failure) {
+                throw new CompletionException(failure);
+            }
+        }, metadataWorker)).thenAccept(url -> main.post(() -> {
+            ImageView current = target.get();
+            if (url == null || current == null || current.getTag() != binding) return;
+            // A directory or ranking may have supplied a smaller thumbnail during the lookup.
+            bind(current, playerId, latestUrls.getOrDefault(playerId, url), true);
+        }));
+    }
+
     void refreshed() {
         // A deliberate ranking refresh permits retrying optional failures, without duplicating pending requests.
         attempted.clear();
         pairMetadata.values().removeIf(value -> value.isDone() && value.getNow(null) == null);
+        profilePhotos.values().removeIf(CompletableFuture::isCompletedExceptionally);
     }
 
     void trimMemory() {

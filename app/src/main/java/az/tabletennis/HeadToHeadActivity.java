@@ -19,6 +19,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
@@ -66,8 +67,8 @@ public final class HeadToHeadActivity extends Activity {
     private boolean triedLoadingPublishedPairs;
     private boolean openingSavedPairs;
     private LinearLayout pairFields;
-    private Button leftPair;
-    private Button rightPair;
+    private PairField leftPair;
+    private PairField rightPair;
     private TextView pairLoading;
     private Button reloadPairs;
     private AlertDialog pairPicker;
@@ -83,8 +84,8 @@ public final class HeadToHeadActivity extends Activity {
     private Button retry;
     private LinearLayout winSummary;
     private TextView winScore;
-    private TextView firstSideNames;
-    private TextView secondSideNames;
+    private WinSide firstSide;
+    private WinSide secondSide;
     private TextView status;
     private TextView refreshDate;
     private ProgressBar progress;
@@ -236,14 +237,15 @@ public final class HeadToHeadActivity extends Activity {
         doubles.inputs.addView(reloadPairs);
     }
 
-    private Button addPairPicker(int side, int id) {
+    private PairField addPairPicker(int side, int id) {
         LinearLayout group = pairGroup(pairFields, side + 1);
         group.getChildAt(0).setLabelFor(id);
         Button picker = button(R.string.head_to_head_choose_pair, () -> openPairPicker(side));
         picker.setId(id);
         picker.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        group.addView(picker);
-        return picker;
+        HeadToHeadPortraitView portrait = new HeadToHeadPortraitView(this);
+        group.addView(portraitField(picker, portrait, 40));
+        return new PairField(picker, portrait);
     }
 
     private void loadPairs() {
@@ -292,7 +294,7 @@ public final class HeadToHeadActivity extends Activity {
 
     private void showPairPicker(int side, Snapshot options) {
         pairPicker = HeadToHeadPairPicker.show(this, side + 1, options, doubles.pairs[1 - side],
-                doubles.pairs[side] != null, pair -> selectPair(side, pair));
+                doubles.pairs[side] != null, application.isOnline(), pair -> selectPair(side, pair));
         pairPicker.setOnDismissListener(dialog -> pairPicker = null);
     }
 
@@ -306,6 +308,7 @@ public final class HeadToHeadActivity extends Activity {
     private void edit(PlayerField field) {
         if (field.settingText) return;
         field.selected = null;
+        field.photoUrl = null;
         clearMatches();
         active.status = SearchStatus.IDLE;
         updateControls();
@@ -386,7 +389,7 @@ public final class HeadToHeadActivity extends Activity {
             name.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             name.setPaddingRelative(0, dp(6), dp(12), dp(6));
             View.OnClickListener select = view -> {
-                field.select(player);
+                field.select(suggestion);
                 clearSuggestions();
                 hideKeyboard();
                 updateControls();
@@ -557,17 +560,25 @@ public final class HeadToHeadActivity extends Activity {
         summary.addView(winScore);
 
         LinearLayout sides = new LinearLayout(this);
-        firstSideNames = Presentation.label(this, "", 14);
-        secondSideNames = Presentation.label(this, "", 14);
-        firstSideNames.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        secondSideNames.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        sides.addView(firstSideNames, new LinearLayout.LayoutParams(0, -2, 1));
-        sides.addView(secondSideNames, new LinearLayout.LayoutParams(0, -2, 1));
+        firstSide = addWinSide(sides);
+        secondSide = addWinSide(sides);
         summary.addView(sides);
         return summary;
     }
 
-    private void showWinSummary(List<HeadToHeadSearch.Player> selected) {
+    private WinSide addWinSide(LinearLayout sides) {
+        LinearLayout side = column();
+        side.setGravity(Gravity.CENTER_HORIZONTAL);
+        HeadToHeadPortraitView portrait = new HeadToHeadPortraitView(this);
+        side.addView(portrait, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView names = Presentation.label(this, "", 14);
+        names.setGravity(Gravity.CENTER_HORIZONTAL);
+        side.addView(names);
+        sides.addView(side, new LinearLayout.LayoutParams(0, -2, 1));
+        return new WinSide(names, portrait);
+    }
+
+    private void showWinSummary(List<Player> selected, boolean online) {
         int firstWins = 0;
         int secondWins = 0;
         for (Meeting meeting : active.meetings) {
@@ -576,30 +587,32 @@ public final class HeadToHeadActivity extends Activity {
         }
         winScore.setText(getString(R.string.head_to_head_win_score, firstWins, secondWins));
         int sideSize = selected.size() / 2;
-        firstSideNames.setText(sideNames(selected.subList(0, sideSize)));
-        secondSideNames.setText(sideNames(selected.subList(sideSize, selected.size())));
+        showWinSide(firstSide, selected.subList(0, sideSize), 0, online);
+        showWinSide(secondSide, selected.subList(sideSize, selected.size()), 1, online);
     }
 
-    private String sideNames(List<HeadToHeadSearch.Player> side) {
-        return side.stream().map(HeadToHeadSearch.Player::name).collect(Collectors.joining("\n"));
+    private void showWinSide(WinSide side, List<Player> players, int index, boolean online) {
+        side.names().setText(players.stream().map(Player::name).collect(Collectors.joining("\n")));
+        String photoUrl = active == singles ? singles.players.get(index).photoUrl : null;
+        side.portrait().show(players, photoUrl, online);
     }
 
     private void updateControls() {
         boolean running = active.status == SearchStatus.RUNNING;
         boolean interrupted = active.status == SearchStatus.INTERRUPTED;
         boolean complete = active.status == SearchStatus.COMPLETE;
+        boolean online = application.isOnline();
         List<HeadToHeadSearch.Player> selected = active.selections();
         boolean duplicate = hasDuplicatePlayers(selected);
-        for (PlayerField field : active.players) field.input.setEnabled(!running);
+        for (PlayerField field : active.players) field.update(running, online);
         if (active == doubles) {
-            boolean online = application.isOnline();
             pairLoading.setVisibility(loadingPairs ? View.VISIBLE : View.GONE);
             pairFields.setVisibility(loadingPairs ? View.GONE : View.VISIBLE);
             reloadPairs.setVisibility(!loadingPairs && publishedPairs == null && online ? View.VISIBLE : View.GONE);
             reloadPairs.setEnabled(!running);
             Snapshot labels = online && publishedPairs != null ? publishedPairs : savedPairLabels;
-            showSelectedPair(leftPair, doubles.pairs[0], labels, running);
-            showSelectedPair(rightPair, doubles.pairs[1], labels, running);
+            showSelectedPair(leftPair, doubles.pairs[0], labels, running, online);
+            showSelectedPair(rightPair, doubles.pairs[1], labels, running, online);
         }
         singlesTab.setEnabled(!running);
         doublesTab.setEnabled(!running);
@@ -609,7 +622,7 @@ public final class HeadToHeadActivity extends Activity {
         retry.setVisibility(interrupted ? View.VISIBLE : View.GONE);
         progress.setVisibility(running ? View.VISIBLE : View.GONE);
         winSummary.setVisibility(complete ? View.VISIBLE : View.GONE);
-        if (complete) showWinSummary(selected);
+        if (complete) showWinSummary(selected, online);
         boolean showRefresh = complete && active.refreshedAt != null;
         refreshDate.setVisibility(showRefresh ? View.VISIBLE : View.GONE);
         if (showRefresh) refreshDate.setText(getString(R.string.head_to_head_source_refresh, REFRESH_DAY.format(active.refreshedAt)));
@@ -623,10 +636,30 @@ public final class HeadToHeadActivity extends Activity {
         if (message != 0) status.setText(message);
     }
 
-    private void showSelectedPair(Button field, Pair pair, Snapshot labels, boolean running) {
-        if (pair == null) field.setText(R.string.head_to_head_choose_pair);
-        else field.setText(labels == null ? pair.names() : labels.label(this, pair));
-        field.setEnabled(!running);
+    private record PairField(Button button, HeadToHeadPortraitView portrait) {}
+
+    private record WinSide(TextView names, HeadToHeadPortraitView portrait) {}
+
+    private void showSelectedPair(PairField field, Pair pair, Snapshot labels, boolean running, boolean online) {
+        Button button = field.button();
+        if (pair == null) button.setText(R.string.head_to_head_choose_pair);
+        else button.setText(labels == null ? pair.names() : labels.label(this, pair));
+        button.setEnabled(!running);
+        field.portrait().show(pair == null ? List.of() : pair.players(), null, online);
+        setFieldStartPadding(button, pair == null ? 12 : 56);
+    }
+
+    private FrameLayout portraitField(TextView field, HeadToHeadPortraitView portrait, int size) {
+        FrameLayout row = new FrameLayout(this);
+        row.addView(field, new FrameLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(dp(size), dp(size), Gravity.START | Gravity.CENTER_VERTICAL);
+        position.setMarginStart(dp(8));
+        row.addView(portrait, position);
+        return row;
+    }
+
+    private void setFieldStartPadding(TextView field, int padding) {
+        field.setPaddingRelative(dp(padding), field.getPaddingTop(), field.getPaddingEnd(), field.getPaddingBottom());
     }
 
     private boolean hasDuplicatePlayers(List<HeadToHeadSearch.Player> selected) {
@@ -739,8 +772,10 @@ public final class HeadToHeadActivity extends Activity {
 
     private final class PlayerField {
         final EditText input;
+        final HeadToHeadPortraitView portrait = new HeadToHeadPortraitView(HeadToHeadActivity.this);
         final LinearLayout suggestions;
-        HeadToHeadSearch.Player selected;
+        Player selected;
+        String photoUrl;
         boolean settingText;
 
         PlayerField(LinearLayout form, int id, int label) {
@@ -762,7 +797,7 @@ public final class HeadToHeadActivity extends Activity {
                     | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             input.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             input.setBackground(Presentation.shape(HeadToHeadActivity.this, R.color.surface));
-            group.addView(input);
+            group.addView(portraitField(input, portrait, 36));
 
             suggestions = column();
             group.addView(suggestions);
@@ -783,18 +818,27 @@ public final class HeadToHeadActivity extends Activity {
             settingText = false;
         }
 
-        void select(Player player) {
-            selected = player;
-            setText(player == null ? "" : player.name());
+        void select(Suggestion suggestion) {
+            selected = suggestion.player();
+            photoUrl = suggestion.photoUrl();
+            setText(selected.name());
+        }
+
+        void update(boolean running, boolean online) {
+            input.setEnabled(!running);
+            portrait.show(selected == null ? List.of() : List.of(selected), photoUrl, online);
+            setFieldStartPadding(input, selected == null ? 12 : 52);
         }
 
         void save(Bundle state, String key) {
             state.putString(key, input.getText().toString());
             state.putSerializable(key + "-selection", selected);
+            state.putString(key + "-photo-url", photoUrl);
         }
 
         void restore(Bundle state, String key) {
             selected = (HeadToHeadSearch.Player) state.getSerializable(key + "-selection");
+            photoUrl = state.getString(key + "-photo-url");
             setText(state.getString(key, ""));
         }
     }

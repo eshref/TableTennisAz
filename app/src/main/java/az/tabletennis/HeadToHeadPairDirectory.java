@@ -27,8 +27,10 @@ final class HeadToHeadPairDirectory {
     record Pair(Player first, Player second) {
         String names() { return first.name() + " / " + second.name(); }
 
+        List<Player> players() { return List.of(first, second); }
+
         List<Long> identity() {
-            return HeadToHeadSearch.profileIds(List.of(first, second));
+            return HeadToHeadSearch.profileIds(players());
         }
 
         boolean sharesPlayer(Pair other) {

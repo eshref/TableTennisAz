@@ -249,7 +249,7 @@ final class MainScreenChrome {
         return row;
     }
 
-    private Button drawerAction(int id, int label) {
+    private Button drawerAction(int id, int label, int icon) {
         Button link = new Button(activity);
         link.setId(id);
         link.setText(label);
@@ -257,11 +257,14 @@ final class MainScreenChrome {
         link.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         link.setPadding(dp(16), dp(8), dp(16), dp(8));
         Presentation.action(link);
+        link.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
+        link.setCompoundDrawablePadding(dp(14));
+        link.setCompoundDrawableTintList(link.getTextColors());
         return link;
     }
 
     private Button tournamentAlertsLink() {
-        Button link = drawerAction(R.id.tournament_alerts, R.string.tournament_alerts);
+        Button link = drawerAction(R.id.tournament_alerts, R.string.tournament_alerts, R.drawable.ic_bell);
         link.setOnClickListener(view -> {
             closeDrawer();
             activity.startActivity(new Intent(activity, TournamentAlertsActivity.class));
@@ -270,7 +273,7 @@ final class MainScreenChrome {
     }
 
     private Button privacyPolicyLink() {
-        Button link = drawerAction(R.id.privacy_policy, R.string.privacy_policy);
+        Button link = drawerAction(R.id.privacy_policy, R.string.privacy_policy, R.drawable.ic_privacy_shield);
         link.setOnClickListener(view -> {
             closeDrawer();
             Uri policy = Uri.parse(activity.getString(R.string.privacy_policy_url));
