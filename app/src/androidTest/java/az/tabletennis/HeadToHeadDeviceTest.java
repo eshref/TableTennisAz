@@ -12,18 +12,23 @@ import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static az.tabletennis.HeadToHeadFixtures.ALIKHAN;
+import static az.tabletennis.HeadToHeadFixtures.ALIKHAN_KHAYAL;
 import static az.tabletennis.HeadToHeadFixtures.ARCHIVE_FINAL_DUEL;
 import static az.tabletennis.HeadToHeadFixtures.ARCHIVE_TEAM_GAME;
 import static az.tabletennis.HeadToHeadFixtures.ARCHIVE_TOURNAMENT;
 import static az.tabletennis.HeadToHeadFixtures.ASHRAF;
 import static az.tabletennis.HeadToHeadFixtures.DOUBLES;
 import static az.tabletennis.HeadToHeadFixtures.DOUBLES_TEAM_GAME;
+import static az.tabletennis.HeadToHeadFixtures.DOUBLES_TEAM_GAME_REVERSED;
 import static az.tabletennis.HeadToHeadFixtures.ELCHIN;
+import static az.tabletennis.HeadToHeadFixtures.ELCHIN_ERHAN;
 import static az.tabletennis.HeadToHeadFixtures.ERHAN;
 import static az.tabletennis.HeadToHeadFixtures.ILQAR;
 import static az.tabletennis.HeadToHeadFixtures.KHAYAL;
+import static az.tabletennis.HeadToHeadFixtures.KHAYAL_FIRDOVSI;
 import static az.tabletennis.HeadToHeadFixtures.NEWER;
 import static az.tabletennis.HeadToHeadFixtures.REFRESH_DATE;
 import static az.tabletennis.HeadToHeadFixtures.directory;
@@ -43,6 +48,7 @@ import android.widget.ScrollView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.espresso.matcher.BoundedMatcher;
+import androidx.test.espresso.matcher.ViewMatchers.Visibility;
 import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -65,7 +71,6 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class HeadToHeadDeviceTest {
     private static final String ILQAR_PHOTO = "/portraits/ilqar.png";
-    private static final String ALIKHAN_PHOTO = "/portraits/elixan.png";
     private static final String ASHRAF_PROFILE = ASHRAF + " · Profil 15";
     private static final String ASHRAF_NAMESAKE = ASHRAF + " · Profil 115";
     private static final String ILQAR_PROFILE = ILQAR + " · Profil 13";
@@ -77,8 +82,7 @@ public class HeadToHeadDeviceTest {
         var arguments = InstrumentationRegistry.getArguments();
         boolean exerciseRetry = "light".equals(arguments.getString("capturePrefix"));
         AtomicBoolean doublesUnavailable = new AtomicBoolean(exerciseRetry);
-        Map<String, ByteString> portraits = Map.of(ILQAR_PHOTO, portraitFixture(ILQAR_PHOTO),
-                ALIKHAN_PHOTO, portraitFixture(ALIKHAN_PHOTO));
+        Map<String, ByteString> portraits = Map.of(ILQAR_PHOTO, portraitFixture(ILQAR_PHOTO));
         try (MockWebServer server = new MockWebServer()) {
             givenPublishedResults(server, application, portraits, doublesUnavailable);
 
@@ -158,19 +162,23 @@ public class HeadToHeadDeviceTest {
 
                 // act
                 onView(withId(R.id.head_to_head_doubles)).perform(scrollTo(), click());
-                selectPlayer(R.id.head_to_head_left_first, "Erh", ERHAN);
-                selectPlayer(R.id.head_to_head_left_second, "Elç", ELCHIN);
-                showSuggestions(R.id.head_to_head_right_first, "Əli");
-                awaitView(suggestion(ALIKHAN));
-                onView(suggestion(ALIKHAN)).perform(scrollTo());
+                openPairPicker(R.id.head_to_head_left_pair);
 
                 // assert
-                awaitView(suggestionPortrait(ALIKHAN, true));
-                capture("head-to-head-doubles-suggestions");
+                onView(withText(ELCHIN_ERHAN)).check(matches(isDisplayed()));
 
                 // act
-                onView(suggestion(ALIKHAN)).perform(click());
-                selectPlayer(R.id.head_to_head_right_second, "Xəy", KHAYAL);
+                onView(withText(ELCHIN_ERHAN)).perform(click());
+                openPairPicker(R.id.head_to_head_right_pair);
+                onView(withId(R.id.head_to_head_pair_filter)).perform(click(), replaceText("HESH"), closeSoftKeyboard());
+
+                // assert
+                onView(withText(ALIKHAN_KHAYAL)).check(matches(isDisplayed()));
+                onView(withText(KHAYAL_FIRDOVSI)).check(matches(isDisplayed()));
+                ScreenshotCheckpoint.captureDisplay(captureFile("head-to-head-doubles-suggestions"));
+
+                // act
+                onView(withText(ALIKHAN_KHAYAL)).perform(click());
                 onView(withId(R.id.head_to_head_doubles)).perform(scrollTo());
                 capture("head-to-head-doubles-form");
                 onView(withText("Axtar")).perform(scrollTo(), click());
@@ -192,7 +200,7 @@ public class HeadToHeadDeviceTest {
                 awaitView(allOf(withText("2–1"), isDisplayed()));
                 onView(withText("Qələbə sayı")).perform(scrollTo()).check(matches(isDisplayed()));
                 onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
-                onView(allOf(withText(ALIKHAN + "\n" + KHAYAL), hasSibling(withText(ERHAN + "\n" + ELCHIN))))
+                onView(allOf(withText(ALIKHAN + "\n" + KHAYAL), hasSibling(withText(ELCHIN + "\n" + ERHAN))))
                         .perform(scrollTo());
                 capture("head-to-head-results");
                 onView(withContentDescription(DOUBLES_TEAM_GAME)).check(matches(withId(R.id.match_card)));
@@ -212,10 +220,8 @@ public class HeadToHeadDeviceTest {
 
                 // assert
                 assertThat(scrollPosition(), is(doublesPosition));
-                onView(withId(R.id.head_to_head_left_first)).check(matches(withText(ERHAN)));
-                onView(withId(R.id.head_to_head_left_second)).check(matches(withText(ELCHIN)));
-                onView(withId(R.id.head_to_head_right_first)).check(matches(withText(ALIKHAN)));
-                onView(withId(R.id.head_to_head_right_second)).check(matches(withText(KHAYAL)));
+                onView(withId(R.id.head_to_head_left_pair)).check(matches(withText(ELCHIN_ERHAN)));
+                onView(withId(R.id.head_to_head_right_pair)).check(matches(withText(ALIKHAN_KHAYAL)));
                 onView(withContentDescription(DOUBLES)).check(matches(withId(R.id.match_card)));
                 capture("head-to-head-return");
             } finally {
@@ -263,7 +269,7 @@ public class HeadToHeadDeviceTest {
             awaitView(withText("Axtarış tamamlandı"));
             onView(withText("1–2")).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
-            onView(withContentDescription(DOUBLES_TEAM_GAME)).check(matches(withId(R.id.match_card)));
+            onView(withContentDescription(DOUBLES_TEAM_GAME_REVERSED)).check(matches(withId(R.id.match_card)));
             capture("head-to-head-offline-doubles");
 
             // act
@@ -282,11 +288,12 @@ public class HeadToHeadDeviceTest {
         Map<String, String> pages = new HashMap<>();
         HeadToHeadFixtures.publish(pages);
         HeadToHeadFixtures.publishDoubles(pages);
+        HeadToHeadFixtures.publishHistoricalDoubles(pages);
+        HeadToHeadFixtures.publishPairDirectory(pages);
         HeadToHeadFixtures.publishTournamentArchive(pages);
         pages.put("/search?query=s%C9%99f", directory(directoryPlayer(15, ASHRAF, null), directoryPlayer(115, ASHRAF, null)));
         pages.put("/search?query=ilq", directory(directoryPlayer(13, ILQAR, ILQAR_PHOTO),
                 directoryPlayer(113, ILQAR, "/portraits/unavailable.png")));
-        pages.put("/search?query=%C9%99li", directory(directoryPlayer(7, ALIKHAN, ALIKHAN_PHOTO)));
         new RankingsStore(application).write(new RankingSnapshot(
                 Collections.singletonList(new RankingSnapshot.Player(13, ILQAR, 894)), application.clock().millis()));
         server.setDispatcher(new Dispatcher() {
@@ -309,6 +316,12 @@ public class HeadToHeadDeviceTest {
         Matcher<View> button = suggestion(name);
         awaitView(button);
         onView(button).perform(scrollTo(), click());
+    }
+
+    private void openPairPicker(int id) {
+        Matcher<View> field = allOf(withId(id), withEffectiveVisibility(Visibility.VISIBLE));
+        awaitView(field);
+        onView(field).perform(scrollTo(), click());
     }
 
     private void showSuggestions(int id, String query) {
@@ -362,10 +375,14 @@ public class HeadToHeadDeviceTest {
     }
 
     private void capture(String id) throws Exception {
+        ScreenshotCheckpoint.captureWindow(captureFile(id));
+    }
+
+    private File captureFile(String id) {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         String prefix = InstrumentationRegistry.getArguments().getString("capturePrefix", "local");
         File directory = new File(instrumentation.getTargetContext().getExternalFilesDir(null), "head-to-head");
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IllegalStateException("Cannot save screenshots");
-        ScreenshotCheckpoint.captureWindow(new File(directory, prefix + "-" + id + ".png"));
+        return new File(directory, prefix + "-" + id + ".png");
     }
 }

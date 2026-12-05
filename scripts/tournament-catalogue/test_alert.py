@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from shutil import copytree
+from shutil import copytree, rmtree
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -103,19 +103,25 @@ class BatchAlertPublisher(unittest.TestCase):
             accepted.replace(self.receipts)
         return result
 
-    def index_set(self, output, refreshed_at, match_ids):
+    def index_set(self, output, refreshed_at, match_ids, pairs=None):
         for directory, match_id in zip(("singles-index-v1", "doubles-index-v1"), match_ids):
             for bucket in range(256):
                 path = output / directory / f"{bucket}.json"
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(json.dumps({
+                payload = {
                     "schema": 1, "bucket": bucket, "refreshedAt": refreshed_at,
                     "matches": [{"id": match_id}] if bucket == 255 else [],
-                }), encoding="utf-8")
+                }
+                if directory == "doubles-index-v1" and bucket == 0 and pairs is not None:
+                    body = json.dumps(pairs, ensure_ascii=False).encode()
+                    path.with_name("pairs.json").write_bytes(body)
+                    payload["pairsSha256"] = hashlib.sha256(body).hexdigest()
+                path.write_text(json.dumps(payload), encoding="utf-8")
 
     def stage(self, scan=None, indexes=None, recovery=None):
         output = self.directory / "pages-source"
-        output.mkdir(exist_ok=True)
+        rmtree(output, ignore_errors=True)
+        output.mkdir()
         arguments = ["--scan", str(scan), "--track-alerts"] if scan else []
         if indexes:
             arguments += ["--indexes", str(indexes)]
@@ -146,7 +152,9 @@ class BatchAlertPublisher(unittest.TestCase):
         source = self.directory / "pages-source"
         self.catalogue.write_bytes((source / "tournaments-v1.json").read_bytes())
         for directory in ("singles-index-v1", "doubles-index-v1"):
-            copytree(source / directory, self.live_indexes / directory, dirs_exist_ok=True)
+            target = self.live_indexes / directory
+            rmtree(target, ignore_errors=True)
+            copytree(source / directory, target)
         self.deploy(modified)
         return self.verify_publication("publication.json")
 
@@ -215,7 +223,10 @@ class BatchAlertPublisher(unittest.TestCase):
                 manual = self.scan("manual.json", previous=self.live)
                 updated = self.directory / "updated-indexes"
                 updated_refresh = "2026-01-06T04:05:06Z"
-                self.index_set(updated, updated_refresh, (91, 92))
+                pair_directory = {"schema": 1, "refreshedAt": updated_refresh, "pairs": [[
+                    {"id": 14, "name": "Erhan Əliyev"}, {"id": 22, "name": "Elçin Mustafayev"},
+                ]]}
+                self.index_set(updated, updated_refresh, (91, 92), pairs=pair_directory)
                 older = self.directory / "older-indexes"
                 self.index_set(older, "2026-01-04T01:02:03Z", (71, 72))
                 publications = [(scheduled, updated), (manual, None)]
@@ -243,6 +254,7 @@ class BatchAlertPublisher(unittest.TestCase):
                 for directory, match_id in (("singles-index-v1", 91), ("doubles-index-v1", 92)):
                     bucket = self.pages_json(f"{directory}/255.json")
                     self.assertEqual((bucket["refreshedAt"], bucket["matches"]), (updated_refresh, [{"id": match_id}]))
+                self.assertEqual(self.pages_json("doubles-index-v1/pairs.json"), pair_directory)
 
     def test_independent_publications_keep_the_latest_catalogue_and_both_indexes_in_either_order(self):
         for indexes_first in (False, True):

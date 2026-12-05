@@ -51,10 +51,25 @@ public class LiveHeadToHeadIndexTest {
         // arrange
         try (ActivityScenario<HeadToHeadActivity> scenario = ActivityScenario.launch(HeadToHeadActivity.class)) {
             onView(withId(R.id.head_to_head_doubles)).perform(click());
-            selectPlayer(R.id.head_to_head_left_first, "Mustafayev", "Elçin Mustafayev", 22);
-            selectPlayer(R.id.head_to_head_left_second, "Erhan", "Erhan Əliyev", 14);
-            selectPlayer(R.id.head_to_head_right_first, "Həşimli", "Xəyal Həşimli", 70);
-            selectPlayer(R.id.head_to_head_right_second, "Əlixan", "Əlixan Əlizadə", 7);
+            Matcher<View> firstField = allOf(isDisplayed(), anyOf(withId(R.id.head_to_head_left_pair),
+                    withId(R.id.head_to_head_left_first)));
+            await(firstField, SystemClock.elapsedRealtime() + 35_000);
+            int[] fieldId = new int[1];
+            onView(firstField).check((field, missing) -> {
+                if (missing != null) throw missing;
+                fieldId[0] = field.getId();
+            });
+            boolean direct = fieldId[0] == R.id.head_to_head_left_pair;
+            if (direct) {
+                selectPair(R.id.head_to_head_left_pair, "Mustafa / Erhan", "Elçin Mustafayev", 22, "Erhan Əliyev", 14);
+                selectPair(R.id.head_to_head_right_pair, "Heshimli / Elixan", "Xəyal Həşimli", 70, "Əlixan Əlizadə", 7);
+            } else {
+                selectPlayer(R.id.head_to_head_left_first, "Mustafayev", "Elçin Mustafayev", 22);
+                selectPlayer(R.id.head_to_head_left_second, "Erhan", "Erhan Əliyev", 14);
+                selectPlayer(R.id.head_to_head_right_first, "Həşimli", "Xəyal Həşimli", 70);
+                selectPlayer(R.id.head_to_head_right_second, "Əlixan", "Əlixan Əlizadə", 7);
+            }
+            Log.i("HeadToHeadIndexLive", "Doubles entry: " + (direct ? "pair directory" : "player fields"));
 
             // act & assert
             verifyPublishedScore("doubles");
@@ -107,6 +122,17 @@ public class LiveHeadToHeadIndexTest {
                 anyOf(withText(name), withText(name + " · Profil " + id)));
         await(suggestion, SystemClock.elapsedRealtime() + 30_000);
         onView(suggestion).perform(scrollTo(), click());
+    }
+
+    private void selectPair(int field, String query, String first, long firstId, String second, long secondId) {
+        onView(withId(field)).perform(scrollTo(), click());
+        onView(withId(R.id.head_to_head_pair_filter)).perform(click(), replaceText(query), closeSoftKeyboard());
+        String namedFirst = first + " · Profil " + firstId;
+        String namedSecond = second + " · Profil " + secondId;
+        onView(anyOf(withText(first + " / " + second), withText(second + " / " + first),
+                withText(namedFirst + " / " + second), withText(second + " / " + namedFirst),
+                withText(first + " / " + namedSecond), withText(namedSecond + " / " + first),
+                withText(namedFirst + " / " + namedSecond), withText(namedSecond + " / " + namedFirst))).perform(click());
     }
 
     private void await(Matcher<View> matcher, long deadline) {

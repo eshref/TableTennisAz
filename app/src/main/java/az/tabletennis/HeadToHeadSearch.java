@@ -32,8 +32,25 @@ final class HeadToHeadSearch {
 
     enum Winner { FIRST, SECOND, NONE }
 
-    record Meeting(MatchSummary match, Winner winner) implements Serializable {
+    record Meeting(MatchSummary match, Winner winner, Boolean firstOnPublishedLeft) implements Serializable {
         private static final long serialVersionUID = 1L;
+
+        MatchSummary matchInSelectedOrder() {
+            // Comparisons saved before pair selection may lack the source-side identity.
+            if (!Boolean.FALSE.equals(firstOnPublishedLeft)) return match;
+            String[] scores = match.score.split("-", 2);
+            return new MatchSummary(match.id, match.right, match.left, match.date, scores[1] + "-" + scores[0],
+                    match.eventId, match.eventName, match.duel, match.teamChild, match.stage, match.publishedGroupLetters());
+        }
+
+        Meeting reverseSelection() {
+            Winner reversed = switch (winner) {
+                case FIRST -> Winner.SECOND;
+                case SECOND -> Winner.FIRST;
+                case NONE -> Winner.NONE;
+            };
+            return new Meeting(match, reversed, firstOnPublishedLeft == null ? null : !firstOnPublishedLeft);
+        }
     }
 
     List<Suggestion> findPlayers(String query) throws IOException {

@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 from threading import local
 from urllib.parse import parse_qs, urlsplit
@@ -277,12 +278,29 @@ def build(website, workers):
     return singles, doubles
 
 
-def publish(output, buckets, refreshed):
+def encode(payload):
+    return (json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def pair_directory(buckets, refreshed):
+    pairs = {}
+    matches = sorted((match for bucket in buckets.values() for match in bucket), key=lambda match: match["id"])
+    for match in matches:
+        for side in (match["left"], match["right"]):
+            identity = tuple(sorted(player["id"] for player in side))
+            pairs[identity] = side
+    return encode({"schema": 1, "refreshedAt": refreshed, "pairs": list(pairs.values())})
+
+
+def publish(output, buckets, refreshed, pairs=None):
     output.mkdir(parents=True, exist_ok=True)
+    if pairs is not None:
+        (output / "pairs.json").write_bytes(pairs)
     for bucket in range(BUCKETS):
         payload = {"schema": 1, "bucket": bucket, "refreshedAt": refreshed, "matches": buckets[bucket]}
-        (output / f"{bucket}.json").write_text(
-            json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+        if bucket == 0 and pairs is not None:
+            payload["pairsSha256"] = sha256(pairs).hexdigest()
+        (output / f"{bucket}.json").write_bytes(encode(payload))
 
 
 def main():
@@ -297,7 +315,7 @@ def main():
     # The Pages workflow deploys the entire staging tree as one publication.
     publish(args.output, singles, refreshed)
     if args.doubles_output is not None:
-        publish(args.doubles_output, doubles, refreshed)
+        publish(args.doubles_output, doubles, refreshed, pair_directory(doubles, refreshed))
 
 
 if __name__ == "__main__":

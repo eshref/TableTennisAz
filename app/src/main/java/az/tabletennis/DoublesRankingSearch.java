@@ -21,9 +21,13 @@ final class DoublesRankingSearch {
     boolean isEmpty() { return wordPatterns.isEmpty(); }
 
     boolean matches(DoublesPair pair) {
+        return matches(pair.first.name, pair.second.name);
+    }
+
+    boolean matches(String firstName, String secondName) {
         if (isEmpty()) return true;
-        String first = foldLetters(pair.first.name);
-        String second = foldLetters(pair.second.name);
+        String first = foldLetters(firstName);
+        String second = foldLetters(secondName);
         long longestPossibleWord = 2L * Math.max(first.length(), second.length());
         for (var entry : wordPatterns.entrySet()) {
             String word = entry.getKey();
