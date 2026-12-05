@@ -1,5 +1,6 @@
 package az.tabletennis;
 
+import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
@@ -40,6 +41,7 @@ import static az.tabletennis.HeadToHeadFixtures.ZAUR_KHAYAL;
 import static az.tabletennis.HeadToHeadFixtures.directory;
 import static az.tabletennis.HeadToHeadFixtures.directoryPlayer;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anything;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assume.assumeTrue;
@@ -199,7 +201,8 @@ public class HeadToHeadDeviceTest {
                 onView(withText(ELCHIN_ERHAN)).check(matches(isDisplayed()));
 
                 // act
-                onView(withText(ELCHIN_ERHAN)).perform(click());
+                onData(anything()).inAdapterView(withId(R.id.head_to_head_pair_list)).atPosition(1)
+                        .onChildView(withText(ELCHIN_ERHAN)).perform(click());
                 openPairPicker(R.id.head_to_head_right_pair);
                 onView(withId(R.id.head_to_head_pair_filter)).perform(click(), replaceText("HESH"), closeSoftKeyboard());
 
@@ -213,6 +216,7 @@ public class HeadToHeadDeviceTest {
                 // act
                 onView(portraitBeside(withText(ALIKHAN_KHAYAL), pairImages(true, true))).perform(click());
                 onView(withId(R.id.head_to_head_doubles)).perform(scrollTo());
+                onView(withId(R.id.head_to_head_right_pair)).perform(scrollTo());
 
                 // assert
                 awaitView(portraitBeside(withId(R.id.head_to_head_right_pair), pairImages(true, true)));
