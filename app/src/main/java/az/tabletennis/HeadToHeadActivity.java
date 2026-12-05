@@ -60,10 +60,11 @@ public final class HeadToHeadActivity extends Activity {
     private HeadToHeadSearch source;
     private HeadToHeadIndex index;
     private HeadToHeadPairDirectory pairDirectory;
-    private Snapshot pairOptions;
+    private Snapshot publishedPairs;
+    private Snapshot savedPairLabels;
     private boolean loadingPairs;
     private boolean triedLoadingPublishedPairs;
-    private boolean usingPublishedPairs;
+    private boolean openingSavedPairs;
     private LinearLayout pairFields;
     private Button leftPair;
     private Button rightPair;
@@ -219,9 +220,7 @@ public final class HeadToHeadActivity extends Activity {
         fields.addView(mode.inputs);
         results.removeAllViews();
         for (Meeting meeting : mode.meetings) results.addView(matchCard(meeting));
-        if (mode == doubles && (pairOptions == null || (!triedLoadingPublishedPairs && application.isOnline()))) {
-            loadPairs();
-        }
+        if (mode == doubles && !triedLoadingPublishedPairs) loadPairs();
         updateControls();
     }
 
@@ -248,18 +247,15 @@ public final class HeadToHeadActivity extends Activity {
     }
 
     private void loadPairs() {
-        if (loadingPairs) return;
-        boolean online = application.isOnline();
-        if (online) triedLoadingPublishedPairs = true;
+        if (loadingPairs || !application.isOnline()) return;
+        triedLoadingPublishedPairs = true;
         loadingPairs = true;
         updateControls();
         pairWorker.execute(() -> {
-            Snapshot published = online ? loadPublishedPairs() : null;
-            Snapshot pairs = published == null ? archive.pairs() : published;
+            Snapshot pairs = loadPublishedPairs();
             main.post(() -> {
                 if (isDestroyed()) return;
-                pairOptions = pairs;
-                usingPublishedPairs = published != null;
+                publishedPairs = pairs;
                 loadingPairs = false;
                 updateControls();
             });
@@ -276,7 +272,26 @@ public final class HeadToHeadActivity extends Activity {
     }
 
     private void openPairPicker(int side) {
-        pairPicker = HeadToHeadPairPicker.show(this, side + 1, pairOptions, doubles.pairs[1 - side],
+        if (openingSavedPairs || pairPicker != null) return;
+        if (publishedPairs != null && application.isOnline()) {
+            showPairPicker(side, publishedPairs);
+            return;
+        }
+        openingSavedPairs = true;
+        pairWorker.execute(() -> {
+            Snapshot saved = archive.pairs();
+            main.post(() -> {
+                openingSavedPairs = false;
+                if (isDestroyed() || active != doubles || loadingPairs || active.status == SearchStatus.RUNNING) return;
+                savedPairLabels = saved;
+                updateControls();
+                showPairPicker(side, saved);
+            });
+        });
+    }
+
+    private void showPairPicker(int side, Snapshot options) {
+        pairPicker = HeadToHeadPairPicker.show(this, side + 1, options, doubles.pairs[1 - side],
                 doubles.pairs[side] != null, pair -> selectPair(side, pair));
         pairPicker.setOnDismissListener(dialog -> pairPicker = null);
     }
@@ -577,12 +592,14 @@ public final class HeadToHeadActivity extends Activity {
         boolean duplicate = hasDuplicatePlayers(selected);
         for (PlayerField field : active.players) field.input.setEnabled(!running);
         if (active == doubles) {
+            boolean online = application.isOnline();
             pairLoading.setVisibility(loadingPairs ? View.VISIBLE : View.GONE);
-            pairFields.setVisibility(!loadingPairs && pairOptions != null ? View.VISIBLE : View.GONE);
-            reloadPairs.setVisibility(!loadingPairs && !usingPublishedPairs && application.isOnline() ? View.VISIBLE : View.GONE);
+            pairFields.setVisibility(loadingPairs ? View.GONE : View.VISIBLE);
+            reloadPairs.setVisibility(!loadingPairs && publishedPairs == null && online ? View.VISIBLE : View.GONE);
             reloadPairs.setEnabled(!running);
-            showSelectedPair(leftPair, doubles.pairs[0], running);
-            showSelectedPair(rightPair, doubles.pairs[1], running);
+            Snapshot labels = online && publishedPairs != null ? publishedPairs : savedPairLabels;
+            showSelectedPair(leftPair, doubles.pairs[0], labels, running);
+            showSelectedPair(rightPair, doubles.pairs[1], labels, running);
         }
         singlesTab.setEnabled(!running);
         doublesTab.setEnabled(!running);
@@ -606,9 +623,9 @@ public final class HeadToHeadActivity extends Activity {
         if (message != 0) status.setText(message);
     }
 
-    private void showSelectedPair(Button field, Pair pair, boolean running) {
-        field.setText(pair == null || pairOptions == null ? getString(R.string.head_to_head_choose_pair)
-                : pairOptions.label(this, pair));
+    private void showSelectedPair(Button field, Pair pair, Snapshot labels, boolean running) {
+        if (pair == null) field.setText(R.string.head_to_head_choose_pair);
+        else field.setText(labels == null ? pair.names() : labels.label(this, pair));
         field.setEnabled(!running);
     }
 

@@ -383,6 +383,7 @@ public class HeadToHeadDeviceTest {
         Matcher<View> field = allOf(withId(id), withEffectiveVisibility(Visibility.VISIBLE));
         awaitView(field);
         onView(field).perform(scrollTo(), click());
+        awaitView(withId(R.id.head_to_head_pair_filter));
     }
 
     private void showSuggestions(int id, String query) {

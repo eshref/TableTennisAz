@@ -670,6 +670,29 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         assertThat(matchCards()).isEmpty();
     }
 
+    @Test public void aComparisonCompletedDuringADirectoryOutageImmediatelySuppliesItsSavedPairs() throws Exception {
+        // arrange
+        HeadToHeadFixtures.publishDoubles(website);
+        HeadToHeadFixtures.publishPairDirectory(website);
+        openDirect(HeadToHeadActivity.class, "", 0);
+        clickText("Qoşalar");
+        openPairPicker(R.id.head_to_head_left_pair);
+        pickPair(ELCHIN_ERHAN);
+        openPairPicker(R.id.head_to_head_right_pair);
+        pickPair(ALIKHAN_KHAYAL);
+        responses.put(HeadToHeadFixtures.PAIR_DIRECTORY, () -> new MockResponse().setResponseCode(503));
+        recreateProductScreen();
+        awaitText("Qoşa siyahısını yenilə");
+
+        // act
+        clickText("Axtar");
+        awaitText("Axtarış tamamlandı");
+        openPairPicker(R.id.head_to_head_left_pair);
+
+        // assert
+        assertThat(pairLabels()).containsExactly(ELCHIN_ERHAN);
+    }
+
     @Test public void playerDirectoryDistinguishesAFailedLookupFromNoMatchingPlayers() throws Exception {
         // arrange
         publish(website);
@@ -754,7 +777,13 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
             View field = activity().findViewById(id);
             if (field != null && field.isShown()) {
                 field.performClick();
-                return;
+                for (int wait = 0; wait < 250; wait++) {
+                    shadowOf(Looper.getMainLooper()).idle();
+                    var dialog = ShadowDialog.getLatestDialog();
+                    if (dialog != null && dialog.isShowing()) return;
+                    Thread.sleep(20);
+                }
+                throw new IllegalStateException("Pair picker did not open for field " + id);
             }
             Thread.sleep(20);
         }
