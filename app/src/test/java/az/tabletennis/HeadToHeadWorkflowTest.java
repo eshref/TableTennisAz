@@ -803,8 +803,9 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         ListView list = pairList();
         List<String> labels = new ArrayList<>();
         for (int i = 0; i < list.getCount(); i++) {
-            var row = (android.widget.TextView) list.getAdapter().getView(i, null, list);
-            labels.add(row.getText().toString());
+            View row = list.getAdapter().getView(i, null, list);
+            android.widget.TextView label = row.findViewById(android.R.id.text1);
+            labels.add(label.getText().toString());
         }
         return labels;
     }
@@ -823,7 +824,8 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
     private void pickPlayer(int id, String query, String fullName) throws InterruptedException {
         field(id).requestFocus();
         field(id).setText(query);
-        View suggestions = ((android.view.ViewGroup) field(id).getParent()).getChildAt(2);
+        View fieldGroup = (View) field(id).getParent().getParent();
+        View suggestions = fieldGroup.findViewById(R.id.head_to_head_suggestions);
         View suggestion = null;
         for (int attempt = 0; attempt < 250 && suggestion == null; attempt++) {
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20));

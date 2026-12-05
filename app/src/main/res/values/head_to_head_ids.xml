@@ -3,6 +3,8 @@
     <item name="head_to_head_doubles" type="id" />
     <item name="head_to_head_left_pair" type="id" />
     <item name="head_to_head_right_pair" type="id" />
+    <item name="head_to_head_suggestions" type="id" />
+    <item name="head_to_head_summary" type="id" />
     <item name="head_to_head_pair_filter" type="id" />
     <item name="head_to_head_pair_list" type="id" />
 </resources>

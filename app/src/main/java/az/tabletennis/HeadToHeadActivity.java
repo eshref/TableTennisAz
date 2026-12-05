@@ -545,6 +545,7 @@ public final class HeadToHeadActivity extends Activity {
 
     private LinearLayout createWinSummary() {
         LinearLayout summary = column();
+        summary.setId(R.id.head_to_head_summary);
         summary.setPadding(dp(12), dp(8), dp(12), dp(6));
         summary.setBackground(Presentation.shape(this, R.color.soft));
 
@@ -800,6 +801,7 @@ public final class HeadToHeadActivity extends Activity {
             group.addView(portraitField(input, portrait, 36));
 
             suggestions = column();
+            suggestions.setId(R.id.head_to_head_suggestions);
             group.addView(suggestions);
             input.setOnFocusChangeListener((view, focused) -> {
                 if (focused && selected == null && activeField != this) suggest(this);

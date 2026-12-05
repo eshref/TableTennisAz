@@ -12,6 +12,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.hasSibling;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
@@ -149,8 +150,8 @@ public class HeadToHeadDeviceTest {
                 onView(withText("3–4")).perform(scrollTo()).check(matches(isDisplayed()));
                 onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
                 onView(summaryName(ILQAR)).perform(scrollTo());
-                awaitView(portraitBeside(withText(ILQAR), playerImage(true)));
-                awaitView(portraitBeside(withText(ASHRAF), playerImage(false)));
+                awaitView(portraitBeside(summaryName(ILQAR), playerImage(true)));
+                awaitView(portraitBeside(summaryName(ASHRAF), playerImage(false)));
                 capture("head-to-head-singles-summary");
                 onView(withContentDescription(ARCHIVE_TOURNAMENT)).check(matches(withId(R.id.match_card)));
                 onView(withContentDescription(ARCHIVE_TEAM_GAME)).check(matches(withId(R.id.match_card)));
@@ -239,7 +240,7 @@ public class HeadToHeadDeviceTest {
                 onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
                 onView(summaryName(ALIKHAN + "\n" + KHAYAL)).perform(scrollTo());
                 onView(summaryName(ELCHIN + "\n" + ERHAN)).check(matches(isDisplayed()));
-                awaitView(portraitBeside(withText(ALIKHAN + "\n" + KHAYAL), pairImages(true, true)));
+                awaitView(portraitBeside(summaryName(ALIKHAN + "\n" + KHAYAL), pairImages(true, true)));
                 capture("head-to-head-results");
                 onView(withContentDescription(DOUBLES_TEAM_GAME)).check(matches(withId(R.id.match_card)));
 
@@ -293,7 +294,8 @@ public class HeadToHeadDeviceTest {
             onView(withText("4–3")).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withContentDescription(ARCHIVE_TEAM_GAME)).check(matches(withId(R.id.match_card)));
-            awaitView(portraitBeside(withText(ILQAR), playerImage(true)));
+            onView(summaryName(ILQAR)).perform(scrollTo());
+            awaitView(portraitBeside(summaryName(ILQAR), playerImage(true)));
             capture("head-to-head-offline-singles");
 
             // act
@@ -326,7 +328,8 @@ public class HeadToHeadDeviceTest {
             onView(withText("1–2")).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withContentDescription(DOUBLES_TEAM_GAME_REVERSED)).check(matches(withId(R.id.match_card)));
-            awaitView(portraitBeside(withText(ALIKHAN + "\n" + KHAYAL), pairImages(true, true)));
+            onView(summaryName(ALIKHAN + "\n" + KHAYAL)).perform(scrollTo());
+            awaitView(portraitBeside(summaryName(ALIKHAN + "\n" + KHAYAL), pairImages(true, true)));
             capture("head-to-head-offline-doubles");
 
             // act
@@ -439,7 +442,7 @@ public class HeadToHeadDeviceTest {
     }
 
     private Matcher<View> summaryName(String name) {
-        return allOf(withText(name), hasSibling(isAssignableFrom(HeadToHeadPortraitView.class)));
+        return allOf(withText(name), isDescendantOfA(withId(R.id.head_to_head_summary)));
     }
 
     private Matcher<View> playerImage(boolean available) {
