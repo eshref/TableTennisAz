@@ -25,9 +25,8 @@ refresh timestamp in place.
 
 [Issue #168](https://github.com/eshref/TableTennisAz/issues/168) publishes verified
 historical pairs and lists them alphabetically. When the directory is unavailable,
-the four-player entry can reopen saved comparisons. Ranked ordering and offline
-pair selection are planned in [#169](https://github.com/eshref/TableTennisAz/issues/169)
-and [#170](https://github.com/eshref/TableTennisAz/issues/170), respectively.
+the four-player entry can reopen saved comparisons. Offline pair selection is
+planned in [#170](https://github.com/eshref/TableTennisAz/issues/170).
 
 Build one directory from the Doubles ranking and the verified doubles sides in
 the daily match index. Identify each pair by its two website player profile IDs,
@@ -35,8 +34,10 @@ regardless of teammate order. This lets Android offer historical pairs and reuse
 the Doubles ranking's name matching while filtering a single downloaded list.
 
 Show ranked pairs in published position order, followed by unranked pairs
-alphabetically. If the ranking fails to refresh, publish the new match indexes
-and build the directory with the last successful ranking observation. Before the
+alphabetically. The daily build fetches the ranking alongside the match refresh
+with a separate time limit. Pages staging compares the ranking observation date
+and match refresh date independently. If the ranking fails to refresh, the new
+match indexes can still publish with the previous observation. Before the
 first successful ranking observation, list the pairs from match history
 alphabetically. Record the ranking observation date separately from the match
 refresh date so a ranking outage can leave the order stale while new results

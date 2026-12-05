@@ -26,8 +26,15 @@ jobs:
         id: refresh
         run: |
           indexes="$RUNNER_TEMP/head-to-head-indexes"
+          mkdir -p "$indexes/doubles-index-v1"
+          timeout --kill-after=5s 8m python scripts/singles-index/generate.py \
+            --ranking-only --workers 4 "$indexes/doubles-index-v1/ranking.json" &
+          ranking_pid=$!
           python scripts/singles-index/generate.py "$indexes/singles-index-v1" \
             --doubles-output "$indexes/doubles-index-v1"
+          if ! wait "$ranking_pid"; then
+            echo "::warning::Doubles ranking observation unavailable. Publishing the match refresh."
+          fi
           echo "artifact=head-to-head-indexes-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:

@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sys
+from unicodedata import normalize
 
 from generate import catalogue_tournaments, publish, reconcile_catalogue
 from publish_alerts import PUBLICATIONS, publication_history, read_deployment, read_live_file
@@ -14,7 +15,10 @@ from report_recovery import report
 CATALOGUE = "tournaments-v1.json"
 INDEXES = ("singles-index-v1", "doubles-index-v1")
 PAIR_DIRECTORY = "doubles-index-v1/pairs.json"
+DOUBLES_RANKING = "doubles-index-v1/ranking.json"
 BUCKETS = 256
+AZERBAIJANI_LETTERS = {letter: position for position, letter in
+                      enumerate("abcçdeəfgğhxıijkqlmnoöprsştuüvwyz", 128)}
 
 
 def index_path(index, bucket):
@@ -43,6 +47,15 @@ def index_metadata(read):
     return metadata
 
 
+def read_pair_directory(read, metadata):
+    body = read(PAIR_DIRECTORY)
+    directory = json.loads(body)
+    if (sha256(body).hexdigest() != metadata["pairsSha256"] or directory["schema"] != 1
+            or directory["refreshedAt"] != metadata["indexesRefreshedAt"] or not isinstance(directory["pairs"], list)):
+        raise ValueError("The doubles pair directory does not match the staged index")
+    return body
+
+
 def stage_indexes(output, read, metadata):
     refreshed = metadata["indexesRefreshedAt"]
 
@@ -61,12 +74,50 @@ def stage_indexes(output, read, metadata):
     with ThreadPoolExecutor(max_workers=16) as workers:
         list(workers.map(stage_bucket, ((index, bucket) for index in INDEXES for bucket in range(BUCKETS))))
     if "pairsSha256" in metadata:
-        body = read(PAIR_DIRECTORY)
-        directory = json.loads(body)
-        if (sha256(body).hexdigest() != metadata["pairsSha256"] or directory["schema"] != 1
-                or directory["refreshedAt"] != refreshed or not isinstance(directory["pairs"], list)):
-            raise ValueError("The doubles pair directory does not match the staged index")
-        (output / PAIR_DIRECTORY).write_bytes(body)
+        (output / PAIR_DIRECTORY).write_bytes(read_pair_directory(read, metadata))
+
+
+def pair_identity(pair):
+    return tuple(sorted(player["id"] for player in pair))
+
+
+def pair_name_key(pair):
+    names = normalize("NFC", " / ".join(player["name"] for player in pair))
+    names = names.replace("I", "ı").replace("İ", "i").lower()
+    return tuple(AZERBAIJANI_LETTERS.get(letter, ord(letter)) for letter in names), pair_identity(pair)
+
+
+def historical_pairs(output):
+    matches = []
+    for bucket in range(BUCKETS):
+        payload = json.loads((output / index_path(INDEXES[1], bucket)).read_bytes())
+        matches.extend(payload["matches"])
+    # Use the latest verified names and teammate order from the selected match indexes.
+    return {pair_identity(side): side for match in sorted(matches, key=lambda match: match["id"])
+            for side in (match["left"], match["right"])}.values()
+
+
+def stage_pair_directory(output, indexes, ranking, rebuild_history):
+    path = output / PAIR_DIRECTORY
+    if rebuild_history:
+        pairs = historical_pairs(output)
+    else:
+        directory = json.loads(path.read_bytes())
+        if "rankingObservedAt" not in directory and not ranking.get("rankingObservedAt"):
+            return  # Carry older candidate directories through without rewriting them.
+        pairs = directory["pairs"]
+    positions = ranking.get("rankedPositions", [])
+    ranked = ranking.get("pairs", [])[:len(positions)]
+    ranked_ids = {pair_identity(pair) for pair in ranked}
+    unranked = sorted((pair for pair in pairs if pair_identity(pair) not in ranked_ids), key=pair_name_key)
+    directory = {"schema": 1, "refreshedAt": indexes["indexesRefreshedAt"], "pairs": ranked + unranked,
+                 "rankingObservedAt": ranking.get("rankingObservedAt"), "rankedPositions": positions}
+    publish(path, directory)
+    digest = sha256(path.read_bytes()).hexdigest()
+    shard_path = output / index_path(INDEXES[1], 0)
+    shard = json.loads(shard_path.read_bytes())
+    publish(shard_path, {**shard, "pairsSha256": digest})
+    indexes["pairsSha256"] = digest
 
 
 def stage(args):
@@ -85,18 +136,28 @@ def stage(args):
     if args.previous_metadata:
         publish(args.previous_metadata, live_metadata)
     source = live_file
+    ranking = {}
+    ranking_updated = False
     if args.indexes:
         def candidate_file(path):
             return (args.indexes / path).read_bytes()
 
         candidate = index_metadata(candidate_file)
+        live = json.loads(read_pair_directory(live_file, live_metadata)) if "pairsSha256" in indexes else {}
+        observation = args.indexes / DOUBLES_RANKING
+        observed = json.loads(observation.read_bytes()) if observation.is_file() else {}
+        observed_at = observed.get("rankingObservedAt")
+        live_observed_at = live.get("rankingObservedAt")
+        ranking_updated = observed_at is not None and (
+            live_observed_at is None or datetime.fromisoformat(observed_at) > datetime.fromisoformat(live_observed_at))
+        ranking = observed if ranking_updated else live
         if datetime.fromisoformat(candidate["indexesRefreshedAt"]) > datetime.fromisoformat(indexes["indexesRefreshedAt"]):
             if "pairsSha256" in indexes and "pairsSha256" not in candidate:
                 raise ValueError("The candidate doubles index would remove the live pair directory")
             indexes = candidate
             source = candidate_file
 
-    if not args.scan and source is live_file:
+    if not args.scan and source is live_file and not ranking_updated:
         publish(args.metadata, live_metadata)
         return
 
@@ -113,6 +174,9 @@ def stage(args):
         catalogue = {**previous, PUBLICATIONS: publication_history(previous, modified)}
 
     stage_indexes(args.output, source, indexes)
+    if ranking_updated or (source is not live_file and "pairsSha256" in indexes):
+        rebuild_history = source is live_file or "pairsSha256" not in indexes
+        stage_pair_directory(args.output, indexes, ranking, rebuild_history)
     output = args.output / CATALOGUE
     if catalogue == previous:
         output.write_bytes(live_body)
@@ -133,7 +197,8 @@ def verify(args):
     read_deployment(f"{args.pages}/{CATALOGUE}", digest, args.wait)
     for index in INDEXES:
         read_live_file(f"{args.pages}/{index_path(index, 0)}", args.wait,
-                       lambda body: index_refresh(body, 0) == refreshed)
+                       lambda body: index_refresh(body, 0) == refreshed and (index == INDEXES[0]
+                           or json.loads(body).get("pairsSha256") == metadata.get("pairsSha256")))
     if "pairsSha256" in metadata:
         pairs_digest = metadata["pairsSha256"]
         read_live_file(f"{args.pages}/{PAIR_DIRECTORY}", args.wait,

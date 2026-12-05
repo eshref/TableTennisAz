@@ -3,6 +3,7 @@
 import argparse
 import json
 import re
+import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -58,7 +59,7 @@ class Website:
         self.source = source.rstrip("/")
         self.connection = local()
 
-    def page(self, path):
+    def body(self, path):
         if not hasattr(self.connection, "session"):
             session = Session()
             session.headers.update({"User-Agent": "TableTennisAz daily head-to-head index",
@@ -71,8 +72,14 @@ class Website:
             if response.status_code in (404, 410):
                 raise MissingPage(f"{path}: HTTP {response.status_code}")
             response.raise_for_status()
-            document = html.fromstring(response.content, parser=html.HTMLParser(encoding="utf-8"))
-        except (RequestException, ParserError) as error:
+            return response.content
+        except RequestException as error:
+            raise ValueError(f"{path}: {error}") from error
+
+    def page(self, path):
+        try:
+            document = html.fromstring(self.body(path), parser=html.HTMLParser(encoding="utf-8"))
+        except ParserError as error:
             raise ValueError(f"{path}: {error}") from error
         # Removed profiles serve the website's standard not-found page with HTTP 200.
         if select(document, ".not-found-page .page-not-found-div"):
@@ -124,6 +131,49 @@ class Website:
             ids.update(linked_id(link.get("href"), PLAYER_LINK)
                        for link in select(page, ".ranking-page-list > a"))
         return ids
+
+    def doubles_ranking(self, workers):
+        path = "/players/duos"
+        positions = {}
+        previous_place = 0
+        for _, page in self.pages(path):
+            rows = select(page, ".ranking-page-list > *")
+            if not rows:
+                raise ValueError(f"{path}: missing doubles ranking")
+            for row in rows:
+                identity = select(row, ".rank-duo-box-main .duo-id")
+                position = select(row, ".rank-duo-box-main .rank-position")
+                if (len(identity) != 1 or len(position) != 1
+                        or not re.fullmatch(r"[1-9][0-9]*", content(identity[0]))
+                        or not re.fullmatch(r"#[1-9][0-9]*", content(position[0]))):
+                    raise ValueError(f"{path}: unusable doubles ranking row")
+                pair_id = int(content(identity[0]))
+                place = int(content(position[0])[1:])
+                if pair_id in positions or place <= previous_place:
+                    raise ValueError(f"{path}: conflicting doubles ranking rows")
+                positions[pair_id] = place
+                previous_place = place
+        observed = utc_now()
+        ranking = {}
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for place, pair in zip(positions.values(), pool.map(self.doubles_pair, positions)):
+                ranking.setdefault(pair_identity(pair), (place, pair))
+        return {"rankingObservedAt": observed, "rankedPositions": [place for place, _ in ranking.values()],
+                "pairs": [pair for _, pair in ranking.values()]}
+
+    def doubles_pair(self, pair_id):
+        path = f"/api/getDuoInfo?id={pair_id}"
+        try:
+            data = json.loads(self.body(path))
+            pair = [{"id": data[f"player{number}Id"], "name": " ".join(data[f"player{number}FullName"].split())}
+                    for number in (1, 2)]
+            if (urlsplit(data["resultsUrl"]).path.rstrip("/") != f"/matches/results/duo/{pair_id}"
+                    or any(type(player["id"]) is not int or player["id"] <= 0 or not player["name"] for player in pair)
+                    or pair[0]["id"] == pair[1]["id"]):
+                raise ValueError("invalid player profiles")
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            raise ValueError(f"{path}: unusable doubles pair: {error}") from error
+        return pair
 
     def events(self):
         events = {}
@@ -282,14 +332,18 @@ def encode(payload):
     return (json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
 
 
+def pair_identity(pair):
+    return tuple(sorted(player["id"] for player in pair))
+
+
 def pair_directory(buckets, refreshed):
     pairs = {}
     matches = sorted((match for bucket in buckets.values() for match in bucket), key=lambda match: match["id"])
     for match in matches:
         for side in (match["left"], match["right"]):
-            identity = tuple(sorted(player["id"] for player in side))
-            pairs[identity] = side
-    return encode({"schema": 1, "refreshedAt": refreshed, "pairs": list(pairs.values())})
+            pairs[pair_identity(side)] = side
+    return encode({"schema": 1, "refreshedAt": refreshed, "pairs": list(pairs.values()),
+                   "rankingObservedAt": None, "rankedPositions": []})
 
 
 def publish(output, buckets, refreshed, pairs=None):
@@ -303,15 +357,31 @@ def publish(output, buckets, refreshed, pairs=None):
         (output / f"{bucket}.json").write_bytes(encode(payload))
 
 
+def utc_now():
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--doubles-output", type=Path)
+    parser.add_argument("--ranking-only", action="store_true", help="write a Doubles ranking observation instead of indexes")
     parser.add_argument("--source", default="https://tabletennis.az")
     parser.add_argument("--workers", type=int, default=10)
     args = parser.parse_args()
-    refreshed = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    singles, doubles = build(Website(args.source), args.workers)
+    website = Website(args.source)
+    if args.ranking_only:
+        args.output.unlink(missing_ok=True)
+        try:
+            ranking = website.doubles_ranking(args.workers)
+        except ValueError as error:
+            sys.exit(f"Doubles ranking unavailable: {error}")
+        temporary = args.output.with_suffix(".tmp")
+        temporary.write_bytes(encode(ranking))
+        temporary.replace(args.output)
+        return
+    refreshed = utc_now()
+    singles, doubles = build(website, args.workers)
     # The Pages workflow deploys the entire staging tree as one publication.
     publish(args.output, singles, refreshed)
     if args.doubles_output is not None:

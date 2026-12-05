@@ -29,12 +29,14 @@ final class HeadToHeadFixtures {
     static final String ALIKHAN = "Əlixan Əlizadə";
     static final String KHAYAL = "Xəyal Həşimli";
     static final String FIRDOVSI = "Firdovsi Kərimov";
+    private static final String ZAUR = "Zaur Məmmədov";
     static final String VAQIF = "Vaqif Babayev";
     static final String SHAKIR = "Şakir Qədirov";
     static final String ELCHIN_ERHAN = ELCHIN + " / " + ERHAN;
     static final String ALIKHAN_KHAYAL = ALIKHAN + " / " + KHAYAL;
     static final String KHAYAL_FIRDOVSI = KHAYAL + " / " + FIRDOVSI;
     static final String VAQIF_SHAKIR = VAQIF + " / " + SHAKIR;
+    static final String ZAUR_KHAYAL = ZAUR + " / " + KHAYAL;
     static final String DOUBLES = "09 Nov. 2026 · Erhan Əliyev / Elçin Mustafayev — Xəyal Həşimli / Əlixan Əlizadə"
             + " · 3-2 · Ping Pong Club Qoşa Reytinq Turniri · Qoşalar · Turnir";
     static final String DOUBLES_NEWER = "20 Nov. 2026 · Əlixan Əlizadə / Xəyal Həşimli — Elçin Mustafayev / Erhan Əliyev"
@@ -194,6 +196,7 @@ final class HeadToHeadFixtures {
                 indexed(30583, first, players(70, KHAYAL, 7, ALIKHAN), "09 Nov. 2026", "3-2", event, 0, false),
                 indexed(31001, second, players(22, ELCHIN, 14, ERHAN), "20 Nov. 2026", "3-1", "Liqa", 0, false),
                 indexed(615, first, second, "10 Nov. 2026", "3-0", "Komanda Liqası", 912, false)));
+        website.put("/doubles-index-v1/70.json", shard(70));
     }
 
     static void publishHistoricalDoubles(Map<String, String> website) {
@@ -215,23 +218,26 @@ final class HeadToHeadFixtures {
     }
 
     static void publishPairDirectory(Map<String, String> website) throws JSONException {
-        publishPairDirectory(website, new JSONArray()
-                .put(players(70, KHAYAL, 32, FIRDOVSI))
+        var pairs = new JSONArray()
                 .put(players(7, ALIKHAN, 70, KHAYAL))
-                .put(players(126, VAQIF, 76, SHAKIR))
-                .put(players(22, ELCHIN, 14, ERHAN)));
+                .put(players(22, ELCHIN, 14, ERHAN))
+                .put(players(175, ZAUR, 70, KHAYAL))
+                .put(players(70, KHAYAL, 32, FIRDOVSI))
+                .put(players(126, VAQIF, 76, SHAKIR));
+        website.put(PAIR_DIRECTORY, pairDirectory(pairs).put("rankingObservedAt", "2026-11-18T07:00:00Z")
+                .put("rankedPositions", new JSONArray().put(2).put(8).put(12)).toString());
     }
 
     static void publishNamesakePairDirectory(Map<String, String> website) throws JSONException {
-        publishPairDirectory(website, new JSONArray()
+        var pairs = new JSONArray()
                 .put(players(70, KHAYAL, 32, FIRDOVSI))
                 .put(players(126, VAQIF, 76, SHAKIR))
-                .put(players(76, SHAKIR, 270, VAQIF)));
+                .put(players(76, SHAKIR, 270, VAQIF));
+        website.put(PAIR_DIRECTORY, pairDirectory(pairs).toString());
     }
 
-    private static void publishPairDirectory(Map<String, String> website, JSONArray pairs) throws JSONException {
-        website.put(PAIR_DIRECTORY, new JSONObject().put("schema", 1).put("refreshedAt", "2026-11-19T07:00:00Z")
-                .put("pairs", pairs).toString());
+    private static JSONObject pairDirectory(JSONArray pairs) throws JSONException {
+        return new JSONObject().put("schema", 1).put("refreshedAt", "2026-11-19T07:00:00Z").put("pairs", pairs);
     }
 
     static void publishEmptyDoubles(Map<String, String> website) {

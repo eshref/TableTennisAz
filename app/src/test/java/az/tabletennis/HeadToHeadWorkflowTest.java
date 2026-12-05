@@ -28,6 +28,7 @@ import static az.tabletennis.HeadToHeadFixtures.OLDER;
 import static az.tabletennis.HeadToHeadFixtures.SHAKIR;
 import static az.tabletennis.HeadToHeadFixtures.VAQIF;
 import static az.tabletennis.HeadToHeadFixtures.VAQIF_SHAKIR;
+import static az.tabletennis.HeadToHeadFixtures.ZAUR_KHAYAL;
 import static az.tabletennis.HeadToHeadFixtures.directory;
 import static az.tabletennis.HeadToHeadFixtures.directoryPlayer;
 import static az.tabletennis.HeadToHeadFixtures.REFRESH_DATE;
@@ -546,7 +547,7 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         filterPairs("ShAK / vaq");
 
         // assert
-        assertThat(pairLabels()).containsExactlyInAnyOrder(historicalOpponent, namesakeOpponent);
+        assertThat(pairLabels()).containsExactly(namesakeOpponent, historicalOpponent);
 
         // act
         pickPair(historicalOpponent);
@@ -595,14 +596,14 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         openPairPicker(R.id.head_to_head_right_pair);
 
         // assert
-        assertThat(pairLabels()).containsExactly(ELCHIN_ERHAN, ALIKHAN_KHAYAL, KHAYAL_FIRDOVSI, VAQIF_SHAKIR);
+        assertThat(pairLabels()).containsExactly(ALIKHAN_KHAYAL, ELCHIN_ERHAN, ZAUR_KHAYAL, KHAYAL_FIRDOVSI, VAQIF_SHAKIR);
         assertThat(searchButton().isEnabled()).isFalse();
 
         // act
         filterPairs("hesh");
 
         // assert
-        assertThat(pairLabels()).containsExactly(ALIKHAN_KHAYAL, KHAYAL_FIRDOVSI);
+        assertThat(pairLabels()).containsExactly(ALIKHAN_KHAYAL, ZAUR_KHAYAL, KHAYAL_FIRDOVSI);
 
         // act
         pickPair(ALIKHAN_KHAYAL);
@@ -633,12 +634,12 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         openPairPicker(R.id.head_to_head_right_pair);
         pickPair(VAQIF_SHAKIR);
         openPairPicker(R.id.head_to_head_left_pair);
-        pickPair(ALIKHAN_KHAYAL);
+        pickPair(ZAUR_KHAYAL);
         clickText("Axtar");
 
         // assert
         awaitText("Matç tapılmadı");
-        assertThat(visibleText()).contains(ALIKHAN_KHAYAL, VAQIF_SHAKIR, REFRESH_DATE)
+        assertThat(visibleText()).contains(ZAUR_KHAYAL, VAQIF_SHAKIR, REFRESH_DATE)
                 .containsSubsequence("Qələbə sayı", "0–0", "Matç tapılmadı");
         assertThat(matchCards()).isEmpty();
     }
