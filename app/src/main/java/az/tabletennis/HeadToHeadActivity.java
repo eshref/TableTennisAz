@@ -60,10 +60,10 @@ public final class HeadToHeadActivity extends Activity {
     private HeadToHeadSearch source;
     private HeadToHeadIndex index;
     private HeadToHeadPairDirectory pairDirectory;
-    private Snapshot publishedPairs;
+    private Snapshot pairOptions;
     private boolean loadingPairs;
-    private boolean triedLoadingPairs;
-    private LinearLayout legacyDoublesFields;
+    private boolean triedLoadingPublishedPairs;
+    private boolean usingPublishedPairs;
     private LinearLayout pairFields;
     private Button leftPair;
     private Button rightPair;
@@ -219,18 +219,22 @@ public final class HeadToHeadActivity extends Activity {
         fields.addView(mode.inputs);
         results.removeAllViews();
         for (Meeting meeting : mode.meetings) results.addView(matchCard(meeting));
-        if (mode == doubles && !triedLoadingPairs && application.isOnline()) loadPairs();
+        if (mode == doubles && (pairOptions == null || (!triedLoadingPublishedPairs && application.isOnline()))) {
+            loadPairs();
+        }
         updateControls();
     }
 
     private void buildDoublesPickers() {
         pairLoading = Presentation.label(this, getString(R.string.head_to_head_loading_pairs), 14);
         pairLoading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        doubles.inputs.addView(pairLoading, 0);
+        doubles.inputs.addView(pairLoading);
         pairFields = column();
-        doubles.inputs.addView(pairFields, 1);
+        doubles.inputs.addView(pairFields);
         leftPair = addPairPicker(0, R.id.head_to_head_left_pair);
         rightPair = addPairPicker(1, R.id.head_to_head_right_pair);
+        reloadPairs = button(R.string.head_to_head_reload_pairs, this::loadPairs);
+        doubles.inputs.addView(reloadPairs);
     }
 
     private Button addPairPicker(int side, int id) {
@@ -244,38 +248,41 @@ public final class HeadToHeadActivity extends Activity {
     }
 
     private void loadPairs() {
-        if (loadingPairs || !application.isOnline()) return;
-        triedLoadingPairs = true;
+        if (loadingPairs) return;
+        boolean online = application.isOnline();
+        if (online) triedLoadingPublishedPairs = true;
         loadingPairs = true;
-        clearSuggestions();
-        hideKeyboard();
         updateControls();
         pairWorker.execute(() -> {
-            Snapshot loaded = null;
-            try {
-                loaded = pairDirectory.load();
-            } catch (IOException failure) {
-                Log.w("HeadToHead", "Could not load the doubles pair directory", failure);
-            }
-            Snapshot pairs = loaded;
+            Snapshot published = online ? loadPublishedPairs() : null;
+            Snapshot pairs = published == null ? archive.pairs() : published;
             main.post(() -> {
                 if (isDestroyed()) return;
-                publishedPairs = pairs;
+                pairOptions = pairs;
+                usingPublishedPairs = published != null;
                 loadingPairs = false;
                 updateControls();
             });
         });
     }
 
+    private Snapshot loadPublishedPairs() {
+        try {
+            return pairDirectory.load();
+        } catch (IOException failure) {
+            Log.w("HeadToHead", "Could not load the doubles pair directory", failure);
+            return null;
+        }
+    }
+
     private void openPairPicker(int side) {
-        pairPicker = HeadToHeadPairPicker.show(this, side + 1, publishedPairs, doubles.selectedPair(1 - side),
-                doubles.selectedPair(side) != null, pair -> selectPair(side, pair));
+        pairPicker = HeadToHeadPairPicker.show(this, side + 1, pairOptions, doubles.pairs[1 - side],
+                doubles.pairs[side] != null, pair -> selectPair(side, pair));
         pairPicker.setOnDismissListener(dialog -> pairPicker = null);
     }
 
     private void selectPair(int side, Pair pair) {
-        doubles.players.get(side * 2).select(pair == null ? null : pair.first());
-        doubles.players.get(side * 2 + 1).select(pair == null ? null : pair.second());
+        doubles.pairs[side] = pair;
         clearMatches();
         doubles.status = SearchStatus.IDLE;
         updateControls();
@@ -412,7 +419,7 @@ public final class HeadToHeadActivity extends Activity {
 
     private void startSearch() {
         List<HeadToHeadSearch.Player> selected = active.selections();
-        if (selected.size() != active.players.size() || hasDuplicatePlayers(selected)) return;
+        if (selected.size() != active.requiredPlayers() || hasDuplicatePlayers(selected)) return;
         int sideSize = selected.size() / 2;
         List<HeadToHeadSearch.Player> left = selected.subList(0, sideSize);
         List<HeadToHeadSearch.Player> right = selected.subList(sideSize, selected.size());
@@ -571,16 +578,15 @@ public final class HeadToHeadActivity extends Activity {
         for (PlayerField field : active.players) field.input.setEnabled(!running);
         if (active == doubles) {
             pairLoading.setVisibility(loadingPairs ? View.VISIBLE : View.GONE);
-            pairFields.setVisibility(publishedPairs != null ? View.VISIBLE : View.GONE);
-            legacyDoublesFields.setVisibility(!loadingPairs && publishedPairs == null ? View.VISIBLE : View.GONE);
-            reloadPairs.setVisibility(application.isOnline() ? View.VISIBLE : View.GONE);
+            pairFields.setVisibility(!loadingPairs && pairOptions != null ? View.VISIBLE : View.GONE);
+            reloadPairs.setVisibility(!loadingPairs && !usingPublishedPairs && application.isOnline() ? View.VISIBLE : View.GONE);
             reloadPairs.setEnabled(!running);
-            showSelectedPair(leftPair, doubles.selectedPair(0), running);
-            showSelectedPair(rightPair, doubles.selectedPair(1), running);
+            showSelectedPair(leftPair, doubles.pairs[0], running);
+            showSelectedPair(rightPair, doubles.pairs[1], running);
         }
         singlesTab.setEnabled(!running);
         doublesTab.setEnabled(!running);
-        search.setEnabled(selected.size() == active.players.size() && !duplicate && !running
+        search.setEnabled(selected.size() == active.requiredPlayers() && !duplicate && !running
                 && (active != doubles || !loadingPairs));
         search.setVisibility(interrupted ? View.GONE : View.VISIBLE);
         retry.setVisibility(interrupted ? View.VISIBLE : View.GONE);
@@ -591,7 +597,7 @@ public final class HeadToHeadActivity extends Activity {
         refreshDate.setVisibility(showRefresh ? View.VISIBLE : View.GONE);
         if (showRefresh) refreshDate.setText(getString(R.string.head_to_head_source_refresh, REFRESH_DAY.format(active.refreshedAt)));
         int message = switch (active.status) {
-            case IDLE -> duplicate ? active.duplicateMessage : 0;
+            case IDLE -> duplicate ? active.duplicateMessage() : 0;
             case RUNNING -> R.string.head_to_head_running;
             case COMPLETE -> active.meetings.isEmpty() ? R.string.head_to_head_empty : R.string.head_to_head_complete;
             case INTERRUPTED -> R.string.head_to_head_interrupted;
@@ -601,8 +607,8 @@ public final class HeadToHeadActivity extends Activity {
     }
 
     private void showSelectedPair(Button field, Pair pair, boolean running) {
-        field.setText(pair == null || publishedPairs == null ? getString(R.string.head_to_head_choose_pair)
-                : publishedPairs.label(this, pair));
+        field.setText(pair == null || pairOptions == null ? getString(R.string.head_to_head_choose_pair)
+                : pairOptions.label(this, pair));
         field.setEnabled(!running);
     }
 
@@ -648,42 +654,32 @@ public final class HeadToHeadActivity extends Activity {
     private final class SearchForm {
         final LinearLayout inputs = column();
         final List<PlayerField> players = new ArrayList<>();
+        final Pair[] pairs;
         final ArrayList<Meeting> meetings = new ArrayList<>();
-        final int duplicateMessage;
         SearchStatus status = SearchStatus.IDLE;
         Instant refreshedAt;
 
         SearchForm(boolean doubles) {
-            if (doubles) {
-                duplicateMessage = R.string.head_to_head_four_distinct_players;
-                legacyDoublesFields = column();
-                inputs.addView(legacyDoublesFields);
-                addPair(1, R.id.head_to_head_left_first, R.id.head_to_head_left_second);
-                addPair(2, R.id.head_to_head_right_first, R.id.head_to_head_right_second);
-                reloadPairs = button(R.string.head_to_head_reload_pairs, HeadToHeadActivity.this::loadPairs);
-                legacyDoublesFields.addView(reloadPairs);
-            } else {
-                duplicateMessage = R.string.head_to_head_distinct_players;
-                players.add(new PlayerField(inputs, R.id.head_to_head_first, R.string.head_to_head_first, null));
-                players.add(new PlayerField(inputs, R.id.head_to_head_second, R.string.head_to_head_second, null));
+            pairs = doubles ? new Pair[2] : null;
+            if (!doubles) {
+                players.add(new PlayerField(inputs, R.id.head_to_head_first, R.string.head_to_head_first));
+                players.add(new PlayerField(inputs, R.id.head_to_head_second, R.string.head_to_head_second));
             }
         }
 
-        private void addPair(int side, int firstId, int secondId) {
-            LinearLayout pair = pairGroup(legacyDoublesFields, side);
-            players.add(new PlayerField(pair, firstId, R.string.head_to_head_first,
-                    getString(R.string.head_to_head_pair_player, side, getString(R.string.head_to_head_first))));
-            players.add(new PlayerField(pair, secondId, R.string.head_to_head_second,
-                    getString(R.string.head_to_head_pair_player, side, getString(R.string.head_to_head_second))));
-        }
+        int requiredPlayers() { return pairs == null ? 2 : 4; }
 
-        Pair selectedPair(int side) {
-            Player first = players.get(side * 2).selected;
-            Player second = players.get(side * 2 + 1).selected;
-            return first == null || second == null ? null : new Pair(first, second);
+        int duplicateMessage() {
+            return pairs == null ? R.string.head_to_head_distinct_players : R.string.head_to_head_four_distinct_players;
         }
 
         List<HeadToHeadSearch.Player> selections() {
+            if (pairs != null) {
+                Pair first = pairs[0];
+                Pair second = pairs[1];
+                if (first == null || second == null) return List.of();
+                return List.of(first.first(), first.second(), second.first(), second.second());
+            }
             List<HeadToHeadSearch.Player> selected = new ArrayList<>();
             for (PlayerField field : players) if (field.selected != null) selected.add(field.selected);
             return selected;
@@ -691,6 +687,14 @@ public final class HeadToHeadActivity extends Activity {
 
         void save(Bundle state, String key) {
             for (int index = 0; index < players.size(); index++) players.get(index).save(state, key + index);
+            if (pairs != null) {
+                for (int side = 0; side < pairs.length; side++) {
+                    Pair pair = pairs[side];
+                    if (pair == null) continue;
+                    state.putSerializable(key + (side * 2) + "-selection", pair.first());
+                    state.putSerializable(key + (side * 2 + 1) + "-selection", pair.second());
+                }
+            }
             state.putSerializable(key + "-meetings", new ArrayList<>(meetings));
             state.putSerializable(key + "-status", status);
             if (refreshedAt != null) state.putString(key + "-refreshed-at", refreshedAt.toString());
@@ -698,6 +702,13 @@ public final class HeadToHeadActivity extends Activity {
 
         void restore(Bundle state, String key) {
             for (int index = 0; index < players.size(); index++) players.get(index).restore(state, key + index);
+            if (pairs != null) {
+                for (int side = 0; side < pairs.length; side++) {
+                    Player first = (Player) state.getSerializable(key + (side * 2) + "-selection");
+                    Player second = (Player) state.getSerializable(key + (side * 2 + 1) + "-selection");
+                    if (first != null && second != null) pairs[side] = new Pair(first, second);
+                }
+            }
             @SuppressWarnings("unchecked")
             List<Meeting> saved = (List<Meeting>) state.getSerializable(key + "-meetings");
             if (saved == null) return;
@@ -715,12 +726,11 @@ public final class HeadToHeadActivity extends Activity {
         HeadToHeadSearch.Player selected;
         boolean settingText;
 
-        PlayerField(LinearLayout form, int id, int label, String accessibleLabel) {
+        PlayerField(LinearLayout form, int id, int label) {
             LinearLayout group = column();
             form.addView(group);
             TextView name = Presentation.label(HeadToHeadActivity.this, getString(label), 14);
             name.setLabelFor(id);
-            name.setContentDescription(accessibleLabel);
             group.addView(name);
             input = new EditText(HeadToHeadActivity.this);
             input.setId(id);
