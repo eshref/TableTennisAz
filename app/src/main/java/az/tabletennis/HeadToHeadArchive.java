@@ -4,6 +4,8 @@ import static az.tabletennis.HeadToHeadSearch.normalizeName;
 import static az.tabletennis.HeadToHeadSearch.profileIds;
 
 import az.tabletennis.HeadToHeadIndex.Comparison;
+import az.tabletennis.HeadToHeadPairDirectory.Pair;
+import az.tabletennis.HeadToHeadPairDirectory.Snapshot;
 import az.tabletennis.HeadToHeadSearch.Meeting;
 import az.tabletennis.HeadToHeadSearch.Player;
 import az.tabletennis.HeadToHeadSearch.Suggestion;
@@ -12,6 +14,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Completed comparisons and their selected profiles are saved together in one atomic snapshot. */
 final class HeadToHeadArchive {
@@ -58,6 +61,21 @@ final class HeadToHeadArchive {
             if (normalizeName(player.name()).contains(normalized)) matches.add(new Suggestion(player, null));
         }
         return matches;
+    }
+
+    Snapshot pairs() {
+        var pairs = new LinkedHashMap<List<Long>, Pair>();
+        for (Completed saved : read().comparisons.values()) {
+            addPair(pairs, saved.first);
+            addPair(pairs, saved.second);
+        }
+        return Snapshot.ordered(new ArrayList<>(pairs.values()), 0);
+    }
+
+    private void addPair(Map<List<Long>, Pair> pairs, List<Player> side) {
+        if (side.size() != 2) return;
+        Pair pair = new Pair(side.get(0), side.get(1));
+        pairs.put(pair.identity(), pair);
     }
 
     private Archive read() {

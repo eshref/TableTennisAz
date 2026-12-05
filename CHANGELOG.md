@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- In **Üz-üzə → Qoşalar**, browse or search for both partners together.
+  After an offline restart, use the pair pickers to reopen saved comparisons
+  with their match lists, win totals, and original refresh dates.
+
 ## 0.12.0 - 2026-11-30
 
 - In singles and doubles tournament results, choose a group such as

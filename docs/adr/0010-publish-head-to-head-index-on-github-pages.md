@@ -23,11 +23,6 @@ refresh timestamp in place.
 
 ## Publish the doubles pair directory with the indexes
 
-[Issue #168](https://github.com/eshref/TableTennisAz/issues/168) publishes verified
-historical pairs and lists them alphabetically. When the directory is unavailable,
-the four-player entry can reopen saved comparisons. Offline pair selection is
-planned in [#170](https://github.com/eshref/TableTennisAz/issues/170).
-
 Build one directory from the Doubles ranking and the verified doubles sides in
 the daily match index. Identify each pair by its two website player profile IDs,
 regardless of teammate order. This lets Android offer historical pairs and reuse

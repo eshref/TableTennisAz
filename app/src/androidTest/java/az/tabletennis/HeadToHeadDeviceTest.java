@@ -6,6 +6,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.hasSibling;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
@@ -26,11 +27,13 @@ import static az.tabletennis.HeadToHeadFixtures.DOUBLES_TEAM_GAME_REVERSED;
 import static az.tabletennis.HeadToHeadFixtures.ELCHIN;
 import static az.tabletennis.HeadToHeadFixtures.ELCHIN_ERHAN;
 import static az.tabletennis.HeadToHeadFixtures.ERHAN;
+import static az.tabletennis.HeadToHeadFixtures.HISTORICAL;
 import static az.tabletennis.HeadToHeadFixtures.ILQAR;
 import static az.tabletennis.HeadToHeadFixtures.KHAYAL;
 import static az.tabletennis.HeadToHeadFixtures.KHAYAL_FIRDOVSI;
 import static az.tabletennis.HeadToHeadFixtures.NEWER;
 import static az.tabletennis.HeadToHeadFixtures.REFRESH_DATE;
+import static az.tabletennis.HeadToHeadFixtures.VAQIF_SHAKIR;
 import static az.tabletennis.HeadToHeadFixtures.ZAUR_KHAYAL;
 import static az.tabletennis.HeadToHeadFixtures.directory;
 import static az.tabletennis.HeadToHeadFixtures.directoryPlayer;
@@ -56,6 +59,9 @@ import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -78,6 +84,7 @@ public class HeadToHeadDeviceTest {
     private static final String ASHRAF_NAMESAKE = ASHRAF + " · Profil 115";
     private static final String ILQAR_PROFILE = ILQAR + " · Profil 13";
     private static final String ILQAR_NAMESAKE = ILQAR + " · Profil 113";
+    private static final String LEGACY_REFRESH_DATE = "Mənbənin yenilənmə tarixi: 26.03.2026";
 
     @Test public void menuSearchAndDetailsReturnWorkWithTheInstalledApp() throws Exception {
         // arrange
@@ -86,6 +93,7 @@ public class HeadToHeadDeviceTest {
         boolean exerciseRetry = "light".equals(arguments.getString("capturePrefix"));
         AtomicBoolean doublesUnavailable = new AtomicBoolean(exerciseRetry);
         Map<String, ByteString> portraits = Map.of(ILQAR_PHOTO, portraitFixture(ILQAR_PHOTO));
+        if (exerciseRetry) givenComparisonFromBeforePairSelection();
         try (MockWebServer server = new MockWebServer()) {
             givenPublishedResults(server, application, portraits, doublesUnavailable);
 
@@ -264,10 +272,26 @@ public class HeadToHeadDeviceTest {
 
             // act
             onView(withId(R.id.head_to_head_doubles)).perform(scrollTo(), click());
-            selectPlayer(R.id.head_to_head_left_first, "Xəy", KHAYAL);
-            selectPlayer(R.id.head_to_head_left_second, "Əli", ALIKHAN);
-            selectPlayer(R.id.head_to_head_right_first, "Elç", ELCHIN);
-            selectPlayer(R.id.head_to_head_right_second, "Erh", ERHAN);
+            openPairPicker(R.id.head_to_head_left_pair);
+
+            // assert
+            onView(withText(KHAYAL_FIRDOVSI)).check(matches(isDisplayed()));
+
+            // act
+            onView(withId(R.id.head_to_head_pair_filter)).perform(click(), replaceText("HESH / elix"), closeSoftKeyboard());
+
+            // assert
+            checkPairOrder(ALIKHAN_KHAYAL);
+
+            // act
+            onView(withText(ALIKHAN_KHAYAL)).perform(click());
+            openPairPicker(R.id.head_to_head_right_pair);
+
+            // assert
+            onView(withText(KHAYAL_FIRDOVSI)).check(doesNotExist());
+
+            // act
+            onView(withText(ELCHIN_ERHAN)).perform(click());
             onView(withText("Axtar")).perform(scrollTo(), click());
 
             // assert
@@ -278,13 +302,34 @@ public class HeadToHeadDeviceTest {
             capture("head-to-head-offline-doubles");
 
             // act
-            selectPlayer(R.id.head_to_head_left_second, "Elç", ELCHIN);
-            selectPlayer(R.id.head_to_head_right_first, "Əli", ALIKHAN);
+            openPairPicker(R.id.head_to_head_left_pair);
+            onView(withId(R.id.head_to_head_pair_filter)).perform(click(), replaceText("kerim / XEY"), closeSoftKeyboard());
+            onView(withText(KHAYAL_FIRDOVSI)).perform(click());
             onView(withText("Axtar")).perform(scrollTo(), click());
 
             // assert
             awaitView(withText("Axtarış tamamlanmadı"));
             onView(withText("Yenidən cəhd et")).perform(scrollTo()).check(matches(isDisplayed()));
+
+            // act
+            openPairPicker(R.id.head_to_head_right_pair);
+            onView(withText(VAQIF_SHAKIR)).perform(click());
+            onView(withText("Axtar")).perform(scrollTo(), click());
+
+            // assert
+            awaitView(withText("Axtarış tamamlandı"));
+            onView(withText("1–0")).perform(scrollTo()).check(matches(isDisplayed()));
+            onView(withText(LEGACY_REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
+            onView(withContentDescription(HISTORICAL)).check(matches(withId(R.id.match_card)));
+            capture("head-to-head-offline-legacy-doubles");
+        }
+    }
+
+    private void givenComparisonFromBeforePairSelection() throws IOException {
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        var archive = new File(instrumentation.getTargetContext().getFilesDir(), "saved-head-to-head");
+        try (var fixture = instrumentation.getContext().getAssets().open("head-to-head/legacy-doubles.archive")) {
+            Files.copy(fixture, archive.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -338,6 +383,7 @@ public class HeadToHeadDeviceTest {
         Matcher<View> field = allOf(withId(id), withEffectiveVisibility(Visibility.VISIBLE));
         awaitView(field);
         onView(field).perform(scrollTo(), click());
+        awaitView(withId(R.id.head_to_head_pair_filter));
     }
 
     private void showSuggestions(int id, String query) {
