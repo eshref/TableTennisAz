@@ -34,10 +34,10 @@ regardless of teammate order. This lets Android offer historical pairs and reuse
 the Doubles ranking's name matching while filtering a single downloaded list.
 
 Show ranked pairs in published position order, followed by unranked pairs
-alphabetically. The daily build sends the verified historical pairs and the
-ranking observation to Pages staging. Staging uses the latest successful ranking
-observation from the build or the live directory. If the ranking fails to refresh,
-the new match indexes can still publish with the previous observation. Before the
+alphabetically. The daily build fetches the ranking alongside the match refresh
+with a separate time limit. Pages staging compares the ranking observation date
+and match refresh date independently. If the ranking fails to refresh, the new
+match indexes can still publish with the previous observation. Before the
 first successful ranking observation, list the pairs from match history
 alphabetically. Record the ranking observation date separately from the match
 refresh date so a ranking outage can leave the order stale while new results

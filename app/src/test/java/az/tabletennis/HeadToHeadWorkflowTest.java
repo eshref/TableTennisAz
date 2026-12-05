@@ -547,7 +547,7 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         filterPairs("ShAK / vaq");
 
         // assert
-        assertThat(pairLabels()).containsExactlyInAnyOrder(historicalOpponent, namesakeOpponent);
+        assertThat(pairLabels()).containsExactly(namesakeOpponent, historicalOpponent);
 
         // act
         pickPair(historicalOpponent);

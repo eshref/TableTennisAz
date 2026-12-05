@@ -6,7 +6,7 @@ import unittest
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from shutil import rmtree
+from shutil import copytree, rmtree
 from threading import Thread
 from urllib.parse import urlsplit
 from urllib.request import urlopen
@@ -313,6 +313,7 @@ class DailySinglesIndexTest(unittest.TestCase):
               website(live_pages) as pages):
             output = Path(temporary)
             indexes = output / "indexes"
+            older_indexes = output / "older-indexes"
             staged = output / "staged"
             metadata = output / "publication.json"
             pair_path = "/doubles-index-v1/pairs.json"
@@ -333,10 +334,20 @@ class DailySinglesIndexTest(unittest.TestCase):
                                    for path in staged.rglob("*.json")})
                 run(PAGES, "verify", "--pages", pages, "--metadata", metadata, "--wait", 0)
 
-            def refresh():
+            def generate_indexes():
                 run(GENERATOR, "--source", source, indexes / "singles-index-v1",
                     "--doubles-output", indexes / "doubles-index-v1")
+
+            def observe_ranking(artifact):
+                return subprocess.run([sys.executable, str(GENERATOR), "--source", source, "--ranking-only",
+                                       str(artifact / "doubles-index-v1/ranking.json")],
+                                      capture_output=True, text=True, timeout=10)
+
+            def refresh():
+                generate_indexes()
+                observation = observe_ranking(indexes)
                 deploy("--indexes", indexes)
+                return observation
 
             def read(path):
                 with urlopen(pages + path, timeout=5) as response:
@@ -346,46 +357,52 @@ class DailySinglesIndexTest(unittest.TestCase):
                 return [[player["id"] for player in pair] for pair in directory["pairs"]]
 
             # act
-            refresh()
+            unavailable = refresh()
             first = read(pair_path)
 
             # assert
+            self.assertNotEqual(unavailable.returncode, 0)
             self.assertIsNone(first["rankingObservedAt"])
             self.assertEqual(first["rankedPositions"], [])
             self.assertEqual(pairs(first), [[20, 21], [15, 16]])
             self.assertEqual([match["id"] for match in read("/doubles-index-v1/15.json")["matches"]], [31])
 
             # arrange
-            source_pages[ranking_path] = ranking((2, 102), (8, 101))
+            source_pages[ranking_path] = ranking((2, 102), (8, 101), (12, 103))
             source_pages[ranked_only_detail] = ranked_pair(102, *ranked_only)
             source_pages["/api/getDuoInfo?id=101"] = ranked_pair(101, *reversed(ranked_in_history))
+            source_pages["/api/getDuoInfo?id=103"] = ranked_pair(103, *reversed(historical))
 
             # act
-            refresh()
+            observed = refresh()
             ranked = read(pair_path)
 
             # assert
+            self.assertEqual(observed.returncode, 0, observed.stderr)
             self.assertIsNotNone(ranked["rankingObservedAt"])
-            self.assertEqual(ranked["rankedPositions"], [2, 8])
-            self.assertEqual(pairs(ranked), [[80, 81], [16, 15], [20, 21]])
+            self.assertEqual(ranked["rankedPositions"], [2, 8, 12])
+            self.assertEqual(pairs(ranked), [[80, 81], [16, 15], [21, 20]])
 
             # arrange
             del source_pages[ranked_only_detail]
             source_pages[event] = results(row(31, doubles=True), row(32, doubles=True))
             source_pages["/matches/32"] = doubles(newly_discovered, historical)
+            copytree(indexes, older_indexes)
+            stale_ranking = (older_indexes / "doubles-index-v1/ranking.json").read_bytes()
             scan = output / "scan.json"
             scan.write_text(json.dumps({"observedAt": 123, "eventIds": [7], "verified": []}))
 
             # act
-            refresh()
+            failed = refresh()
             outage = read(pair_path)
             deploy("--scan", scan)
 
             # assert
+            self.assertNotEqual(failed.returncode, 0)
             self.assertGreater(outage["refreshedAt"], ranked["refreshedAt"])
             self.assertEqual(outage["rankingObservedAt"], ranked["rankingObservedAt"])
-            self.assertEqual(outage["rankedPositions"], [2, 8])
-            self.assertEqual(pairs(outage), [[80, 81], [16, 15], [28, 29], [20, 21]])
+            self.assertEqual(outage["rankedPositions"], [2, 8, 12])
+            self.assertEqual(pairs(outage), [[80, 81], [16, 15], [21, 20], [28, 29]])
             self.assertEqual(read(pair_path), outage)
             self.assertEqual(read("/tournaments-v1.json")["sourceObservedAt"], 123)
             self.assertEqual([match["id"] for match in read("/doubles-index-v1/20.json")["matches"]], [32])
@@ -396,10 +413,28 @@ class DailySinglesIndexTest(unittest.TestCase):
             source_pages[ranked_only_detail] = ranked_pair(102, *ranked_only)
 
             # act
-            refresh()
+            observation = observe_ranking(older_indexes)
+            deploy("--indexes", older_indexes)
             recovered = read(pair_path)
 
             # assert
+            self.assertEqual(observation.returncode, 0, observation.stderr)
             self.assertGreater(recovered["rankingObservedAt"], outage["rankingObservedAt"])
+            self.assertEqual(recovered["refreshedAt"], outage["refreshedAt"])
             self.assertEqual(recovered["rankedPositions"], [1, 6])
             self.assertEqual(pairs(recovered), [[16, 15], [80, 81], [28, 29], [20, 21]])
+            self.assertEqual([match["id"] for match in read("/doubles-index-v1/20.json")["matches"]], [32])
+
+            # arrange
+            generate_indexes()
+            (indexes / "doubles-index-v1/ranking.json").write_bytes(stale_ranking)
+
+            # act
+            deploy("--indexes", indexes)
+            refreshed = read(pair_path)
+
+            # assert
+            self.assertGreater(refreshed["refreshedAt"], recovered["refreshedAt"])
+            self.assertEqual(refreshed["rankingObservedAt"], recovered["rankingObservedAt"])
+            self.assertEqual(refreshed["rankedPositions"], [1, 6])
+            self.assertEqual(pairs(refreshed), pairs(recovered))

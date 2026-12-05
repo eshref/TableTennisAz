@@ -3,6 +3,7 @@
 import argparse
 import json
 import re
+import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -11,7 +12,6 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 from threading import local
-from unicodedata import normalize
 from urllib.parse import parse_qs, urlsplit
 
 from lxml import html
@@ -28,9 +28,6 @@ PLAYER_LINK = re.compile(r"/players/([1-9][0-9]*)/?")
 EVENT_LINK = re.compile(r"/matches/results/event/([1-9][0-9]*)/?")
 MATCH_LINK = re.compile(r"/matches/([1-9][0-9]*)/?")
 RESULT_ROWS = ".match-box, .team-matches-match"
-DOUBLES_RANKING = "ranking.json"
-AZERBAIJANI_LETTERS = {letter: position for position, letter in
-                      enumerate("abcçdeəfgğhxıijkqlmnoöprsştuüvwyz", 128)}
 
 
 def select(node, selector):
@@ -339,19 +336,14 @@ def pair_identity(pair):
     return tuple(sorted(player["id"] for player in pair))
 
 
-def pair_name_key(pair):
-    names = normalize("NFC", " / ".join(player["name"] for player in pair))
-    names = names.replace("I", "ı").replace("İ", "i").lower()
-    return tuple(AZERBAIJANI_LETTERS.get(letter, ord(letter)) for letter in names), pair_identity(pair)
-
-
 def pair_directory(buckets, refreshed):
     pairs = {}
     matches = sorted((match for bucket in buckets.values() for match in bucket), key=lambda match: match["id"])
     for match in matches:
         for side in (match["left"], match["right"]):
             pairs[pair_identity(side)] = side
-    return encode({"schema": 1, "refreshedAt": refreshed, "pairs": sorted(pairs.values(), key=pair_name_key)})
+    return encode({"schema": 1, "refreshedAt": refreshed, "pairs": list(pairs.values()),
+                   "rankingObservedAt": None, "rankedPositions": []})
 
 
 def publish(output, buckets, refreshed, pairs=None):
@@ -373,23 +365,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--doubles-output", type=Path)
+    parser.add_argument("--ranking-only", action="store_true", help="write a Doubles ranking observation instead of indexes")
     parser.add_argument("--source", default="https://tabletennis.az")
     parser.add_argument("--workers", type=int, default=10)
     args = parser.parse_args()
     website = Website(args.source)
+    if args.ranking_only:
+        args.output.unlink(missing_ok=True)
+        try:
+            ranking = website.doubles_ranking(args.workers)
+        except ValueError as error:
+            sys.exit(f"Doubles ranking unavailable: {error}")
+        temporary = args.output.with_suffix(".tmp")
+        temporary.write_bytes(encode(ranking))
+        temporary.replace(args.output)
+        return
     refreshed = utc_now()
     singles, doubles = build(website, args.workers)
     # The Pages workflow deploys the entire staging tree as one publication.
     publish(args.output, singles, refreshed)
     if args.doubles_output is not None:
         publish(args.doubles_output, doubles, refreshed, pair_directory(doubles, refreshed))
-        observation = args.doubles_output / DOUBLES_RANKING
-        try:
-            ranking = website.doubles_ranking(args.workers)
-        except ValueError as error:
-            ranking = None
-            print(f"Doubles ranking unavailable. Match indexes can still publish: {error}", flush=True)
-        observation.write_bytes(encode(ranking))
 
 
 if __name__ == "__main__":
