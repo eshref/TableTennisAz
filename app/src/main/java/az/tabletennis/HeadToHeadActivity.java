@@ -1,6 +1,7 @@
 package az.tabletennis;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -24,6 +25,7 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import az.tabletennis.HeadToHeadPairDirectory.Pair;
 import az.tabletennis.HeadToHeadSearch.Meeting;
 import az.tabletennis.HeadToHeadSearch.Player;
 import az.tabletennis.HeadToHeadSearch.Suggestion;
@@ -51,10 +53,22 @@ public final class HeadToHeadActivity extends Activity {
             .withZone(ZoneId.of("Asia/Baku"));
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService pairWorker = Executors.newSingleThreadExecutor();
     private RankingsApplication application;
     private MainScreenChrome chrome;
     private HeadToHeadSearch source;
     private HeadToHeadIndex index;
+    private HeadToHeadPairDirectory pairDirectory;
+    private List<Pair> publishedPairs;
+    private boolean loadingPairs;
+    private boolean triedLoadingPairs;
+    private LinearLayout legacyDoublesFields;
+    private LinearLayout pairFields;
+    private Button leftPair;
+    private Button rightPair;
+    private TextView pairLoading;
+    private Button reloadPairs;
+    private AlertDialog pairPicker;
     private HeadToHeadArchive archive;
     private ScrollView scroll;
     private SearchForm singles;
@@ -87,7 +101,9 @@ public final class HeadToHeadActivity extends Activity {
         super.onCreate(state);
         application = (RankingsApplication) getApplication();
         source = new HeadToHeadSearch(application.websiteClient());
-        index = new HeadToHeadIndex(application.headToHeadIndexClient());
+        WebsiteClient indexClient = application.headToHeadIndexClient();
+        index = new HeadToHeadIndex(indexClient);
+        pairDirectory = new HeadToHeadPairDirectory(indexClient);
         archive = new HeadToHeadArchive(application);
         chrome = new MainScreenChrome(this, MainScreenChrome.Destination.HEAD_TO_HEAD, null);
 
@@ -112,6 +128,7 @@ public final class HeadToHeadActivity extends Activity {
         form.addView(fields);
         singles = new SearchForm(false);
         doubles = new SearchForm(true);
+        buildDoublesPickers();
         search = button(R.string.head_to_head_search, this::startSearch);
         form.addView(search);
         winSummary = createWinSummary();
@@ -170,6 +187,8 @@ public final class HeadToHeadActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (pairPicker != null) pairPicker.dismiss();
+        pairWorker.shutdownNow();
         stopLoadingSuggestionPortraits();
         worker.shutdownNow();
         main.removeCallbacksAndMessages(null);
@@ -199,6 +218,69 @@ public final class HeadToHeadActivity extends Activity {
         fields.addView(mode.inputs);
         results.removeAllViews();
         for (Meeting meeting : mode.meetings) results.addView(matchCard(meeting));
+        if (mode == doubles && !triedLoadingPairs && application.isOnline()) loadPairs();
+        updateControls();
+    }
+
+    private void buildDoublesPickers() {
+        pairLoading = Presentation.label(this, getString(R.string.head_to_head_loading_pairs), 14);
+        pairLoading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        doubles.inputs.addView(pairLoading, 0);
+        pairFields = column();
+        doubles.inputs.addView(pairFields, 1);
+        leftPair = addPairPicker(0, R.id.head_to_head_left_pair);
+        rightPair = addPairPicker(1, R.id.head_to_head_right_pair);
+    }
+
+    private Button addPairPicker(int side, int id) {
+        LinearLayout group = pairGroup(pairFields, side + 1);
+        group.getChildAt(0).setLabelFor(id);
+        Button picker = button(R.string.head_to_head_choose_pair, () -> openPairPicker(side));
+        picker.setId(id);
+        picker.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        group.addView(picker);
+        return picker;
+    }
+
+    private void loadPairs() {
+        if (loadingPairs || !application.isOnline()) return;
+        triedLoadingPairs = true;
+        loadingPairs = true;
+        clearSuggestions();
+        hideKeyboard();
+        updateControls();
+        pairWorker.execute(() -> {
+            List<Pair> loaded = null;
+            try {
+                loaded = pairDirectory.load();
+            } catch (IOException failure) {
+                Log.w("HeadToHead", "Could not load the doubles pair directory", failure);
+            }
+            List<Pair> pairs = loaded;
+            main.post(() -> {
+                if (isDestroyed()) return;
+                publishedPairs = pairs;
+                loadingPairs = false;
+                updateControls();
+            });
+        });
+    }
+
+    private void openPairPicker(int side) {
+        Pair other = doubles.selectedPair(1 - side);
+        List<Pair> eligible = publishedPairs.stream()
+                .filter(pair -> other == null || !pair.sharesPlayer(other))
+                .collect(Collectors.toList());
+        pairPicker = HeadToHeadPairPicker.show(this, side + 1, eligible, doubles.selectedPair(side) != null,
+                pair -> selectPair(side, pair));
+        pairPicker.setOnDismissListener(dialog -> pairPicker = null);
+    }
+
+    private void selectPair(int side, Pair pair) {
+        doubles.players.get(side * 2).select(pair == null ? null : pair.first());
+        doubles.players.get(side * 2 + 1).select(pair == null ? null : pair.second());
+        clearMatches();
+        doubles.status = SearchStatus.IDLE;
         updateControls();
     }
 
@@ -285,8 +367,7 @@ public final class HeadToHeadActivity extends Activity {
             name.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             name.setPaddingRelative(0, dp(6), dp(12), dp(6));
             View.OnClickListener select = view -> {
-                field.selected = player;
-                field.setText(player.name());
+                field.select(player);
                 clearSuggestions();
                 hideKeyboard();
                 updateControls();
@@ -490,9 +571,19 @@ public final class HeadToHeadActivity extends Activity {
         List<HeadToHeadSearch.Player> selected = active.selections();
         boolean duplicate = hasDuplicatePlayers(selected);
         for (PlayerField field : active.players) field.input.setEnabled(!running);
+        if (active == doubles) {
+            pairLoading.setVisibility(loadingPairs ? View.VISIBLE : View.GONE);
+            pairFields.setVisibility(publishedPairs != null ? View.VISIBLE : View.GONE);
+            legacyDoublesFields.setVisibility(!loadingPairs && publishedPairs == null ? View.VISIBLE : View.GONE);
+            reloadPairs.setVisibility(application.isOnline() ? View.VISIBLE : View.GONE);
+            reloadPairs.setEnabled(!running);
+            showSelectedPair(leftPair, doubles.selectedPair(0), running);
+            showSelectedPair(rightPair, doubles.selectedPair(1), running);
+        }
         singlesTab.setEnabled(!running);
         doublesTab.setEnabled(!running);
-        search.setEnabled(selected.size() == active.players.size() && !duplicate && !running);
+        search.setEnabled(selected.size() == active.players.size() && !duplicate && !running
+                && (active != doubles || !loadingPairs));
         search.setVisibility(interrupted ? View.GONE : View.VISIBLE);
         retry.setVisibility(interrupted ? View.VISIBLE : View.GONE);
         progress.setVisibility(running ? View.VISIBLE : View.GONE);
@@ -509,6 +600,11 @@ public final class HeadToHeadActivity extends Activity {
         };
         status.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
         if (message != 0) status.setText(message);
+    }
+
+    private void showSelectedPair(Button field, Pair pair, boolean running) {
+        field.setText(pair == null ? getString(R.string.head_to_head_choose_pair) : pair.names());
+        field.setEnabled(!running);
     }
 
     private boolean hasDuplicatePlayers(List<HeadToHeadSearch.Player> selected) {
@@ -537,6 +633,19 @@ public final class HeadToHeadActivity extends Activity {
 
     private int dp(int value) { return Presentation.dp(this, value); }
 
+    private LinearLayout pairGroup(LinearLayout container, int side) {
+        LinearLayout pair = column();
+        pair.setPadding(dp(12), dp(8), dp(12), dp(8));
+        pair.setBackground(Presentation.shape(this, R.color.soft));
+        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
+        layout.bottomMargin = dp(8);
+        container.addView(pair, layout);
+        TextView title = Presentation.label(this, getString(R.string.head_to_head_pair, side), 16);
+        if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        pair.addView(title);
+        return pair;
+    }
+
     private final class SearchForm {
         final LinearLayout inputs = column();
         final List<PlayerField> players = new ArrayList<>();
@@ -548,8 +657,12 @@ public final class HeadToHeadActivity extends Activity {
         SearchForm(boolean doubles) {
             if (doubles) {
                 duplicateMessage = R.string.head_to_head_four_distinct_players;
+                legacyDoublesFields = column();
+                inputs.addView(legacyDoublesFields);
                 addPair(1, R.id.head_to_head_left_first, R.id.head_to_head_left_second);
                 addPair(2, R.id.head_to_head_right_first, R.id.head_to_head_right_second);
+                reloadPairs = button(R.string.head_to_head_reload_pairs, HeadToHeadActivity.this::loadPairs);
+                legacyDoublesFields.addView(reloadPairs);
             } else {
                 duplicateMessage = R.string.head_to_head_distinct_players;
                 players.add(new PlayerField(inputs, R.id.head_to_head_first, R.string.head_to_head_first, null));
@@ -558,19 +671,17 @@ public final class HeadToHeadActivity extends Activity {
         }
 
         private void addPair(int side, int firstId, int secondId) {
-            LinearLayout pair = column();
-            pair.setPadding(dp(12), dp(8), dp(12), dp(8));
-            pair.setBackground(Presentation.shape(HeadToHeadActivity.this, R.color.soft));
-            LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
-            layout.bottomMargin = dp(8);
-            inputs.addView(pair, layout);
-            TextView title = Presentation.label(HeadToHeadActivity.this, getString(R.string.head_to_head_pair, side), 16);
-            if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
-            pair.addView(title);
+            LinearLayout pair = pairGroup(legacyDoublesFields, side);
             players.add(new PlayerField(pair, firstId, R.string.head_to_head_first,
                     getString(R.string.head_to_head_pair_player, side, getString(R.string.head_to_head_first))));
             players.add(new PlayerField(pair, secondId, R.string.head_to_head_second,
                     getString(R.string.head_to_head_pair_player, side, getString(R.string.head_to_head_second))));
+        }
+
+        Pair selectedPair(int side) {
+            Player first = players.get(side * 2).selected;
+            Player second = players.get(side * 2 + 1).selected;
+            return first == null || second == null ? null : new Pair(first, second);
         }
 
         List<HeadToHeadSearch.Player> selections() {
@@ -644,6 +755,11 @@ public final class HeadToHeadActivity extends Activity {
             input.setText(text);
             input.setSelection(input.length());
             settingText = false;
+        }
+
+        void select(Player player) {
+            selected = player;
+            setText(player == null ? "" : player.name());
         }
 
         void save(Bundle state, String key) {

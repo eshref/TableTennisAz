@@ -248,7 +248,14 @@ class DailySinglesIndexTest(unittest.TestCase):
             self.assertEqual(namesake["left"][1], {"id": 130, "name": "Tarixi tərəfdaş"})
             self.assertEqual(older["left"][1], {"id": 30, "name": "Tarixi tərəfdaş"})
             self.assertEqual(json.loads((output / "0.json").read_text())["matches"], [])
-            self.assertEqual(len(list(output.iterdir())), 256)
+            self.assertEqual(len(list(output.glob('[0-9]*.json'))), 256)
             singles_shard = json.loads((singles / "15.json").read_text())
             self.assertEqual([match["id"] for match in singles_shard["matches"]], [11])
             self.assertEqual(singles_shard["refreshedAt"], published["refreshedAt"])
+            directory = json.loads((output / "pairs.json").read_text())
+            self.assertEqual((directory["schema"], directory["refreshedAt"]), (1, published["refreshedAt"]))
+            self.assertCountEqual(directory["pairs"], [
+                [{"id": 15, "name": "Əşrəf Səfərov"}, {"id": 30, "name": "Tarixi tərəfdaş"}],
+                [{"id": 15, "name": "Əşrəf Səfərov"}, {"id": 130, "name": "Tarixi tərəfdaş"}],
+                [{"id": 20, "name": "Etibar Yunusov"}, {"id": 21, "name": "Digər tərəfdaş"}],
+            ])

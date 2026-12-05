@@ -13,6 +13,7 @@ from report_recovery import report
 
 CATALOGUE = "tournaments-v1.json"
 INDEXES = ("singles-index-v1", "doubles-index-v1")
+PAIR_DIRECTORY = "doubles-index-v1/pairs.json"
 BUCKETS = 256
 
 
@@ -30,26 +31,42 @@ def index_refresh(body, bucket):
     return refreshed
 
 
-def index_set_refresh(read):
-    singles, doubles = (index_refresh(read(index_path(index, 0)), 0) for index in INDEXES)
+def index_metadata(read):
+    singles_body, doubles_body = (read(index_path(index, 0)) for index in INDEXES)
+    singles, doubles = (index_refresh(body, 0) for body in (singles_body, doubles_body))
     if singles != doubles:
-        raise ValueError("The live singles and doubles indexes are from different refreshes")
-    return singles
+        raise ValueError("The singles and doubles indexes are from different refreshes")
+    metadata = {"indexesRefreshedAt": singles}
+    pairs_digest = json.loads(doubles_body).get("pairsSha256")
+    if pairs_digest is not None:
+        metadata["pairsSha256"] = pairs_digest
+    return metadata
 
 
-def stage_indexes(output, read, refreshed):
+def stage_indexes(output, read, metadata):
+    refreshed = metadata["indexesRefreshedAt"]
+
     def stage_bucket(entry):
         index, bucket = entry
         path = index_path(index, bucket)
         body = read(path)
         if index_refresh(body, bucket) != refreshed:
             raise ValueError(f"Head-to-head bucket {path} is from a different refresh")
+        if index == INDEXES[1] and bucket == 0 and json.loads(body).get("pairsSha256") != metadata.get("pairsSha256"):
+            raise ValueError("The doubles index pair directory changed during staging")
         (output / path).write_bytes(body)
 
     for index in INDEXES:
         (output / index).mkdir(exist_ok=True)
     with ThreadPoolExecutor(max_workers=16) as workers:
         list(workers.map(stage_bucket, ((index, bucket) for index in INDEXES for bucket in range(BUCKETS))))
+    if "pairsSha256" in metadata:
+        body = read(PAIR_DIRECTORY)
+        directory = json.loads(body)
+        if (sha256(body).hexdigest() != metadata["pairsSha256"] or directory["schema"] != 1
+                or directory["refreshedAt"] != refreshed or not isinstance(directory["pairs"], list)):
+            raise ValueError("The doubles pair directory does not match the staged index")
+        (output / PAIR_DIRECTORY).write_bytes(body)
 
 
 def stage(args):
@@ -59,11 +76,11 @@ def stage(args):
     live_body, modified = read_live_file(f"{args.pages}/{CATALOGUE}", args.wait)
     previous = json.loads(live_body)
     catalogue_tournaments(previous)
-    refreshed = index_set_refresh(live_file)
+    indexes = index_metadata(live_file)
     live_metadata = {
         "deploy": False,
         "catalogueSha256": sha256(live_body).hexdigest(),
-        "indexesRefreshedAt": refreshed,
+        **indexes,
     }
     if args.previous_metadata:
         publish(args.previous_metadata, live_metadata)
@@ -72,12 +89,14 @@ def stage(args):
         def candidate_file(path):
             return (args.indexes / path).read_bytes()
 
-        candidate_refresh = index_set_refresh(candidate_file)
-        if datetime.fromisoformat(candidate_refresh) > datetime.fromisoformat(refreshed):
-            refreshed = candidate_refresh
+        candidate = index_metadata(candidate_file)
+        if datetime.fromisoformat(candidate["indexesRefreshedAt"]) > datetime.fromisoformat(indexes["indexesRefreshedAt"]):
+            if "pairsSha256" in indexes and "pairsSha256" not in candidate:
+                raise ValueError("The candidate doubles index would remove the live pair directory")
+            indexes = candidate
             source = candidate_file
 
-    if not args.scan and refreshed == live_metadata["indexesRefreshedAt"]:
+    if not args.scan and source is live_file:
         publish(args.metadata, live_metadata)
         return
 
@@ -93,7 +112,7 @@ def stage(args):
         # Preserve first publication before Pages changes the catalogue's Last-Modified.
         catalogue = {**previous, PUBLICATIONS: publication_history(previous, modified)}
 
-    stage_indexes(args.output, source, refreshed)
+    stage_indexes(args.output, source, indexes)
     output = args.output / CATALOGUE
     if catalogue == previous:
         output.write_bytes(live_body)
@@ -103,7 +122,7 @@ def stage(args):
     publish(args.metadata, {
         "deploy": True,
         "catalogueSha256": sha256(output.read_bytes()).hexdigest(),
-        "indexesRefreshedAt": refreshed,
+        **indexes,
     })
 
 
@@ -115,6 +134,11 @@ def verify(args):
     for index in INDEXES:
         read_live_file(f"{args.pages}/{index_path(index, 0)}", args.wait,
                        lambda body: index_refresh(body, 0) == refreshed)
+    if "pairsSha256" in metadata:
+        pairs_digest = metadata["pairsSha256"]
+        read_live_file(f"{args.pages}/{PAIR_DIRECTORY}", args.wait,
+                       lambda body: sha256(body).hexdigest() == pairs_digest)
+        print(f"Verified live doubles pair directory SHA-256 `{pairs_digest}`.")
     print(f"Verified live catalogue SHA-256 `{digest}` and both Üz-üzə indexes from `{refreshed}`.")
 
 

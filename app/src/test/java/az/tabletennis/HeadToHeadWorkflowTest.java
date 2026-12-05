@@ -2,6 +2,7 @@ package az.tabletennis;
 
 import static az.tabletennis.HeadToHeadFixtures.ASHRAF;
 import static az.tabletennis.HeadToHeadFixtures.ALIKHAN;
+import static az.tabletennis.HeadToHeadFixtures.ALIKHAN_KHAYAL;
 import static az.tabletennis.HeadToHeadFixtures.ARCHIVE_FINAL_DUEL;
 import static az.tabletennis.HeadToHeadFixtures.ARCHIVE_PAGE_TWO_DUEL;
 import static az.tabletennis.HeadToHeadFixtures.ARCHIVE_TEAM_GAME;
@@ -11,16 +12,19 @@ import static az.tabletennis.HeadToHeadFixtures.DOUBLES_NEWER;
 import static az.tabletennis.HeadToHeadFixtures.DOUBLES_SHARD;
 import static az.tabletennis.HeadToHeadFixtures.DOUBLES_TEAM_GAME;
 import static az.tabletennis.HeadToHeadFixtures.ELCHIN;
+import static az.tabletennis.HeadToHeadFixtures.ELCHIN_ERHAN;
 import static az.tabletennis.HeadToHeadFixtures.ERHAN;
 import static az.tabletennis.HeadToHeadFixtures.FIRDOVSI;
 import static az.tabletennis.HeadToHeadFixtures.HISTORICAL;
 import static az.tabletennis.HeadToHeadFixtures.ILQAR;
 import static az.tabletennis.HeadToHeadFixtures.KHAYAL;
+import static az.tabletennis.HeadToHeadFixtures.KHAYAL_FIRDOVSI;
 import static az.tabletennis.HeadToHeadFixtures.MIDDLE;
 import static az.tabletennis.HeadToHeadFixtures.NEWER;
 import static az.tabletennis.HeadToHeadFixtures.OLDER;
 import static az.tabletennis.HeadToHeadFixtures.SHAKIR;
 import static az.tabletennis.HeadToHeadFixtures.VAQIF;
+import static az.tabletennis.HeadToHeadFixtures.VAQIF_SHAKIR;
 import static az.tabletennis.HeadToHeadFixtures.directory;
 import static az.tabletennis.HeadToHeadFixtures.directoryPlayer;
 import static az.tabletennis.HeadToHeadFixtures.REFRESH_DATE;
@@ -37,6 +41,7 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
@@ -55,6 +60,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowDialog;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 36, qualifiers = "w411dp-h500dp", application = HeadToHeadWorkflowTest.IndexFixtureApplication.class)
@@ -523,14 +529,17 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
     @Test public void historicalDoublesRequireTheSelectedProfilesOnTheirExactSides() throws Exception {
         // arrange
         HeadToHeadFixtures.publishHistoricalDoubles(website);
+        HeadToHeadFixtures.publishPairDirectory(website);
         openScreen();
 
         // act
-        openDoubles();
-        pickPlayer(R.id.head_to_head_left_first, "Xəy", KHAYAL);
-        pickPlayer(R.id.head_to_head_left_second, "Fir", FIRDOVSI);
-        pickPlayer(R.id.head_to_head_right_first, "Vaq", VAQIF);
-        pickPlayer(R.id.head_to_head_right_second, "Şak", SHAKIR);
+        openDoublesTab();
+        openPairPicker(R.id.head_to_head_left_pair);
+        filterPairs("KƏRİM / xeyal");
+        pickPair(KHAYAL_FIRDOVSI);
+        openPairPicker(R.id.head_to_head_right_pair);
+        filterPairs("ShAK / vaq");
+        pickPair(VAQIF_SHAKIR);
         clickText("Axtar");
 
         // assert
@@ -550,10 +559,68 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         recreateProductScreen();
 
         // assert
-        assertThat(field(R.id.head_to_head_left_first).isShown()).isTrue();
-        assertThat(visibleText()).contains(KHAYAL, FIRDOVSI, VAQIF, SHAKIR);
+        awaitText(KHAYAL_FIRDOVSI);
+        assertThat(visibleText()).contains(VAQIF_SHAKIR);
         assertThat(visibleText()).containsSequence("Qələbə sayı", "1–0", KHAYAL + "\n" + FIRDOVSI, VAQIF + "\n" + SHAKIR);
         assertThat(matchCards()).containsExactly(HISTORICAL);
+    }
+
+    @Test public void browsesEligiblePairsAndReplacesEitherSideWithoutLosingTheOther() throws Exception {
+        // arrange
+        HeadToHeadFixtures.publishDoubles(website);
+        HeadToHeadFixtures.publishHistoricalDoubles(website);
+        HeadToHeadFixtures.publishPairDirectory(website);
+        openScreen();
+
+        // act
+        openDoublesTab();
+        openPairPicker(R.id.head_to_head_right_pair);
+
+        // assert
+        assertThat(pairLabels()).containsExactly(ELCHIN_ERHAN, ALIKHAN_KHAYAL, VAQIF_SHAKIR, KHAYAL_FIRDOVSI);
+        assertThat(searchButton().isEnabled()).isFalse();
+
+        // act
+        filterPairs("hesh");
+
+        // assert
+        assertThat(pairLabels()).containsExactly(ALIKHAN_KHAYAL, KHAYAL_FIRDOVSI);
+
+        // act
+        pickPair(ALIKHAN_KHAYAL);
+        openPairPicker(R.id.head_to_head_left_pair);
+
+        // assert
+        assertThat(pairLabels()).containsExactly(ELCHIN_ERHAN, VAQIF_SHAKIR);
+
+        // act
+        pickPair(ELCHIN_ERHAN);
+        clickText("Axtar");
+
+        // assert
+        awaitText("Axtarış tamamlandı");
+        assertThat(visibleText()).containsSequence("Qələbə sayı", "2–1", ELCHIN + "\n" + ERHAN, ALIKHAN + "\n" + KHAYAL);
+
+        // act
+        openPairPicker(R.id.head_to_head_right_pair);
+        findText(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "Seçimi sil").performClick();
+
+        // assert
+        assertThat(visibleText()).contains(ELCHIN_ERHAN).doesNotContain(ALIKHAN_KHAYAL, "Qələbə sayı");
+        assertThat(searchButton().isEnabled()).isFalse();
+
+        // act
+        openPairPicker(R.id.head_to_head_right_pair);
+        pickPair(VAQIF_SHAKIR);
+        openPairPicker(R.id.head_to_head_left_pair);
+        pickPair(ALIKHAN_KHAYAL);
+        clickText("Axtar");
+
+        // assert
+        awaitText("Matç tapılmadı");
+        assertThat(visibleText()).contains(ALIKHAN_KHAYAL, VAQIF_SHAKIR, REFRESH_DATE)
+                .containsSubsequence("Qələbə sayı", "0–0", "Matç tapılmadı");
+        assertThat(matchCards()).isEmpty();
     }
 
     @Test public void playerDirectoryDistinguishesAFailedLookupFromNoMatchingPlayers() throws Exception {
@@ -628,10 +695,54 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
     }
 
     private void openDoubles() throws Exception {
+        openDoublesTab();
+        awaitText("Qoşa 1");
+    }
+
+    private void openDoublesTab() throws Exception {
         clickText("☰");
         clickText("Üz-üzə");
         followNavigation();
         clickText("Qoşalar");
+    }
+
+    private void openPairPicker(int id) throws InterruptedException {
+        for (int attempt = 0; attempt < 250; attempt++) {
+            shadowOf(Looper.getMainLooper()).idle();
+            View field = activity().findViewById(id);
+            if (field != null && field.isShown()) {
+                field.performClick();
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new IllegalStateException("No visible pair picker " + id);
+    }
+
+    private void filterPairs(String query) {
+        EditText input = ShadowDialog.getLatestDialog().findViewById(R.id.head_to_head_pair_filter);
+        input.setText(query);
+    }
+
+    private ListView pairList() {
+        return ShadowDialog.getLatestDialog().findViewById(R.id.head_to_head_pair_list);
+    }
+
+    private List<String> pairLabels() {
+        ListView list = pairList();
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < list.getCount(); i++) {
+            var row = (android.widget.TextView) list.getAdapter().getView(i, null, list);
+            labels.add(row.getText().toString());
+        }
+        return labels;
+    }
+
+    private void pickPair(String name) {
+        ListView list = pairList();
+        int position = pairLabels().indexOf(name);
+        if (position < 0) throw new IllegalStateException("No pair option for " + name);
+        list.performItemClick(list.getAdapter().getView(position, null, list), position, list.getItemIdAtPosition(position));
     }
 
     private EditText field(int id) { return activity().findViewById(id); }

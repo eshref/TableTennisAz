@@ -10,6 +10,7 @@ final class HeadToHeadFixtures {
 
     static final String SINGLES_SHARD = "/singles-index-v1/13.json";
     static final String DOUBLES_SHARD = "/doubles-index-v1/7.json";
+    static final String PAIR_DIRECTORY = "/doubles-index-v1/pairs.json";
     static final String REFRESH_DATE = "Mənbənin yenilənmə tarixi: 19.11.2026";
 
     static final String ASHRAF = "Əşrəf Səfərov";
@@ -30,6 +31,10 @@ final class HeadToHeadFixtures {
     static final String FIRDOVSI = "Firdovsi Kərimov";
     static final String VAQIF = "Vaqif Babayev";
     static final String SHAKIR = "Şakir Qədirov";
+    static final String ELCHIN_ERHAN = ELCHIN + " / " + ERHAN;
+    static final String ALIKHAN_KHAYAL = ALIKHAN + " / " + KHAYAL;
+    static final String KHAYAL_FIRDOVSI = KHAYAL + " / " + FIRDOVSI;
+    static final String VAQIF_SHAKIR = VAQIF + " / " + SHAKIR;
     static final String DOUBLES = "09 Nov. 2026 · Erhan Əliyev / Elçin Mustafayev — Xəyal Həşimli / Əlixan Əlizadə"
             + " · 3-2 · Ping Pong Club Qoşa Reytinq Turniri · Qoşalar · Turnir";
     static final String DOUBLES_NEWER = "20 Nov. 2026 · Əlixan Əlizadə / Xəyal Həşimli — Elçin Mustafayev / Erhan Əliyev"
@@ -201,6 +206,16 @@ final class HeadToHeadFixtures {
                         "26 Mar. 2026", "3-2", event, 0, false),
                 indexed(24002, first, players(76, SHAKIR, 270, VAQIF),
                         "27 Mar. 2026", "3-0", event, 0, false)));
+    }
+
+    static void publishPairDirectory(Map<String, String> website) throws JSONException {
+        website.put(PAIR_DIRECTORY, new JSONObject()
+                .put("schema", 1).put("refreshedAt", "2026-11-19T07:00:00Z")
+                .put("pairs", new JSONArray()
+                        .put(players(70, KHAYAL, 32, FIRDOVSI))
+                        .put(players(7, ALIKHAN, 70, KHAYAL))
+                        .put(players(126, VAQIF, 76, SHAKIR))
+                        .put(players(22, ELCHIN, 14, ERHAN))).toString());
     }
 
     static void publishEmptyDoubles(Map<String, String> website) {
