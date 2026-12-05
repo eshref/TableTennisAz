@@ -21,11 +21,28 @@ Tournament scans carry the latest published pair forward. A failed refresh
 or a retry with an older pair leaves both live indexes and their source
 refresh timestamp in place.
 
+## Publish the doubles pair directory with the indexes
+
+Build one directory from the Doubles ranking and the verified doubles sides in
+the daily match index. Identify each pair by its two website player profile IDs,
+regardless of teammate order. This lets Android offer historical pairs and reuse
+the Doubles ranking's name matching while filtering a single downloaded list.
+
+Show ranked pairs in published position order, followed by unranked pairs
+alphabetically. If the ranking fails to refresh, publish the new match indexes
+and build the directory with the last successful ranking observation. Before the
+first successful ranking observation, list the pairs from match history
+alphabetically. Record the ranking observation date separately from the match
+refresh date so a ranking outage can leave the order stale while new results
+still appear. Tournament catalogue publications carry the directory forward with
+the indexes.
+
 When Android cannot fetch the index, show the latest completed result saved for
 the same matchup with its original source refresh date. If there is no saved
 result for that matchup, show **Axtarış tamamlanmadı** and **Yenidən cəhd et**.
-When offline, autocomplete uses the player names and profile IDs saved with
-completed searches so those matchups can be reopened after an app restart.
+When offline, singles autocomplete uses saved players and the doubles pickers
+use the pairs from saved completed comparisons. Matchups saved before the
+switch to pair selection can still be reopened after an app restart.
 
 The acceptance target is five seconds from **Axtar** to the final **Qələbə sayı**
 on a normal connection, including a first search after a fresh install. Measure
