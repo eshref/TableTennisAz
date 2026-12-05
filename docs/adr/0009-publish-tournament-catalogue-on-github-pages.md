@@ -16,8 +16,8 @@ the existing site from `docs/`, adds `tournaments-v1.json`, and deploys the
 whole site. After merging the workflow, set the repository's **Settings →
 Pages → Source** to **GitHub Actions** and dispatch **Tournament catalogue**
 on `main` for the first publication. The site URL and the privacy policy URL
-are preserved. Catalogue scans are scheduled for 00:17, 08:17, 12:17, 16:17,
-and 20:17 in Asia/Baku. If GitHub misses a run, the next scheduled scan can
+are preserved. Catalogue scans are scheduled for 00:17, 03:17, 08:17, 12:17,
+16:17, and 20:17 in Asia/Baku. If GitHub misses a run, the next scheduled scan can
 pick up the latest results. For urgent publication, dispatch **Tournament
 catalogue** on `main`. Scheduled and manual scans verify the full Results
 index and carry forward both live Üz-üzə indexes. Üz-üzə has its own

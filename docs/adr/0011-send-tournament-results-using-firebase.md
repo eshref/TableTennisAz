@@ -64,11 +64,12 @@ build to make alerts available to Play users.
 
 ## Catalogue schedule
 
-Run five automatic catalogue scans each day at 00:17, 08:17, 12:17, 16:17,
-and 20:17 in Asia/Baku. Each scan rechecks all listed tournaments, so the
-next scheduled scan can pick up the latest results if GitHub misses a run.
-This cadence replaces the 30-minute schedule and the one-hour delivery target
-and reduces repeated requests to tabletennis.az.
+Run six automatic catalogue scans each day at 00:17, 03:17, 08:17, 12:17,
+16:17, and 20:17 in Asia/Baku. The 03:17 scan can pick up results posted after
+the midnight scan and send alerts before morning. Each scan rechecks all
+listed tournaments, so the next scheduled scan can pick up the latest results
+if GitHub misses a run. This cadence replaces the 30-minute schedule and the
+one-hour delivery target and reduces repeated requests to tabletennis.az.
 
 The separate daily Üz-üzə refresh also deploys the public site and preserves
 pending alerts for the next tournament run. Dispatch **Tournament catalogue**
