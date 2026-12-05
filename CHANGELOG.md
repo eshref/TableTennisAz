@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-05
+
+- In **Üz-üzə**, see player portraits in selected singles entries, doubles
+  pair pickers, selected pairs, and the win summary. Previously loaded
+  portraits are available offline.
+- The app menu uses a bell for **Turnir bildirişləri** and a shield for
+  **Məxfilik siyasəti**.
+
 ## 0.13.0 - 2026-12-05
 
 - In **Üz-üzə → Qoşalar**, browse doubles pairs or search using one or both
