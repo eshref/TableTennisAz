@@ -24,7 +24,7 @@ import java.util.function.Consumer;
 
 final class HeadToHeadPairPicker {
     static AlertDialog show(Activity activity, int side, Snapshot directory, Pair other, boolean hasSelection,
-                            Consumer<Pair> select) {
+                            boolean online, Consumer<Pair> select) {
         List<Pair> eligible = new ArrayList<>();
         for (Pair pair : directory.pairs()) {
             if (other == null || !pair.sharesPlayer(other)) eligible.add(pair);
@@ -58,12 +58,11 @@ final class HeadToHeadPairPicker {
 
         var adapter = new ArrayAdapter<Pair>(activity, android.R.layout.simple_list_item_1, new ArrayList<>(eligible)) {
             @Override public View getView(int position, View recycled, ViewGroup parent) {
-                TextView label = recycled == null ? Presentation.label(activity, "", 16) : (TextView) recycled;
-                label.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-                label.setMinHeight(rowHeight);
-                label.setPaddingRelative(padding, padding / 2, padding, padding / 2);
-                label.setText(directory.label(activity, getItem(position)));
-                return label;
+                PairRow row = recycled == null ? new PairRow(activity, padding, rowHeight) : (PairRow) recycled;
+                Pair pair = getItem(position);
+                row.label.setText(directory.label(activity, pair));
+                row.portrait.show(pair.players(), null, online);
+                return row;
             }
         };
         list.setAdapter(adapter);
@@ -98,5 +97,25 @@ final class HeadToHeadPairPicker {
         content.requestFocus();
         dialog.show();
         return dialog;
+    }
+
+    private static final class PairRow extends LinearLayout {
+        final TextView label;
+        final HeadToHeadPortraitView portrait;
+
+        PairRow(Activity activity, int padding, int rowHeight) {
+            super(activity);
+            setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            setMinimumHeight(rowHeight);
+            setPaddingRelative(padding, padding / 4, padding, padding / 4);
+            portrait = new HeadToHeadPortraitView(activity);
+            int portraitSize = Presentation.dp(activity, 40);
+            LayoutParams photo = new LayoutParams(portraitSize, portraitSize);
+            photo.setMarginEnd(Presentation.dp(activity, 10));
+            addView(portrait, photo);
+            label = Presentation.label(activity, "", 16);
+            label.setId(android.R.id.text1);
+            addView(label, new LayoutParams(0, -2, 1));
+        }
     }
 }

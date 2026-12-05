@@ -8,9 +8,11 @@ import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.hasSibling;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
@@ -80,6 +82,8 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class HeadToHeadDeviceTest {
     private static final String ILQAR_PHOTO = "/portraits/ilqar.png";
+    private static final String ALIKHAN_PHOTO = "/portraits/elixan.png";
+    private static final String KHAYAL_PHOTO = "/portraits/xeyal.png";
     private static final String ASHRAF_PROFILE = ASHRAF + " · Profil 15";
     private static final String ASHRAF_NAMESAKE = ASHRAF + " · Profil 115";
     private static final String ILQAR_PROFILE = ILQAR + " · Profil 13";
@@ -92,7 +96,8 @@ public class HeadToHeadDeviceTest {
         var arguments = InstrumentationRegistry.getArguments();
         boolean exerciseRetry = "light".equals(arguments.getString("capturePrefix"));
         AtomicBoolean doublesUnavailable = new AtomicBoolean(exerciseRetry);
-        Map<String, ByteString> portraits = Map.of(ILQAR_PHOTO, portraitFixture(ILQAR_PHOTO));
+        Map<String, ByteString> portraits = Map.of(ILQAR_PHOTO, portraitFixture(ILQAR_PHOTO),
+                ALIKHAN_PHOTO, portraitFixture(ALIKHAN_PHOTO), KHAYAL_PHOTO, portraitFixture(KHAYAL_PHOTO));
         if (exerciseRetry) givenComparisonFromBeforePairSelection();
         try (MockWebServer server = new MockWebServer()) {
             givenPublishedResults(server, application, portraits, doublesUnavailable);
@@ -100,11 +105,18 @@ public class HeadToHeadDeviceTest {
             // act
             try (ActivityScenario<RankingsActivity> rankings = ActivityScenario.launch(RankingsActivity.class)) {
                 onView(withId(R.id.open_menu)).perform(click());
+                onView(withId(R.id.privacy_policy)).perform(scrollTo());
+
+                // assert
+                onView(withId(R.id.tournament_alerts)).check(matches(hasLeadingIcon()));
+                onView(withId(R.id.privacy_policy)).check(matches(hasLeadingIcon()));
+                capture("head-to-head-menu");
+
+                // act
                 onView(withId(R.id.destination_head_to_head)).perform(scrollTo());
 
                 // assert
                 onView(withId(R.id.destination_head_to_head)).check(matches(withText("Üz-üzə")));
-                capture("head-to-head-menu");
 
                 // act
                 onView(withId(R.id.destination_head_to_head)).perform(click());
@@ -125,6 +137,11 @@ public class HeadToHeadDeviceTest {
 
                 // act
                 onView(suggestion(ILQAR_PROFILE)).perform(scrollTo(), click());
+
+                // assert
+                awaitView(portraitBeside(withId(R.id.head_to_head_second), playerImage(true)));
+
+                // act
                 onView(withText("Axtar")).perform(scrollTo(), click());
 
                 // assert
@@ -132,7 +149,9 @@ public class HeadToHeadDeviceTest {
                 onView(withText("Qələbə sayı")).perform(scrollTo()).check(matches(isDisplayed()));
                 onView(withText("3–4")).perform(scrollTo()).check(matches(isDisplayed()));
                 onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
-                onView(allOf(withText(ILQAR), hasSibling(withText(ASHRAF)))).perform(scrollTo());
+                onView(summaryName(ILQAR)).perform(scrollTo());
+                awaitView(portraitBeside(summaryName(ILQAR), playerImage(true)));
+                awaitView(portraitBeside(summaryName(ASHRAF), playerImage(false)));
                 capture("head-to-head-singles-summary");
                 onView(withContentDescription(ARCHIVE_TOURNAMENT)).check(matches(withId(R.id.match_card)));
                 onView(withContentDescription(ARCHIVE_TEAM_GAME)).check(matches(withId(R.id.match_card)));
@@ -188,12 +207,18 @@ public class HeadToHeadDeviceTest {
                 onView(withText(ALIKHAN_KHAYAL)).check(matches(isDisplayed()));
                 checkPairOrder(ALIKHAN_KHAYAL, ZAUR_KHAYAL);
                 if (exerciseRetry) onView(withText(KHAYAL_FIRDOVSI)).check(matches(isDisplayed()));
+                awaitView(portraitBeside(withText(ALIKHAN_KHAYAL), pairImages(true, true)));
                 ScreenshotCheckpoint.captureDisplay(captureFile("head-to-head-doubles-suggestions"));
 
                 // act
-                onView(withText(ALIKHAN_KHAYAL)).perform(click());
+                onView(portraitBeside(withText(ALIKHAN_KHAYAL), pairImages(true, true))).perform(click());
                 onView(withId(R.id.head_to_head_doubles)).perform(scrollTo());
+
+                // assert
+                awaitView(portraitBeside(withId(R.id.head_to_head_right_pair), pairImages(true, true)));
                 capture("head-to-head-doubles-form");
+
+                // act
                 onView(withText("Axtar")).perform(scrollTo(), click());
                 if (exerciseRetry) {
                     // assert
@@ -213,8 +238,9 @@ public class HeadToHeadDeviceTest {
                 awaitView(allOf(withText("2–1"), isDisplayed()));
                 onView(withText("Qələbə sayı")).perform(scrollTo()).check(matches(isDisplayed()));
                 onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
-                onView(allOf(withText(ALIKHAN + "\n" + KHAYAL), hasSibling(withText(ELCHIN + "\n" + ERHAN))))
-                        .perform(scrollTo());
+                onView(summaryName(ALIKHAN + "\n" + KHAYAL)).perform(scrollTo());
+                onView(summaryName(ELCHIN + "\n" + ERHAN)).check(matches(isDisplayed()));
+                awaitView(portraitBeside(summaryName(ALIKHAN + "\n" + KHAYAL), pairImages(true, true)));
                 capture("head-to-head-results");
                 onView(withContentDescription(DOUBLES_TEAM_GAME)).check(matches(withId(R.id.match_card)));
 
@@ -268,6 +294,8 @@ public class HeadToHeadDeviceTest {
             onView(withText("4–3")).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withContentDescription(ARCHIVE_TEAM_GAME)).check(matches(withId(R.id.match_card)));
+            onView(summaryName(ILQAR)).perform(scrollTo());
+            awaitView(portraitBeside(summaryName(ILQAR), playerImage(true)));
             capture("head-to-head-offline-singles");
 
             // act
@@ -282,6 +310,7 @@ public class HeadToHeadDeviceTest {
 
             // assert
             checkPairOrder(ALIKHAN_KHAYAL);
+            awaitView(portraitBeside(withText(ALIKHAN_KHAYAL), pairImages(true, true)));
 
             // act
             onView(withText(ALIKHAN_KHAYAL)).perform(click());
@@ -299,6 +328,8 @@ public class HeadToHeadDeviceTest {
             onView(withText("1–2")).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withContentDescription(DOUBLES_TEAM_GAME_REVERSED)).check(matches(withId(R.id.match_card)));
+            onView(summaryName(ALIKHAN + "\n" + KHAYAL)).perform(scrollTo());
+            awaitView(portraitBeside(summaryName(ALIKHAN + "\n" + KHAYAL), pairImages(true, true)));
             capture("head-to-head-offline-doubles");
 
             // act
@@ -344,6 +375,8 @@ public class HeadToHeadDeviceTest {
         pages.put("/search?query=s%C9%99f", directory(directoryPlayer(15, ASHRAF, null), directoryPlayer(115, ASHRAF, null)));
         pages.put("/search?query=ilq", directory(directoryPlayer(13, ILQAR, ILQAR_PHOTO),
                 directoryPlayer(113, ILQAR, "/portraits/unavailable.png")));
+        pages.put("/players/7", playerProfile(7, ALIKHAN, ALIKHAN_PHOTO));
+        pages.put("/players/70", playerProfile(70, KHAYAL, KHAYAL_PHOTO));
         new RankingsStore(application).write(new RankingSnapshot(
                 Collections.singletonList(new RankingSnapshot.Player(13, ILQAR, 894)), application.clock().millis()));
         server.setDispatcher(new Dispatcher() {
@@ -361,6 +394,12 @@ public class HeadToHeadDeviceTest {
         application.hostWebsiteFixtures(server);
     }
 
+    private String playerProfile(int id, String name, String portrait) {
+        return "<div id='center'><div class='player-block'><div class='name-div'>" + name
+                + "</div><div class='player-block-picture'><img src='" + portrait + "'></div></div>"
+                + "<div id='chart-user-id'>" + id + "</div></div>";
+    }
+
     private void selectPlayer(int id, String query, String name) {
         showSuggestions(id, query);
         Matcher<View> button = suggestion(name);
@@ -373,8 +412,8 @@ public class HeadToHeadDeviceTest {
             if (missing != null) throw missing;
             ListView list = (ListView) view;
             for (int position = 0; position < labels.length; position++) {
-                TextView row = (TextView) list.getChildAt(position);
-                assertThat(row.getText().toString(), is(labels[position]));
+                TextView label = list.getChildAt(position).findViewById(android.R.id.text1);
+                assertThat(label.getText().toString(), is(labels[position]));
             }
         });
     }
@@ -395,17 +434,52 @@ public class HeadToHeadDeviceTest {
     }
 
     private Matcher<View> suggestionPortrait(String label, boolean available) {
-        return allOf(withId(android.R.id.icon), hasSibling(suggestion(label)),
-                new BoundedMatcher<View, ImageView>(ImageView.class) {
-                    @Override protected boolean matchesSafely(ImageView view) {
-                        return available ? view.getDrawable() instanceof BitmapDrawable
-                                : view.getDrawable() instanceof VectorDrawable;
-                    }
+        return allOf(withId(android.R.id.icon), hasSibling(suggestion(label)), playerImage(available));
+    }
 
-                    @Override public void describeTo(Description description) {
-                        description.appendText(available ? "player portrait" : "player silhouette");
-                    }
-                });
+    private Matcher<View> portraitBeside(Matcher<View> label, Matcher<View> image) {
+        return allOf(withId(android.R.id.icon), hasSibling(label), hasDescendant(image), isDisplayed());
+    }
+
+    private Matcher<View> summaryName(String name) {
+        return allOf(withText(name), isDescendantOfA(withId(R.id.head_to_head_summary)));
+    }
+
+    private Matcher<View> playerImage(boolean available) {
+        return new BoundedMatcher<View, ImageView>(ImageView.class) {
+            @Override protected boolean matchesSafely(ImageView view) {
+                return available ? view.getDrawable() instanceof BitmapDrawable : view.getDrawable() instanceof VectorDrawable;
+            }
+
+            @Override public void describeTo(Description description) {
+                description.appendText(available ? "player photo" : "player silhouette");
+            }
+        };
+    }
+
+    private Matcher<View> pairImages(boolean first, boolean second) {
+        return new BoundedMatcher<View, DoublesPortraitView>(DoublesPortraitView.class) {
+            @Override protected boolean matchesSafely(DoublesPortraitView view) {
+                return playerImage(first).matches(view.first) && playerImage(second).matches(view.second);
+            }
+
+            @Override public void describeTo(Description description) {
+                description.appendText("first ").appendDescriptionOf(playerImage(first))
+                        .appendText(", second ").appendDescriptionOf(playerImage(second));
+            }
+        };
+    }
+
+    private Matcher<View> hasLeadingIcon() {
+        return new BoundedMatcher<View, TextView>(TextView.class) {
+            @Override protected boolean matchesSafely(TextView view) {
+                return view.getCompoundDrawablesRelative()[0] instanceof VectorDrawable;
+            }
+
+            @Override public void describeTo(Description description) {
+                description.appendText("leading menu icon");
+            }
+        };
     }
 
     private ByteString portraitFixture(String path) throws Exception {
