@@ -9,8 +9,11 @@ import static az.tabletennis.HeadToHeadFixtures.ARCHIVE_TEAM_GAME;
 import static az.tabletennis.HeadToHeadFixtures.ARCHIVE_TOURNAMENT;
 import static az.tabletennis.HeadToHeadFixtures.DOUBLES;
 import static az.tabletennis.HeadToHeadFixtures.DOUBLES_NEWER;
+import static az.tabletennis.HeadToHeadFixtures.DOUBLES_NEWER_REVERSED;
+import static az.tabletennis.HeadToHeadFixtures.DOUBLES_REVERSED;
 import static az.tabletennis.HeadToHeadFixtures.DOUBLES_SHARD;
 import static az.tabletennis.HeadToHeadFixtures.DOUBLES_TEAM_GAME;
+import static az.tabletennis.HeadToHeadFixtures.DOUBLES_TEAM_GAME_REVERSED;
 import static az.tabletennis.HeadToHeadFixtures.ELCHIN;
 import static az.tabletennis.HeadToHeadFixtures.ELCHIN_ERHAN;
 import static az.tabletennis.HeadToHeadFixtures.ERHAN;
@@ -466,7 +469,7 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         awaitText("Axtarış tamamlandı");
         assertThat(visibleText()).contains(REFRESH_DATE)
                 .containsSequence("Qələbə sayı", "2–1", ERHAN + "\n" + ELCHIN, ALIKHAN + "\n" + KHAYAL);
-        assertThat(matchCards()).containsExactly(DOUBLES_NEWER, DOUBLES_TEAM_GAME, DOUBLES);
+        assertThat(matchCards()).containsExactly(DOUBLES_NEWER_REVERSED, DOUBLES_TEAM_GAME, DOUBLES);
 
         // act
         pickPlayer(R.id.head_to_head_left_first, "Elç", ELCHIN);
@@ -478,7 +481,7 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         // assert
         awaitText("Axtarış tamamlandı");
         assertThat(visibleText()).containsSequence("Qələbə sayı", "2–1", ELCHIN + "\n" + ERHAN, KHAYAL + "\n" + ALIKHAN);
-        assertThat(matchCards()).containsExactly(DOUBLES_NEWER, DOUBLES_TEAM_GAME, DOUBLES);
+        assertThat(matchCards()).containsExactly(DOUBLES_NEWER_REVERSED, DOUBLES_TEAM_GAME, DOUBLES);
 
         // act
         pickPlayer(R.id.head_to_head_left_first, "Əli", ALIKHAN);
@@ -490,7 +493,7 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         // assert
         awaitText("Axtarış tamamlandı");
         assertThat(visibleText()).containsSequence("Qələbə sayı", "1–2", ALIKHAN + "\n" + KHAYAL, ERHAN + "\n" + ELCHIN);
-        assertThat(matchCards()).containsExactly(DOUBLES_NEWER, DOUBLES_TEAM_GAME, DOUBLES);
+        assertThat(matchCards()).containsExactly(DOUBLES_NEWER, DOUBLES_TEAM_GAME_REVERSED, DOUBLES_REVERSED);
     }
 
     @Test public void aMalformedDoublesShardFailsAndAVerifiedEmptyComparisonShowsZeroWins() throws Exception {
@@ -529,7 +532,9 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
     @Test public void historicalDoublesRequireTheSelectedProfilesOnTheirExactSides() throws Exception {
         // arrange
         HeadToHeadFixtures.publishHistoricalDoubles(website);
-        HeadToHeadFixtures.publishPairDirectory(website);
+        HeadToHeadFixtures.publishNamesakePairDirectory(website);
+        String historicalOpponent = VAQIF + " · Profil 126 / " + SHAKIR;
+        String namesakeOpponent = SHAKIR + " / " + VAQIF + " · Profil 270";
         openScreen();
 
         // act
@@ -539,7 +544,12 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         pickPair(KHAYAL_FIRDOVSI);
         openPairPicker(R.id.head_to_head_right_pair);
         filterPairs("ShAK / vaq");
-        pickPair(VAQIF_SHAKIR);
+
+        // assert
+        assertThat(pairLabels()).containsExactlyInAnyOrder(historicalOpponent, namesakeOpponent);
+
+        // act
+        pickPair(historicalOpponent);
         clickText("Axtar");
 
         // assert
@@ -560,7 +570,7 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
 
         // assert
         awaitText(KHAYAL_FIRDOVSI);
-        assertThat(visibleText()).contains(VAQIF_SHAKIR);
+        assertThat(visibleText()).contains(historicalOpponent);
         assertThat(visibleText()).containsSequence("Qələbə sayı", "1–0", KHAYAL + "\n" + FIRDOVSI, VAQIF + "\n" + SHAKIR);
         assertThat(matchCards()).containsExactly(HISTORICAL);
     }
@@ -569,15 +579,23 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         // arrange
         HeadToHeadFixtures.publishDoubles(website);
         HeadToHeadFixtures.publishHistoricalDoubles(website);
-        HeadToHeadFixtures.publishPairDirectory(website);
         openScreen();
 
         // act
-        openDoublesTab();
+        openDoubles();
+
+        // assert
+        assertThat(field(R.id.head_to_head_right_second).isShown()).isTrue();
+
+        // arrange
+        HeadToHeadFixtures.publishPairDirectory(website);
+
+        // act
+        clickText("Qoşa siyahısını yenilə");
         openPairPicker(R.id.head_to_head_right_pair);
 
         // assert
-        assertThat(pairLabels()).containsExactly(ELCHIN_ERHAN, ALIKHAN_KHAYAL, VAQIF_SHAKIR, KHAYAL_FIRDOVSI);
+        assertThat(pairLabels()).containsExactly(ELCHIN_ERHAN, ALIKHAN_KHAYAL, KHAYAL_FIRDOVSI, VAQIF_SHAKIR);
         assertThat(searchButton().isEnabled()).isFalse();
 
         // act
@@ -600,10 +618,12 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
         // assert
         awaitText("Axtarış tamamlandı");
         assertThat(visibleText()).containsSequence("Qələbə sayı", "2–1", ELCHIN + "\n" + ERHAN, ALIKHAN + "\n" + KHAYAL);
+        assertThat(matchCards()).containsExactly(DOUBLES_NEWER_REVERSED, DOUBLES_TEAM_GAME, DOUBLES);
 
         // act
         openPairPicker(R.id.head_to_head_right_pair);
         findText(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "Seçimi sil").performClick();
+        shadowOf(Looper.getMainLooper()).idle();
 
         // assert
         assertThat(visibleText()).contains(ELCHIN_ERHAN).doesNotContain(ALIKHAN_KHAYAL, "Qələbə sayı");

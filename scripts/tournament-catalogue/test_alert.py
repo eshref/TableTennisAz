@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from shutil import copytree
+from shutil import copytree, rmtree
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -120,7 +120,8 @@ class BatchAlertPublisher(unittest.TestCase):
 
     def stage(self, scan=None, indexes=None, recovery=None):
         output = self.directory / "pages-source"
-        output.mkdir(exist_ok=True)
+        rmtree(output, ignore_errors=True)
+        output.mkdir()
         arguments = ["--scan", str(scan), "--track-alerts"] if scan else []
         if indexes:
             arguments += ["--indexes", str(indexes)]
@@ -151,7 +152,9 @@ class BatchAlertPublisher(unittest.TestCase):
         source = self.directory / "pages-source"
         self.catalogue.write_bytes((source / "tournaments-v1.json").read_bytes())
         for directory in ("singles-index-v1", "doubles-index-v1"):
-            copytree(source / directory, self.live_indexes / directory, dirs_exist_ok=True)
+            target = self.live_indexes / directory
+            rmtree(target, ignore_errors=True)
+            copytree(source / directory, target)
         self.deploy(modified)
         return self.verify_publication("publication.json")
 

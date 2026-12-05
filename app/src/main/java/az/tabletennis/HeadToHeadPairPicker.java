@@ -17,12 +17,18 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import az.tabletennis.HeadToHeadPairDirectory.Pair;
+import az.tabletennis.HeadToHeadPairDirectory.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
 final class HeadToHeadPairPicker {
-    static AlertDialog show(Activity activity, int side, List<Pair> eligible, boolean hasSelection, Consumer<Pair> select) {
+    static AlertDialog show(Activity activity, int side, Snapshot directory, Pair other, boolean hasSelection,
+                            Consumer<Pair> select) {
+        List<Pair> eligible = new ArrayList<>();
+        for (Pair pair : directory.pairs()) {
+            if (other == null || !pair.sharesPlayer(other)) eligible.add(pair);
+        }
         int padding = Presentation.dp(activity, 16);
         LinearLayout content = new LinearLayout(activity);
         content.setPadding(padding, 0, padding, 0);
@@ -38,7 +44,10 @@ final class HeadToHeadPairPicker {
         content.addView(filter, new LinearLayout.LayoutParams(-1, -2));
 
         FrameLayout options = new FrameLayout(activity);
-        content.addView(options, new LinearLayout.LayoutParams(-1, 0, 1));
+        int rowHeight = Presentation.dp(activity, 48);
+        int availableHeight = activity.getResources().getDisplayMetrics().heightPixels;
+        int visibleRows = Math.max(2, Math.min(7, Math.min(eligible.size(), availableHeight * 2 / (5 * rowHeight))));
+        content.addView(options, new LinearLayout.LayoutParams(-1, visibleRows * rowHeight));
         ListView list = new ListView(activity);
         list.setId(R.id.head_to_head_pair_list);
         options.addView(list, new FrameLayout.LayoutParams(-1, -1));
@@ -51,9 +60,9 @@ final class HeadToHeadPairPicker {
             @Override public View getView(int position, View recycled, ViewGroup parent) {
                 TextView label = recycled == null ? Presentation.label(activity, "", 16) : (TextView) recycled;
                 label.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-                label.setMinHeight(Presentation.dp(activity, 48));
+                label.setMinHeight(rowHeight);
                 label.setPaddingRelative(padding, padding / 2, padding, padding / 2);
-                label.setText(getItem(position).names());
+                label.setText(directory.label(activity, getItem(position)));
                 return label;
             }
         };
@@ -76,7 +85,7 @@ final class HeadToHeadPairPicker {
         AlertDialog.Builder builder = new AlertDialog.Builder(activity)
                 .setTitle(activity.getString(R.string.head_to_head_pair, side))
                 .setView(content)
-                .setNegativeButton(android.R.string.cancel, null);
+                .setNegativeButton(R.string.head_to_head_close_picker, null);
         if (hasSelection) builder.setNeutralButton(R.string.head_to_head_clear_pair, (dialog, which) -> select.accept(null));
         AlertDialog dialog = builder.create();
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
@@ -88,7 +97,6 @@ final class HeadToHeadPairPicker {
         });
         content.requestFocus();
         dialog.show();
-        dialog.getWindow().setLayout(-1, -1);
         return dialog;
     }
 }

@@ -71,7 +71,7 @@ final class HeadToHeadIndex {
                 if (firstOnLeft || firstOnRight) {
                     MatchSummary match = new MatchSummary(id, left.names(), right.names(), date,
                             score, eventId, event, duel, false, stage);
-                    meetings.add(new Meeting(match, HeadToHeadSearch.winner(score, firstOnLeft)));
+                    meetings.add(new Meeting(match, HeadToHeadSearch.winner(score, firstOnLeft), firstOnLeft));
                 }
             }
             return new Comparison(refreshedAt, meetings);

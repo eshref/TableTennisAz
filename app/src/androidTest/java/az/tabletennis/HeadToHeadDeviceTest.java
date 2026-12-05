@@ -12,6 +12,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static az.tabletennis.HeadToHeadFixtures.ALIKHAN;
 import static az.tabletennis.HeadToHeadFixtures.ALIKHAN_KHAYAL;
@@ -21,6 +22,7 @@ import static az.tabletennis.HeadToHeadFixtures.ARCHIVE_TOURNAMENT;
 import static az.tabletennis.HeadToHeadFixtures.ASHRAF;
 import static az.tabletennis.HeadToHeadFixtures.DOUBLES;
 import static az.tabletennis.HeadToHeadFixtures.DOUBLES_TEAM_GAME;
+import static az.tabletennis.HeadToHeadFixtures.DOUBLES_TEAM_GAME_REVERSED;
 import static az.tabletennis.HeadToHeadFixtures.ELCHIN;
 import static az.tabletennis.HeadToHeadFixtures.ELCHIN_ERHAN;
 import static az.tabletennis.HeadToHeadFixtures.ERHAN;
@@ -36,7 +38,6 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assume.assumeTrue;
 
-import android.graphics.Bitmap;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.VectorDrawable;
 import android.os.SystemClock;
@@ -47,12 +48,11 @@ import android.widget.ScrollView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.espresso.matcher.BoundedMatcher;
+import androidx.test.espresso.matcher.ViewMatchers.Visibility;
 import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -175,7 +175,7 @@ public class HeadToHeadDeviceTest {
                 // assert
                 onView(withText(ALIKHAN_KHAYAL)).check(matches(isDisplayed()));
                 onView(withText(KHAYAL_FIRDOVSI)).check(matches(isDisplayed()));
-                capturePairPicker();
+                ScreenshotCheckpoint.captureDisplay(captureFile("head-to-head-doubles-suggestions"));
 
                 // act
                 onView(withText(ALIKHAN_KHAYAL)).perform(click());
@@ -269,7 +269,7 @@ public class HeadToHeadDeviceTest {
             awaitView(withText("Axtarış tamamlandı"));
             onView(withText("1–2")).perform(scrollTo()).check(matches(isDisplayed()));
             onView(withText(REFRESH_DATE)).perform(scrollTo()).check(matches(isDisplayed()));
-            onView(withContentDescription(DOUBLES_TEAM_GAME)).check(matches(withId(R.id.match_card)));
+            onView(withContentDescription(DOUBLES_TEAM_GAME_REVERSED)).check(matches(withId(R.id.match_card)));
             capture("head-to-head-offline-doubles");
 
             // act
@@ -319,9 +319,9 @@ public class HeadToHeadDeviceTest {
     }
 
     private void openPairPicker(int id) {
-        Matcher<View> field = allOf(withId(id), isDisplayed());
+        Matcher<View> field = allOf(withId(id), withEffectiveVisibility(Visibility.VISIBLE));
         awaitView(field);
-        onView(field).perform(click());
+        onView(field).perform(scrollTo(), click());
     }
 
     private void showSuggestions(int id, String query) {
@@ -376,20 +376,6 @@ public class HeadToHeadDeviceTest {
 
     private void capture(String id) throws Exception {
         ScreenshotCheckpoint.captureWindow(captureFile(id));
-    }
-
-    private void capturePairPicker() throws Exception {
-        var instrumentation = InstrumentationRegistry.getInstrumentation();
-        File png = captureFile("head-to-head-doubles-suggestions");
-        // The picker occupies a separate window, so capture the composed display.
-        Bitmap frame = instrumentation.getUiAutomation().takeScreenshot();
-        if (frame == null) throw new IOException("Cannot capture the doubles picker");
-        try (var output = new FileOutputStream(png)) {
-            if (!frame.compress(Bitmap.CompressFormat.PNG, 100, output)) throw new IOException("Cannot save " + png);
-        } finally {
-            frame.recycle();
-        }
-        ScreenshotCheckpoint.exportIfRequired(png);
     }
 
     private File captureFile(String id) {

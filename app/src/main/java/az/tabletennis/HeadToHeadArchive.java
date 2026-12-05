@@ -41,11 +41,7 @@ final class HeadToHeadArchive {
 
         List<Meeting> reversed = new ArrayList<>();
         for (Meeting meeting : saved.comparison.meetings()) {
-            reversed.add(new Meeting(meeting.match(), switch (meeting.winner()) {
-                case FIRST -> HeadToHeadSearch.Winner.SECOND;
-                case SECOND -> HeadToHeadSearch.Winner.FIRST;
-                case NONE -> HeadToHeadSearch.Winner.NONE;
-            }));
+            reversed.add(meeting.reverseSelection());
         }
         return new Comparison(saved.comparison.refreshedAt(), reversed);
     }

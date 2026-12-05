@@ -26,6 +26,7 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import az.tabletennis.HeadToHeadPairDirectory.Pair;
+import az.tabletennis.HeadToHeadPairDirectory.Snapshot;
 import az.tabletennis.HeadToHeadSearch.Meeting;
 import az.tabletennis.HeadToHeadSearch.Player;
 import az.tabletennis.HeadToHeadSearch.Suggestion;
@@ -59,7 +60,7 @@ public final class HeadToHeadActivity extends Activity {
     private HeadToHeadSearch source;
     private HeadToHeadIndex index;
     private HeadToHeadPairDirectory pairDirectory;
-    private List<Pair> publishedPairs;
+    private Snapshot publishedPairs;
     private boolean loadingPairs;
     private boolean triedLoadingPairs;
     private LinearLayout legacyDoublesFields;
@@ -250,13 +251,13 @@ public final class HeadToHeadActivity extends Activity {
         hideKeyboard();
         updateControls();
         pairWorker.execute(() -> {
-            List<Pair> loaded = null;
+            Snapshot loaded = null;
             try {
                 loaded = pairDirectory.load();
             } catch (IOException failure) {
                 Log.w("HeadToHead", "Could not load the doubles pair directory", failure);
             }
-            List<Pair> pairs = loaded;
+            Snapshot pairs = loaded;
             main.post(() -> {
                 if (isDestroyed()) return;
                 publishedPairs = pairs;
@@ -267,12 +268,8 @@ public final class HeadToHeadActivity extends Activity {
     }
 
     private void openPairPicker(int side) {
-        Pair other = doubles.selectedPair(1 - side);
-        List<Pair> eligible = publishedPairs.stream()
-                .filter(pair -> other == null || !pair.sharesPlayer(other))
-                .collect(Collectors.toList());
-        pairPicker = HeadToHeadPairPicker.show(this, side + 1, eligible, doubles.selectedPair(side) != null,
-                pair -> selectPair(side, pair));
+        pairPicker = HeadToHeadPairPicker.show(this, side + 1, publishedPairs, doubles.selectedPair(1 - side),
+                doubles.selectedPair(side) != null, pair -> selectPair(side, pair));
         pairPicker.setOnDismissListener(dialog -> pairPicker = null);
     }
 
@@ -489,7 +486,8 @@ public final class HeadToHeadActivity extends Activity {
     }
 
     private MatchCard matchCard(Meeting meeting) {
-        return new MatchCard(this, meeting.match(), () -> openMatch(meeting));
+        MatchSummary match = active == doubles ? meeting.matchInSelectedOrder() : meeting.match();
+        return new MatchCard(this, match, () -> openMatch(meeting));
     }
 
     private void openMatch(Meeting meeting) {
@@ -603,7 +601,8 @@ public final class HeadToHeadActivity extends Activity {
     }
 
     private void showSelectedPair(Button field, Pair pair, boolean running) {
-        field.setText(pair == null ? getString(R.string.head_to_head_choose_pair) : pair.names());
+        field.setText(pair == null || publishedPairs == null ? getString(R.string.head_to_head_choose_pair)
+                : publishedPairs.label(this, pair));
         field.setEnabled(!running);
     }
 

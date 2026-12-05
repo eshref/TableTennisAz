@@ -1,5 +1,6 @@
 package az.tabletennis;
 
+import android.content.Context;
 import android.icu.text.Collator;
 import az.tabletennis.HeadToHeadSearch.Player;
 import java.io.IOException;
@@ -8,9 +9,12 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -31,7 +35,18 @@ final class HeadToHeadPairDirectory {
         private boolean includes(long id) { return first.id() == id || second.id() == id; }
     }
 
-    List<Pair> load() throws IOException {
+    record Snapshot(List<Pair> pairs, Set<String> namesakes) {
+        String label(Context context, Pair pair) {
+            return playerLabel(context, pair.first()) + " / " + playerLabel(context, pair.second());
+        }
+
+        private String playerLabel(Context context, Player player) {
+            return namesakes.contains(player.name())
+                    ? context.getString(R.string.head_to_head_named_profile, player.name(), player.id()) : player.name();
+        }
+    }
+
+    Snapshot load() throws IOException {
         String json = client.get("doubles-index-v1/pairs.json");
         try {
             JSONObject directory = new JSONObject(json);
@@ -40,6 +55,8 @@ final class HeadToHeadPairDirectory {
             var rows = directory.getJSONArray("pairs");
             var pairs = new ArrayList<Pair>(rows.length());
             var identities = new HashSet<List<Long>>();
+            var profilesByName = new HashMap<String, Long>();
+            var namesakes = new HashSet<String>();
             for (int i = 0; i < rows.length(); i++) {
                 var side = rows.getJSONArray(i);
                 if (side.length() != 2) throw new IOException("Unexpected doubles pair size");
@@ -47,14 +64,21 @@ final class HeadToHeadPairDirectory {
                 Player second = readPlayer(side.getJSONObject(1));
                 if (first.id() == second.id() || !identities.add(HeadToHeadSearch.profileIds(Arrays.asList(first, second))))
                     throw new IOException("Invalid doubles pair identity");
+                recordName(first, profilesByName, namesakes);
+                recordName(second, profilesByName, namesakes);
                 pairs.add(new Pair(first, second));
             }
             Collator alphabetical = Collator.getInstance(Locale.forLanguageTag("az"));
             pairs.sort((first, second) -> alphabetical.compare(first.names(), second.names()));
-            return Collections.unmodifiableList(pairs);
+            return new Snapshot(Collections.unmodifiableList(pairs), Collections.unmodifiableSet(namesakes));
         } catch (JSONException | DateTimeParseException invalid) {
             throw new IOException("Unusable doubles pair directory", invalid);
         }
+    }
+
+    private void recordName(Player player, Map<String, Long> profilesByName, Set<String> namesakes) {
+        Long prior = profilesByName.putIfAbsent(player.name(), player.id());
+        if (prior != null && prior != player.id()) namesakes.add(player.name());
     }
 
     private Player readPlayer(JSONObject row) throws IOException, JSONException {

@@ -47,7 +47,16 @@ final class ScreenshotCheckpoint {
             }
             throw new IllegalStateException("No resumed activity to capture");
         });
-        Bitmap screenshot = copied.get(30, TimeUnit.SECONDS);
+        save(copied.get(30, TimeUnit.SECONDS), png);
+    }
+
+    static void captureDisplay(File png) throws Exception {
+        Bitmap screenshot = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+        if (screenshot == null) throw new IOException("Cannot capture the Android display");
+        save(screenshot, png);
+    }
+
+    private static void save(Bitmap screenshot, File png) throws Exception {
         try (var output = new FileOutputStream(png)) {
             if (!screenshot.compress(Bitmap.CompressFormat.PNG, 100, output)) throw new IOException("Cannot save screenshot " + png);
         } finally { screenshot.recycle(); }
