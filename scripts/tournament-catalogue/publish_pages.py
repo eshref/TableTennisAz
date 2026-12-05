@@ -14,6 +14,7 @@ from report_recovery import report
 CATALOGUE = "tournaments-v1.json"
 INDEXES = ("singles-index-v1", "doubles-index-v1")
 PAIR_DIRECTORY = "doubles-index-v1/pairs.json"
+DOUBLES_RANKING = "doubles-index-v1/ranking.json"
 BUCKETS = 256
 
 
@@ -43,6 +44,15 @@ def index_metadata(read):
     return metadata
 
 
+def read_pair_directory(read, metadata):
+    body = read(PAIR_DIRECTORY)
+    directory = json.loads(body)
+    if (sha256(body).hexdigest() != metadata["pairsSha256"] or directory["schema"] != 1
+            or directory["refreshedAt"] != metadata["indexesRefreshedAt"] or not isinstance(directory["pairs"], list)):
+        raise ValueError("The doubles pair directory does not match the staged index")
+    return body
+
+
 def stage_indexes(output, read, metadata):
     refreshed = metadata["indexesRefreshedAt"]
 
@@ -61,12 +71,39 @@ def stage_indexes(output, read, metadata):
     with ThreadPoolExecutor(max_workers=16) as workers:
         list(workers.map(stage_bucket, ((index, bucket) for index in INDEXES for bucket in range(BUCKETS))))
     if "pairsSha256" in metadata:
-        body = read(PAIR_DIRECTORY)
-        directory = json.loads(body)
-        if (sha256(body).hexdigest() != metadata["pairsSha256"] or directory["schema"] != 1
-                or directory["refreshedAt"] != refreshed or not isinstance(directory["pairs"], list)):
-            raise ValueError("The doubles pair directory does not match the staged index")
-        (output / PAIR_DIRECTORY).write_bytes(body)
+        (output / PAIR_DIRECTORY).write_bytes(read_pair_directory(read, metadata))
+
+
+def merge_doubles_ranking(output, candidate, live_file, live_metadata, candidate_digest):
+    observation = candidate / DOUBLES_RANKING
+    has_observation = observation.exists()
+    ranking = (json.loads(observation.read_bytes()) or {}) if has_observation else {}
+    live = json.loads(read_pair_directory(live_file, live_metadata)) if "pairsSha256" in live_metadata else {}
+    # A delayed match refresh can finish after another run has published a newer ranking.
+    observed_at = ranking.get("rankingObservedAt")
+    live_observed_at = live.get("rankingObservedAt")
+    if not has_observation and not live_observed_at:
+        return candidate_digest
+    if live_observed_at and (not observed_at or datetime.fromisoformat(live_observed_at) > datetime.fromisoformat(observed_at)):
+        ranking = live
+
+    def pair_identity(pair):
+        return frozenset(player["id"] for player in pair)
+
+    path = output / PAIR_DIRECTORY
+    directory = json.loads(path.read_bytes())
+    positions = ranking.get("rankedPositions", [])
+    ranked = ranking.get("pairs", [])[:len(positions)]
+    ranked_ids = {pair_identity(pair) for pair in ranked}
+    directory["rankingObservedAt"] = ranking.get("rankingObservedAt")
+    directory["rankedPositions"] = positions
+    directory["pairs"] = ranked + [pair for pair in directory["pairs"] if pair_identity(pair) not in ranked_ids]
+    publish(path, directory)
+    digest = sha256(path.read_bytes()).hexdigest()
+    shard_path = output / index_path(INDEXES[1], 0)
+    shard = json.loads(shard_path.read_bytes())
+    publish(shard_path, {**shard, "pairsSha256": digest})
+    return digest
 
 
 def stage(args):
@@ -113,6 +150,9 @@ def stage(args):
         catalogue = {**previous, PUBLICATIONS: publication_history(previous, modified)}
 
     stage_indexes(args.output, source, indexes)
+    if source is not live_file and "pairsSha256" in indexes:
+        indexes["pairsSha256"] = merge_doubles_ranking(args.output, args.indexes, live_file, live_metadata,
+                                                     indexes["pairsSha256"])
     output = args.output / CATALOGUE
     if catalogue == previous:
         output.write_bytes(live_body)

@@ -31,6 +31,7 @@ import static az.tabletennis.HeadToHeadFixtures.KHAYAL;
 import static az.tabletennis.HeadToHeadFixtures.KHAYAL_FIRDOVSI;
 import static az.tabletennis.HeadToHeadFixtures.NEWER;
 import static az.tabletennis.HeadToHeadFixtures.REFRESH_DATE;
+import static az.tabletennis.HeadToHeadFixtures.ZAUR_KHAYAL;
 import static az.tabletennis.HeadToHeadFixtures.directory;
 import static az.tabletennis.HeadToHeadFixtures.directoryPlayer;
 import static org.hamcrest.Matchers.allOf;
@@ -44,7 +45,9 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.ListView;
 import android.widget.ScrollView;
+import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.espresso.matcher.BoundedMatcher;
@@ -165,6 +168,7 @@ public class HeadToHeadDeviceTest {
                 openPairPicker(R.id.head_to_head_left_pair);
 
                 // assert
+                checkPairOrder(ALIKHAN_KHAYAL, ELCHIN_ERHAN);
                 onView(withText(ELCHIN_ERHAN)).check(matches(isDisplayed()));
 
                 // act
@@ -174,7 +178,8 @@ public class HeadToHeadDeviceTest {
 
                 // assert
                 onView(withText(ALIKHAN_KHAYAL)).check(matches(isDisplayed()));
-                onView(withText(KHAYAL_FIRDOVSI)).check(matches(isDisplayed()));
+                checkPairOrder(ALIKHAN_KHAYAL, ZAUR_KHAYAL);
+                if (exerciseRetry) onView(withText(KHAYAL_FIRDOVSI)).check(matches(isDisplayed()));
                 ScreenshotCheckpoint.captureDisplay(captureFile("head-to-head-doubles-suggestions"));
 
                 // act
@@ -316,6 +321,17 @@ public class HeadToHeadDeviceTest {
         Matcher<View> button = suggestion(name);
         awaitView(button);
         onView(button).perform(scrollTo(), click());
+    }
+
+    private void checkPairOrder(String... labels) {
+        onView(withId(R.id.head_to_head_pair_list)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            ListView list = (ListView) view;
+            for (int position = 0; position < labels.length; position++) {
+                TextView row = (TextView) list.getChildAt(position);
+                assertThat(row.getText().toString(), is(labels[position]));
+            }
+        });
     }
 
     private void openPairPicker(int id) {

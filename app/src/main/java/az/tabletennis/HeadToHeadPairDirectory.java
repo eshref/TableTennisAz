@@ -53,6 +53,9 @@ final class HeadToHeadPairDirectory {
             if (directory.getInt("schema") != 1) throw new IOException("Unexpected doubles pair directory schema");
             Instant.parse(directory.getString("refreshedAt"));
             var rows = directory.getJSONArray("pairs");
+            var rankedPositions = directory.optJSONArray("rankedPositions");
+            int rankedCount = rankedPositions == null ? 0 : rankedPositions.length();
+            if (rankedCount > rows.length()) throw new IOException("Unexpected doubles ranking size");
             var pairs = new ArrayList<Pair>(rows.length());
             var identities = new HashSet<List<Long>>();
             var profilesByName = new HashMap<String, Long>();
@@ -69,7 +72,7 @@ final class HeadToHeadPairDirectory {
                 pairs.add(new Pair(first, second));
             }
             Collator alphabetical = Collator.getInstance(Locale.forLanguageTag("az"));
-            pairs.sort((first, second) -> alphabetical.compare(first.names(), second.names()));
+            pairs.subList(rankedCount, pairs.size()).sort((first, second) -> alphabetical.compare(first.names(), second.names()));
             return new Snapshot(Collections.unmodifiableList(pairs), Collections.unmodifiableSet(namesakes));
         } catch (JSONException | DateTimeParseException invalid) {
             throw new IOException("Unusable doubles pair directory", invalid);
