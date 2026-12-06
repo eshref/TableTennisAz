@@ -793,7 +793,9 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 doublesGroupResult(660, "17 Nov. 2026", maryamAndNigar, elchinAndErhan, "3-0"),
                 doublesGroupResult(661, "17 Nov. 2026", ilqarAndGambar, hasanAndJavid, "3-2"),
                 doublesGroupResult(662, "16 Nov. 2026", hasanAndJavid, ayselAndTural, "2-3"),
-                doublesGroupResult(663, "19 Nov. 2026", shamsAndIshil, hasanAndJavid, "3-1"));
+                doublesGroupResult(663, "19 Nov. 2026", shamsAndIshil, hasanAndJavid, "3-1"),
+                doublesGroupResult(664, "18 Nov. 2026", "Işıl Əliyeva / Zaur Qasımov", "Fərid / Samir", "3-0", "Qrup C"),
+                doublesGroupResult(665, "18 Nov. 2026", "Fərid / Samir", "Kənan / Aydın", "3-2", "Qrup C"));
         website.put("/matches/655", html("doubles-detail.html").getBody().readUtf8()
                 .replace("15 Nov.", "14 Nov.").replace("Kupa", DOUBLES));
         openScreen();
@@ -898,7 +900,9 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
         // assert
         assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL, "Qrup mərhələsi", "A qrupu",
-                doublesGroupCard("16 Nov. 2026", shamsAndIshil, elchinAndErhan, "0-3"), groupMatch, "Qrup oyunu",
+                doublesGroupCard("16 Nov. 2026", shamsAndIshil, elchinAndErhan, "0-3"), groupMatch,
+                "C qrupu", doublesGroupCard("18 Nov. 2026", "Işıl Əliyeva / Zaur Qasımov", "Fərid / Samir", "3-0"),
+                "Qrup oyunu",
                 doublesGroupCard("19 Nov. 2026", shamsAndIshil, hasanAndJavid, "3-1"));
         assertThat(visibleText()).contains(OFFLINE_SAVED);
 
@@ -913,9 +917,66 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
     private void assertDoublesGroupRows(String... cards) {
         var rows = new ArrayList<>(List.of("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
-                "Qrup mərhələsi", "A qrupu", "B qrupu", "Qrup oyunu"));
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "Qrup oyunu"));
         rows.addAll(List.of(cards));
         assertResultRows(rows.toArray(String[]::new));
+    }
+
+    @Test public void clearingSearchRestoresTheSelectedGroupAfterRefreshingResults() throws Exception {
+        // arrange
+        givenPublishedTournaments();
+        appendDoublesResults(DOUBLES_RESULTS,
+                doublesGroupResult(655, "16 Nov. 2026", "Nigar / Aysel", "Tural / Kamal", "3-2", "Qrup B"),
+                doublesGroupResult(656, "16 Nov. 2026", "Kənan / Aydın", "Erhan / Elçin", "3-1", "Qrup C"));
+        openScreen();
+        awaitText("1. İlqar Həsənov — 800 xal");
+        openTournamentList("Qoşa turnirlər");
+        awaitText(DOUBLES);
+        clickText(DOUBLES);
+        followNavigation();
+        awaitText("C qrupu");
+        clickText("C qrupu");
+        EditText playerSearch = activity().findViewById(R.id.search);
+        playerSearch.setText("kenan");
+        appendDoublesResults(DOUBLES_PAGE_TWO,
+                doublesGroupResult(657, "17 Nov. 2026", "Kənan / Fərid", "Məryəm / Leyla", "3-0", "Qrup A"));
+        String groupA = doublesGroupCard("17 Nov. 2026", "Kənan / Fərid", "Məryəm / Leyla", "3-0");
+        String groupC = doublesGroupCard("16 Nov. 2026", "Kənan / Aydın", "Erhan / Elçin", "3-1");
+
+        // act
+        clickText("↻");
+
+        // assert
+        awaitText(groupA);
+        assertResultRows("Qrup mərhələsi", "A qrupu", groupA, "C qrupu", groupC);
+
+        // act
+        playerSearch.setText("");
+
+        // assert
+        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", groupC);
+        assertThat(findText(activity().getWindow().getDecorView(), "C qrupu").createAccessibilityNodeInfo()
+                .isChecked()).isTrue();
+
+        // arrange
+        playerSearch.setText("kenan");
+        website.compute(DOUBLES_RESULTS, (path, body) -> body.replace("Qrup C", "Qrup D"));
+
+        // act
+        clickText("↻");
+
+        // assert
+        awaitText("D qrupu");
+
+        // act
+        playerSearch.setText("");
+
+        // assert
+        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "D qrupu", groupC);
+        assertThat(findText(activity().getWindow().getDecorView(), "D qrupu").createAccessibilityNodeInfo()
+                .isChecked()).isTrue();
     }
 
     @Test public void doublesPickerUsesPublishedLettersAndKeepsThemAvailableForIncompleteGroups() throws Exception {

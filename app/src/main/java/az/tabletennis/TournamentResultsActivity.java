@@ -27,7 +27,8 @@ public class TournamentResultsActivity extends MatchFeedActivity {
     private static final String EVENT_ID = "eventId";
     private static final String EVENT_NAME = "eventName";
     private EventCatalog.Event event;
-    private int selectedGroup;
+    private int selectedGroupIndex;
+    private String selectedGroupKey;
     private EditText search;
     private Runnable updateMatches = () -> {};
 
@@ -43,7 +44,10 @@ public class TournamentResultsActivity extends MatchFeedActivity {
     @Override public void onCreate(Bundle state) {
         long id = getIntent().getLongExtra(EVENT_ID, 0);
         String name = getIntent().getStringExtra(EVENT_NAME);
-        if (state != null) selectedGroup = state.getInt("selectedGroup");
+        if (state != null) {
+            selectedGroupIndex = state.getInt("selectedGroup");
+            selectedGroupKey = state.getString("selectedGroupKey");
+        }
         if (id > 0 && name != null) event = new EventCatalog.Event(id, name);
         super.onCreate(state);
         if (event == null) {
@@ -57,7 +61,8 @@ public class TournamentResultsActivity extends MatchFeedActivity {
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
-        state.putInt("selectedGroup", selectedGroup);
+        state.putInt("selectedGroup", selectedGroupIndex);
+        state.putString("selectedGroupKey", selectedGroupKey);
         if (search != null) state.putString("playerQuery", search.getText().toString());
         super.onSaveInstanceState(state);
     }
@@ -174,11 +179,17 @@ public class TournamentResultsActivity extends MatchFeedActivity {
                 : getString(R.string.tournament_group_option, group.letter());
     }
 
+    private String groupKey(TournamentGroups.Option group) {
+        return group.letter() == null ? "" : group.letter();
+    }
+
     private void addGroupStage(LinearLayout rows, List<TournamentGroups.Option> groups) {
         rows.addView(stageHeading(R.string.tournament_group_stage));
         var choices = new RadioGroup(this);
         choices.setOrientation(LinearLayout.HORIZONTAL);
+        int selectedIndex = selectedGroupIndex < groups.size() ? selectedGroupIndex : 0;
         for (var group : groups) {
+            if (groupKey(group).equals(selectedGroupKey)) selectedIndex = choices.getChildCount();
             var option = new RadioButton(this);
             option.setId(View.generateViewId());
             option.setText(groupLabel(group));
@@ -198,18 +209,18 @@ public class TournamentResultsActivity extends MatchFeedActivity {
         var cards = new LinearLayout(this);
         cards.setOrientation(LinearLayout.VERTICAL);
         rows.addView(cards);
-        if (selectedGroup >= groups.size()) selectedGroup = 0;
-        View selected = choices.getChildAt(selectedGroup);
+        View selected = choices.getChildAt(selectedIndex);
         choices.check(selected.getId());
         scroll.post(() -> scroll.scrollTo(selected.getRight() - scroll.getWidth(), 0));
-        showGroupCards(cards, groups.get(selectedGroup));
-        choices.setOnCheckedChangeListener((picker, id) -> {
-            selectedGroup = picker.indexOfChild(picker.findViewById(id));
-            showGroupCards(cards, groups.get(selectedGroup));
-        });
+        showGroupCards(cards, groups, selectedIndex);
+        choices.setOnCheckedChangeListener((picker, id) ->
+                showGroupCards(cards, groups, picker.indexOfChild(picker.findViewById(id))));
     }
 
-    private void showGroupCards(LinearLayout cards, TournamentGroups.Option group) {
+    private void showGroupCards(LinearLayout cards, List<TournamentGroups.Option> groups, int index) {
+        var group = groups.get(index);
+        selectedGroupIndex = index;
+        selectedGroupKey = groupKey(group);
         cards.removeAllViews();
         for (MatchSummary match : group.matches()) cards.addView(matchCard(match, false));
     }

@@ -628,12 +628,7 @@ public class ResultsDeviceTest {
                 onView(withContentDescription(groupA)).perform(scrollTo());
 
                 // assert
-                onView(withText(R.string.tournament_group_stage)).check((view, missing) -> {
-                    if (missing != null) throw missing;
-                    if (!AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).isHeading()) {
-                        throw new AssertionError("The group stage should be an accessibility heading");
-                    }
-                });
+                onView(withText(R.string.tournament_group_stage)).check(this::assertHeading);
                 onView(withText("A qrupu")).check((view, missing) -> assertGroupSelection(view, missing, true));
                 onView(withText("B qrupu")).check((view, missing) -> assertGroupSelection(view, missing, false));
                 onView(withContentDescription(groupA)).check(matches(isDisplayed()));
@@ -686,6 +681,12 @@ public class ResultsDeviceTest {
         AccessibilityNodeInfo option = view.createAccessibilityNodeInfo();
         if (!option.isCheckable()) throw new AssertionError("The group option should expose checked state");
         assertEquals(selected, option.isChecked());
+    }
+
+    private void assertHeading(View view, NoMatchingViewException missing) {
+        if (missing != null) throw missing;
+        assertTrue("The label should be an accessibility heading",
+                AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).isHeading());
     }
 
     @Test public void doublesMenuSearchOpensSavedGroupResultsAndMatchDetails() throws Exception {
@@ -771,6 +772,29 @@ public class ResultsDeviceTest {
             onView(withContentDescription(DOUBLES_CARD)).check(matches(isDisplayed()));
             onView(withContentDescription(groupA)).check(matches(hasDescendant(withText("Şəms Quliyeva\nIşıl Əliyeva"))));
             onView(withContentDescription(groupB)).check(doesNotExist());
+
+            // act
+            onView(withId(R.id.search)).perform(replaceText("ilqar hesenov"), closeSoftKeyboard());
+
+            // assert
+            onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
+            onView(withContentDescription(DOUBLES_CARD)).check(matches(isDisplayed()));
+            onView(withText("A qrupu")).check(this::assertHeading);
+            onView(withText("B qrupu")).check(this::assertHeading);
+            onView(withText(R.string.stage_group)).check(doesNotExist());
+            onView(withContentDescription(unassigned)).check(doesNotExist());
+
+            // act
+            onView(withContentDescription(groupA)).perform(scrollTo());
+
+            // assert
+            onView(withContentDescription(groupA)).check(matches(isDisplayed()));
+
+            // act
+            onView(withContentDescription(groupB)).perform(scrollTo());
+
+            // assert
+            onView(withContentDescription(groupB)).check(matches(isDisplayed()));
             capture("doubles-offline-player-search");
 
             // act
@@ -778,6 +802,7 @@ public class ResultsDeviceTest {
 
             // assert
             onView(withText("B qrupu")).check(matches(isChecked()));
+            onView(withContentDescription(groupA)).check(doesNotExist());
 
             // act
             onView(withText(R.string.stage_group)).perform(scrollTo(), click());
