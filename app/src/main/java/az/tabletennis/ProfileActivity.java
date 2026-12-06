@@ -13,6 +13,7 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
     private long playerId;
     private TournamentAchievementsView achievements;
     private TournamentCatalogue catalogue;
+    private boolean attemptedProfileRefresh;
     private final Consumer<SavedData<TournamentCatalogue>> catalogueObserver = snapshot -> {
         catalogue = snapshot == null ? null : snapshot.value;
         if (saved != null) bindAchievements(saved.value);
@@ -24,7 +25,8 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
         super.onCreate(state);
         playerId = getIntent().getLongExtra("playerId", 0);
         if (playerId <= 0) { finish(); return; }
-        achievements = new TournamentAchievementsView(this, state == null ? 0 : state.getInt("achievementsRevealed"),
+        attemptedProfileRefresh = state != null && state.getBoolean("attemptedProfileRefresh");
+        achievements = new TournamentAchievementsView(this, state == null ? null : state.getBundle("achievements"),
                 entry -> startActivity(TournamentResultsActivity.open(this, entry.eventId(), entry.name())));
         int side = Math.max(0, (getResources().getDisplayMetrics().widthPixels - dp(32) - dp(640)) / 2);
         content.setPadding(side, 0, side, 0);
@@ -42,12 +44,19 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
-        if (achievements != null) state.putInt("achievementsRevealed", achievements.revealed());
+        if (achievements != null) state.putBundle("achievements", achievements.saveBrowsingState());
+        state.putBoolean("attemptedProfileRefresh", attemptedProfileRefresh);
         super.onSaveInstanceState(state);
+    }
+
+    @Override protected boolean needsRefresh() {
+        return super.needsRefresh() || (!attemptedProfileRefresh && !saved.value.achievementsChecked);
     }
 
     @Override protected CompletableFuture<SavedData<PlayerProfile>> request(PlayerProfile previous, boolean more) {
         if (!more) {
+            attemptedProfileRefresh = true;
+            achievements.allowUpdates();
             application.photos().refreshed();
             application.tournamentCatalogues().refreshOnForeground();
         }

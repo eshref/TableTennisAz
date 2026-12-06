@@ -8,6 +8,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -29,12 +30,14 @@ final class TournamentAchievementsView extends LinearLayout {
     private final TextView note;
     private final Button more;
     private List<TournamentAchievements.Entry> entries = Collections.emptyList();
+    private TournamentAchievements displayed;
+    private boolean browsing;
     private int revealed;
 
-    TournamentAchievementsView(Context context, int previousLimit, Consumer<TournamentAchievements.Entry> open) {
+    TournamentAchievementsView(Context context, Bundle state, Consumer<TournamentAchievements.Entry> open) {
         super(context);
         this.open = open;
-        revealed = Math.max(FIRST_PAGE_SIZE, previousLimit);
+        revealed = state == null ? FIRST_PAGE_SIZE : state.getInt("revealed", FIRST_PAGE_SIZE);
         setOrientation(VERTICAL);
         setPadding(0, dp(22), 0, dp(12));
 
@@ -56,15 +59,30 @@ final class TournamentAchievementsView extends LinearLayout {
         more.setText(R.string.load_more);
         Presentation.action(more);
         more.setOnClickListener(view -> {
+            browsing = true;
             revealed = Math.min(entries.size(), revealed + NEXT_PAGE_SIZE);
             appendRows();
         });
         addView(more, new LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        if (state != null && state.getSerializable("displayed") instanceof TournamentAchievements snapshot) {
+            bind(snapshot);
+            browsing = true;
+        }
     }
 
-    int revealed() { return revealed; }
+    Bundle saveBrowsingState() {
+        Bundle state = new Bundle();
+        state.putInt("revealed", revealed);
+        if (browsing) state.putSerializable("displayed", displayed);
+        return state;
+    }
+
+    void allowUpdates() { browsing = false; }
 
     void bind(TournamentAchievements achievements) {
+        // Keep the browsed rows in place if the catalogue changes before Back.
+        if (browsing) return;
+        displayed = achievements;
         boolean unavailable = achievements == null;
         boolean incomplete = !unavailable && achievements.incomplete;
         List<TournamentAchievements.Entry> next = unavailable ? Collections.emptyList() : achievements.entries;
@@ -153,7 +171,10 @@ final class TournamentAchievementsView extends LinearLayout {
         row.addView(info, new LayoutParams(0, WRAP_CONTENT, 1));
         row.setContentDescription(announcement);
         row.setFocusable(true);
-        row.setOnClickListener(view -> open.accept(entry));
+        row.setOnClickListener(view -> {
+            browsing = true;
+            open.accept(entry);
+        });
         return row;
     }
 

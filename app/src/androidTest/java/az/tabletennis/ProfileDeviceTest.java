@@ -63,7 +63,11 @@ public class ProfileDeviceTest {
 
             // act
             pressBack();
+
+            // act & assert
             verifyAchievements();
+
+            // act
             onView(withId(R.id.match_stage_badge)).perform(scrollTo());
 
             // assert
@@ -145,6 +149,8 @@ public class ProfileDeviceTest {
 
         // assert
         onView(withText(OPENED_TOURNAMENT)).check(matches(isDisplayingAtLeast(100)));
+
+        // act & assert
         onView(withText("Kubok A")).perform(scrollTo()).check(matches(isDisplayingAtLeast(100)));
 
         // act
@@ -197,22 +203,28 @@ public class ProfileDeviceTest {
                 "15 Nov. 2026", "2-3", 0, "Duello", true);
         PlayerProfile profile = new PlayerProfile(12, name, 800, asList(single, doubles),
                 asList("/matches/results/player/12"), null, null, 1, new TournamentAchievements(List.of(
-                        new TournamentAchievements.Entry(901, "Bakı həvəskarlar kuboku", TournamentCatalogue.Medal.GOLD, null),
-                        new TournamentAchievements.Entry(902, "Payız Kuboku", TournamentCatalogue.Medal.SILVER, null),
-                        new TournamentAchievements.Entry(903, "Şəhər Kuboku", TournamentCatalogue.Medal.GOLD, null),
-                        new TournamentAchievements.Entry(904, LONG_TOURNAMENT, TournamentCatalogue.Medal.BRONZE, null),
-                        new TournamentAchievements.Entry(905, "Yay çempionatı", TournamentCatalogue.Medal.SILVER, null),
-                        new TournamentAchievements.Entry(906, OPENED_TOURNAMENT, TournamentCatalogue.Medal.GOLD, null)
+                        new TournamentAchievements.Entry(19601, "Bakı həvəskarlar kuboku", TournamentCatalogue.Medal.GOLD, null),
+                        new TournamentAchievements.Entry(19602, "Payız Kuboku", TournamentCatalogue.Medal.SILVER, null),
+                        new TournamentAchievements.Entry(19603, "Şəhər Kuboku", TournamentCatalogue.Medal.GOLD, null),
+                        new TournamentAchievements.Entry(19604, LONG_TOURNAMENT, TournamentCatalogue.Medal.BRONZE, null),
+                        new TournamentAchievements.Entry(19605, "Yay çempionatı", TournamentCatalogue.Medal.SILVER, null),
+                        new TournamentAchievements.Entry(19606, OPENED_TOURNAMENT, TournamentCatalogue.Medal.GOLD, null)
                 ), false));
         PlayerProfile participant = new PlayerProfile(11, "Şəms Quliyeva", 950, asList(), asList("/matches/results/player/11"), null);
         new SavedDataStore<>(context, "profile-12", PlayerProfile.class).write(new SavedData<>(profile, now));
         new SavedDataStore<>(context, "profile-11", PlayerProfile.class).write(new SavedData<>(participant, now));
-        EventCatalog.Event event = new EventCatalog.Event(906, OPENED_TOURNAMENT);
+        TournamentCatalogue catalogue = TournamentCatalogue.parse("""
+                {"version":1,"tournaments":[
+                  {"id":19601,"name":"Bakı həvəskarlar kuboku","format":"singles","start":"2026-11-14","end":"2026-11-16"}
+                ]}
+                """);
+        new SavedDataStore<>(context, TournamentCatalogue.STORE_KEY, TournamentCatalogue.class).write(new SavedData<>(catalogue, now));
+        EventCatalog.Event event = new EventCatalog.Event(19606, OPENED_TOURNAMENT);
         MatchSummary result = new MatchSummary(601, List.of("Kubok A"), List.of("Kubok B"), "14 Nov. 2026",
                 "3-0", event.id, event.name, false);
         var feed = new ResultsFeed(List.of(result), new EventCatalog(List.of(event)),
                 List.of(WebsiteSource.eventResultsPage(event)), List.of(), null);
-        new SavedDataStore<>(context, "tournament-results-906", ResultsFeed.class).write(new SavedData<>(feed, now));
+        new SavedDataStore<>(context, "tournament-results-" + event.id, ResultsFeed.class).write(new SavedData<>(feed, now));
         RatingHistory chart = new RatingHistory(asList(new RatingHistory.Observation("31.12", "435.55")));
         new SavedDataStore<>(context, "chart-12", RatingHistory.class).write(new SavedData<>(chart, now));
         MatchDetails details = new MatchDetails(502, asList(new MatchDetails.PlayerLink(12, name)),

@@ -1,7 +1,9 @@
 package az.tabletennis;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -11,7 +13,9 @@ final class PlayerAchievementsSource {
 
     private PlayerAchievementsSource() { }
 
-    static TournamentAchievements read(Document page) {
+    record Load(TournamentAchievements achievements, boolean retryOnOpen) { }
+
+    static Load read(Document page, TournamentAchievements previous) {
         Element total = page.selectFirst("#center .player-block .trophies-count .list-right");
         Integer publishedCount = total == null ? null : nonNegativeInteger(total.text());
 
@@ -21,6 +25,10 @@ final class PlayerAchievementsSource {
                 list = heading.nextElementSibling();
                 break;
             }
+        }
+        if (list == null && publishedCount != null && publishedCount > 0) {
+            List<TournamentAchievements.Entry> saved = previous == null ? Collections.emptyList() : previous.entries;
+            return new Load(new TournamentAchievements(saved, publishedCount > saved.size()), true);
         }
         var entries = new ArrayList<TournamentAchievements.Entry>();
         var seen = new HashSet<Long>();
@@ -32,9 +40,10 @@ final class PlayerAchievementsSource {
         }
         if (entries.isEmpty() && publishedCount == null) {
             Element empty = list == null ? null : list.selectFirst(".no-info");
-            if (empty == null || !empty.text().equals("Oyunçunun hələlik heç bir nailiyyəti sistemdə yoxdur.")) return null;
+            if (empty == null || !empty.text().equals("Oyunçunun hələlik heç bir nailiyyəti sistemdə yoxdur."))
+                return new Load(previous, previous != null);
         }
-        return new TournamentAchievements(entries, publishedCount != null && publishedCount > entries.size());
+        return new Load(new TournamentAchievements(entries, publishedCount != null && publishedCount > entries.size()), false);
     }
 
     private static TournamentAchievements.Entry readEntry(Element link) {

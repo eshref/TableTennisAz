@@ -7,6 +7,8 @@ import android.widget.TextView;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -59,6 +61,20 @@ public class PlayerAchievementsTest extends ProductUiScenario {
         website.put("/matches/results/player/12?page=2", html("history.html").getBody().readUtf8()
                 .replace("/matches/501", "/matches/511").replace("/matches/502", "/matches/512")
                 .replace("Kupa", "Köhnə Kupa"));
+        CountDownLatch publishDate = new CountDownLatch(1);
+        responses.put("/tournaments-v1.json", () -> {
+            try {
+                if (!publishDate.await(10, TimeUnit.SECONDS)) return new MockResponse().setResponseCode(503);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return new MockResponse().setResponseCode(503);
+            }
+            return new MockResponse().setBody("""
+                    {"version":1,"tournaments":[
+                      {"id":930,"name":"Turnir 11","format":"singles","start":"2026-11-20","end":"2026-11-20"}
+                    ]}
+                    """);
+        });
 
         // act
         openDirect(ProfileActivity.class, "playerId", 12);
@@ -83,7 +99,18 @@ public class PlayerAchievementsTest extends ProductUiScenario {
         awaitText("Kubok A");
         assertThat(visibleText()).contains("Payız Kuboku", "Səhifə 2 B");
 
+        // arrange
+        publishDate.countDown();
+
         // act
+        openDirect(ProfileActivity.class, "playerId", 12);
+
+        // assert
+        awaitText("20 noyabr 2026");
+        assertThat(shownTournaments(names)).containsExactly("Turnir 11", "Turnir 1", "Turnir 2", "Turnir 3");
+
+        // act
+        back();
         back();
         recreateProductScreen();
 
@@ -151,7 +178,6 @@ public class PlayerAchievementsTest extends ProductUiScenario {
         // arrange
         FixtureApplication.online = true;
         publishAchievements("0", "<div class='no-info'>Oyunçunun hələlik heç bir nailiyyəti sistemdə yoxdur.</div>");
-        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(49));
 
         // act
         back();
@@ -181,14 +207,16 @@ public class PlayerAchievementsTest extends ProductUiScenario {
         assertThat(visibleText()).contains("Payız Kuboku", "800 xal");
 
         // arrange
-        prepareProfile(12, "İlqar Həsənov");
+        publishAchievements("2", "");
+        website.compute("/players/12", (path, body) -> body
+                .replace("<div class=\"divs-header-big\">NAİLİYYƏTLƏR</div><div></div>", ""));
 
         // act
         activity().findViewById(R.id.refresh).performClick();
 
         // assert
         awaitText("Məlumat yeniləndi.");
-        assertThat(visibleText()).contains("Payız Kuboku", "20 oktyabr 2026", "Matç tarixçəsi");
+        assertThat(visibleText()).contains("Payız Kuboku", "20 oktyabr 2026", "Bəzi turnirlər siyahıda yoxdur.", "Matç tarixçəsi");
 
         // arrange
         responses.put("/players/12", () -> new MockResponse().setResponseCode(503));
