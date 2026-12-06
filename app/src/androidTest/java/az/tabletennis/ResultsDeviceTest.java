@@ -764,7 +764,7 @@ public class ResultsDeviceTest {
             capture("doubles-group-b");
 
             // act
-            onView(withId(R.id.search)).perform(replaceText("ishil ali"), closeSoftKeyboard());
+            onView(withId(R.id.search)).perform(replaceText("ishil eli"), closeSoftKeyboard());
 
             // assert
             onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));

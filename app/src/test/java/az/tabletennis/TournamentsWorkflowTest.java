@@ -894,7 +894,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
         // act
         EditText playerSearch = activity().findViewById(R.id.search);
-        playerSearch.setText("ishil ali");
+        playerSearch.setText("ishil eli");
 
         // assert
         assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL, "Qrup mərhələsi", "A qrupu",
@@ -903,7 +903,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         assertThat(visibleText()).contains(OFFLINE_SAVED);
 
         // act
-        playerSearch.setText("shams ishil");
+        playerSearch.setText("shems ishil");
 
         // assert
         assertResultRows();
@@ -1279,10 +1279,10 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 groupCard("16 Nov. 2026", "Nigar", "Əşrəf Səfərov"));
 
         // act
-        playerSearch.setText("esr ali");
+        playerSearch.setText("esr mah");
 
         // assert
-        assertThat(visibleText()).contains("esr ali", "Axtarışa uyğun matç tapılmadı.", "Axtarışı təmizlə");
+        assertThat(visibleText()).contains("esr mah", "Axtarışa uyğun matç tapılmadı.", "Axtarışı təmizlə");
         assertResultRows();
 
         // act
