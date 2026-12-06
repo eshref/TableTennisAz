@@ -99,7 +99,7 @@ public class ResultsDeviceTest {
         NotificationManager notifications = application.getSystemService(NotificationManager.class);
         boolean prompts = application.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED;
-        boolean reuseSaved = "true".equals(instrumentation.getArguments().getString("reuseSaved"));
+        boolean reuseSaved = "true".equals(InstrumentationRegistry.getArguments().getString("reuseSaved"));
         if (!prompts && !reuseSaved)
             throw new IllegalStateException("Install the app with notification permission ungranted to verify denial");
         BlockingQueue<TaskCompletionSource<Void>> subscriptions = new LinkedBlockingQueue<>();
