@@ -142,10 +142,12 @@ works at any age when online. There is no periodic background download schedule.
 
 A tournament results alert can prompt an earlier check of the shared singles and
 doubles catalogue. If the app is open and online, it checks immediately for the
-announced tournament when it is missing from the saved catalogue. Otherwise,
-it checks for missing announced tournaments the next time it comes to the
-foreground online. Saved cards stay visible while the check runs, and an open
-list updates with the current search when the new catalogue arrives.
+announced tournament when it is missing from the saved catalogue. After an
+offline open, a failed request, or a response that omits an announced card,
+the app retries the next time it enters the foreground or opens either
+tournament list online. Alerts share a catalogue request already in progress.
+Saved cards stay visible during the check, and an open list updates with the
+current search when a usable catalogue arrives.
 
 A successful refresh saves complete parsed data and its update time atomically.
 Errors and unusable changed markup preserve the saved data and time. A first

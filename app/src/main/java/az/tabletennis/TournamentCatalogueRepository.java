@@ -32,18 +32,23 @@ final class TournamentCatalogueRepository {
     }
 
     void refreshOnForeground() {
-        if (!application.isOnline()) return;
-        SavedData<TournamentCatalogue> cached = store.read();
-        boolean outstanding = application.tournamentAlertHistory().reconcileCatalogue(cached == null ? null : cached.value);
-        if (outstanding || cached == null || SavedData.needsRefresh(cached.updatedAt, application.clock().millis())) refresh();
+        if (application.isOnline() && needsRefresh(store.read())) refresh();
     }
 
-    void refreshOnAlert(long id) {
-        if (!application.isOnline()) return;
+    /** Clears fulfilled announcements before checking whether the saved catalogue needs a refresh. */
+    boolean needsRefresh(SavedData<TournamentCatalogue> cached) {
+        return application.tournamentAlertHistory().reconcileCatalogue(cached == null ? null : cached.value)
+                || cached == null || SavedData.needsRefresh(cached.updatedAt, application.clock().millis());
+    }
+
+    void refreshOnAlert(TournamentAlertHistory.Delivery delivery) {
+        TournamentAlertHistory history = application.tournamentAlertHistory();
+        // A request can complete after delivery was recorded and before this callback runs.
+        if (!application.isOnline() || history.checkCompletedSince(delivery)) return;
         SavedData<TournamentCatalogue> cached = store.read();
         TournamentCatalogue catalogue = cached == null ? null : cached.value;
-        application.tournamentAlertHistory().reconcileCatalogue(catalogue);
-        if (catalogue == null || !catalogue.contains(id)) refresh();
+        history.reconcileCatalogue(catalogue);
+        if (catalogue == null || !catalogue.contains(delivery.tournamentId())) refresh();
     }
 
     CompletableFuture<SavedData<TournamentCatalogue>> refresh() {
@@ -60,7 +65,7 @@ final class TournamentCatalogueRepository {
                 store.write(fresh);
                 main.post(() -> {
                     inFlight = null;
-                    application.tournamentAlertHistory().reconcileCatalogue(fresh.value);
+                    application.tournamentAlertHistory().catalogueCheckCompleted(fresh.value);
                     pending.complete(fresh);
                     for (var listener : refreshListeners) listener.accept(fresh);
                     publish(fresh);
@@ -68,6 +73,7 @@ final class TournamentCatalogueRepository {
             } catch (IOException failure) {
                 main.post(() -> {
                     inFlight = null;
+                    application.tournamentAlertHistory().catalogueCheckCompleted(null);
                     pending.completeExceptionally(failure);
                 });
             }

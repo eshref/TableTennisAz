@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- After a tournament results alert, reopen a tournament list or return to the
+  app online to pick up any announced cards still missing. Saved cards stay
+  available while the app retries.
+
 ## 0.14.0 - 2026-12-05
 
 - In **Üz-üzə**, see player portraits in selected singles entries, doubles

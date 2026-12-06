@@ -109,10 +109,11 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     }
 
     @Test @Config(sdk = {26, 36}, application = AlertFixtureApplication.class)
-    public void foregroundAlertsSkipSavedTournamentsAndDeferRequestsWhileOffline() throws Exception {
+    public void openingTheDoublesListOnlineRetriesAnAlertDeferredOffline() throws Exception {
         // arrange
         var application = (AlertFixtureApplication) RuntimeEnvironment.getApplication();
-        givenRecentCatalogue(application, "\"907\":100", tournament(907, OLDER_DOUBLES, "doubles"));
+        String saved = tournament(907, OLDER_DOUBLES, "doubles");
+        givenRecentCatalogue(application, "\"907\":100", saved);
         openScreen();
         givenAlertSubscription(application);
         FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(1));
@@ -128,14 +129,41 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
             assertThat(notifications.getActiveNotifications()).extracting(entry -> entry.getTag()).containsExactly("907");
             assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
 
-            // act
+            // arrange
             FixtureApplication.online = false;
+
+            // act
             service.get().onMessageReceived(alert(905, DOUBLES));
             shadowOf(Looper.getMainLooper()).idle();
+            openTournamentList("Qoşa turnirlər");
+            layoutTournamentList();
 
             // assert
             assertThat(notifications.getActiveNotifications()).extracting(entry -> entry.getTag())
                     .containsExactlyInAnyOrder("905", "907");
+            assertThat(visibleText()).contains(OLDER_DOUBLES, OFFLINE_SAVED).doesNotContain(DOUBLES);
+            assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
+
+            // arrange
+            FixtureApplication.online = true;
+            publishCatalogue("\"907\":100,\"905\":200", saved, tournament(905, DOUBLES, "doubles"));
+
+            // act
+            back();
+            openTournamentList("Qoşa turnirlər");
+
+            // assert
+            assertCatalogueRequest();
+            awaitText(DOUBLES);
+            assertThat(visibleText()).contains(OLDER_DOUBLES);
+
+            // act
+            back();
+            openTournamentList("Qoşa turnirlər");
+
+            // assert
+            layoutTournamentList();
+            assertThat(visibleText()).contains(DOUBLES, OLDER_DOUBLES);
             assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
         } finally {
             service.destroy();
@@ -153,6 +181,157 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         var subscription = application.tournamentAlerts().enable();
         shadowOf(Looper.getMainLooper()).idle();
         if (!subscription.getResult()) throw new IllegalStateException("Alert subscription failed");
+    }
+
+    @Test @Config(sdk = {26, 36}, application = AlertFixtureApplication.class)
+    public void failedCatalogueChecksKeepTheSavedCardsAndRetryOnListOpenAndForeground() throws Exception {
+        // arrange
+        var application = (AlertFixtureApplication) RuntimeEnvironment.getApplication();
+        String saved = tournament(900, OLDER, "singles");
+        givenRecentCatalogue(application, "\"900\":100", saved);
+        openScreen();
+        givenAlertSubscription(application);
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(1));
+        FixtureApplication.online = false;
+        responses.put(CATALOGUE, () -> new MockResponse().setResponseCode(503));
+        var service = Robolectric.buildService(TournamentMessagingService.class).create();
+        String failure = "Yeniləmək mümkün olmadı. Saxlanmış məlumat göstərilir.";
+        var release = new CountDownLatch(1);
+
+        try {
+            service.get().onMessageReceived(alert(901, NEWER));
+            shadowOf(Looper.getMainLooper()).idle();
+
+            // arrange
+            FixtureApplication.online = true;
+
+            // act
+            openSingles();
+
+            // assert
+            assertCatalogueRequest();
+            awaitText(failure);
+            layoutTournamentList();
+            assertThat(visibleText()).contains(OLDER).doesNotContain(NEWER);
+
+            // act
+            back();
+            openSingles();
+
+            // assert
+            assertCatalogueRequest();
+            awaitText(failure);
+            layoutTournamentList();
+            assertThat(visibleText()).contains(OLDER).doesNotContain(NEWER);
+
+            // arrange
+            publishCatalogue("\"900\":100,\"901\":200", saved, tournament(901, NEWER, "singles"));
+            responses.put(CATALOGUE, () -> afterRelease(release, new MockResponse().setBody(website.get(CATALOGUE))));
+
+            // act
+            back();
+            screen.pause().stop();
+            screen.start().resume().visible();
+
+            // assert
+            assertCatalogueRequest();
+
+            // act
+            openSingles();
+            layoutTournamentList();
+
+            // assert
+            assertThat(visibleText()).contains(OLDER).doesNotContain(NEWER);
+
+            // act
+            release.countDown();
+
+            // assert
+            awaitText(NEWER);
+            assertThat(visibleText()).contains(OLDER);
+        } finally {
+            release.countDown();
+            service.destroy();
+        }
+    }
+
+    @Test @Config(sdk = {26, 36}, application = AlertFixtureApplication.class)
+    public void overlappingAlertsShareACheckAndTheMissingCardArrivesOnListReopen() throws Exception {
+        // arrange
+        var application = (AlertFixtureApplication) RuntimeEnvironment.getApplication();
+        String saved = tournament(900, OLDER, "singles");
+        String first = tournament(901, NEWER, "singles");
+        String second = tournament(902, OTHER, "singles");
+        String late = "Sumqayıt Şəxsi Kuboku";
+        String third = tournament(903, late, "singles");
+        String observations = "\"900\":100,\"901\":200,\"902\":200,\"903\":200";
+        givenRecentCatalogue(application, "\"900\":100", saved);
+        FixtureApplication.online = false;
+        openScreen();
+        openSingles();
+        givenAlertSubscription(application);
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(1));
+        FixtureApplication.online = true;
+        var service = Robolectric.buildService(TournamentMessagingService.class).create();
+        var main = shadowOf(Looper.getMainLooper());
+        var release = new CountDownLatch(1);
+        publishCatalogue(observations, saved, first);
+        responses.put(CATALOGUE, () -> afterRelease(release, new MockResponse().setBody(website.get(CATALOGUE))));
+
+        try {
+            // act
+            service.get().onMessageReceived(alert(901, NEWER));
+            main.idle();
+
+            // assert
+            assertCatalogueRequest();
+
+            // act
+            service.get().onMessageReceived(alert(902, OTHER));
+            main.idle();
+
+            // assert
+            layoutTournamentList();
+            assertThat(visibleText()).contains(OLDER).doesNotContain(NEWER, OTHER, late);
+            assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
+
+            // arrange
+            // Let the response queue its UI update before the third alert queues its refresh callback.
+            main.idle();
+            release.countDown();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (main.isIdle() && System.nanoTime() < deadline) Thread.sleep(20);
+            if (main.isIdle()) throw new IllegalStateException("The catalogue did not queue a UI update");
+
+            // act
+            service.get().onMessageReceived(alert(903, late));
+            main.idle();
+
+            // assert
+            var notifications = application.getSystemService(NotificationManager.class);
+            assertThat(notifications.getActiveNotifications()).extracting(entry -> entry.getTag())
+                    .containsExactlyInAnyOrder("901", "902", "903");
+            awaitText(NEWER);
+            assertThat(visibleText()).contains(OLDER).doesNotContain(OTHER, late);
+            assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
+
+            // arrange
+            publishCatalogue(observations, saved, first, second, third);
+            responses.remove(CATALOGUE);
+
+            // act
+            back();
+            openSingles();
+
+            // assert
+            assertCatalogueRequest();
+            awaitText(OTHER);
+            assertThat(visibleText()).contains(OLDER, NEWER, late);
+            assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
+        } finally {
+            release.countDown();
+            service.destroy();
+        }
     }
 
     @Test @Config(sdk = {26, 36}, application = AlertFixtureApplication.class)
