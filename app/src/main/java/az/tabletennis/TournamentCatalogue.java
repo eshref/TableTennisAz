@@ -134,9 +134,9 @@ final class TournamentCatalogue implements Serializable {
         return matches;
     }
 
-    private List<Tournament> entries(Format format) {
+    List<Tournament> entries(Format format) {
         List<Tournament> entries = format == Format.DOUBLES ? doubles : singles;
-        return entries == null ? Collections.emptyList() : entries; // A snapshot saved before doubles.
+        return entries == null ? Collections.emptyList() : Collections.unmodifiableList(entries); // A snapshot saved before doubles.
     }
 
     private static Map<Long, Long> firstObservations(JSONObject observations) throws JSONException, IOException {

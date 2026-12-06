@@ -10,7 +10,9 @@ while IFS= read -r -d '' path; do
             continue ;;
         app/src/main/java/az/tabletennis/MatchActivity.java|app/src/androidTest/java/az/tabletennis/MatchDeviceTest.java)
             screens=(match) ;;
-        app/src/main/java/az/tabletennis/ProfileActivity.java|app/src/androidTest/java/az/tabletennis/ProfileDeviceTest.java)
+        app/src/main/java/az/tabletennis/ProfileActivity.java|app/src/main/java/az/tabletennis/TournamentAchievementsView.java|\
+        app/src/main/res/drawable/ic_achievement_ribbon.xml|app/src/main/res/values/profile_achievements.xml|\
+        app/src/androidTest/java/az/tabletennis/ProfileDeviceTest.java)
             screens=(profile) ;;
         app/src/main/java/az/tabletennis/ChartActivity.java|app/src/main/java/az/tabletennis/RatingChartView.java|app/src/androidTest/java/az/tabletennis/RatingHistoryDeviceTest.java)
             screens=(rating-history) ;;

@@ -13,6 +13,8 @@ final class PlayerProfile implements Serializable {
     final String nextHistoryPage;
     final String photoUrl;
     final Integer amateurPosition;
+    final TournamentAchievements achievements;
+    final boolean achievementsRetryOnOpen;
 
     PlayerProfile(long id, String name, Integer points, List<MatchSummary> history, List<String> historyPages, String nextHistoryPage) {
         this(id, name, points, history, historyPages, nextHistoryPage, null, null);
@@ -20,6 +22,17 @@ final class PlayerProfile implements Serializable {
 
     PlayerProfile(long id, String name, Integer points, List<MatchSummary> history, List<String> historyPages,
                   String nextHistoryPage, String photoUrl, Integer amateurPosition) {
+        this(id, name, points, history, historyPages, nextHistoryPage, photoUrl, amateurPosition, null);
+    }
+
+    PlayerProfile(long id, String name, Integer points, List<MatchSummary> history, List<String> historyPages,
+                  String nextHistoryPage, String photoUrl, Integer amateurPosition, TournamentAchievements achievements) {
+        this(id, name, points, history, historyPages, nextHistoryPage, photoUrl, amateurPosition, achievements, false);
+    }
+
+    PlayerProfile(long id, String name, Integer points, List<MatchSummary> history, List<String> historyPages,
+                  String nextHistoryPage, String photoUrl, Integer amateurPosition, TournamentAchievements achievements,
+                  boolean achievementsRetryOnOpen) {
         this.id = id;
         this.name = name;
         this.points = points;
@@ -28,5 +41,7 @@ final class PlayerProfile implements Serializable {
         this.nextHistoryPage = nextHistoryPage;
         this.photoUrl = photoUrl;
         this.amateurPosition = amateurPosition;
+        this.achievements = achievements;
+        this.achievementsRetryOnOpen = achievementsRetryOnOpen;
     }
 }
