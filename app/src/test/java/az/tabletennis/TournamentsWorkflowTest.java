@@ -129,8 +129,10 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
             assertThat(notifications.getActiveNotifications()).extracting(entry -> entry.getTag()).containsExactly("907");
             assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
 
-            // act
+            // arrange
             FixtureApplication.online = false;
+
+            // act
             service.get().onMessageReceived(alert(905, DOUBLES));
             shadowOf(Looper.getMainLooper()).idle();
             openTournamentList("Qoşa turnirlər");
@@ -260,7 +262,9 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         String saved = tournament(900, OLDER, "singles");
         String first = tournament(901, NEWER, "singles");
         String second = tournament(902, OTHER, "singles");
-        String observations = "\"900\":100,\"901\":200,\"902\":200";
+        String late = "Sumqayıt Şəxsi Kuboku";
+        String third = tournament(903, late, "singles");
+        String observations = "\"900\":100,\"901\":200,\"902\":200,\"903\":200";
         givenRecentCatalogue(application, "\"900\":100", saved);
         FixtureApplication.online = false;
         openScreen();
@@ -281,11 +285,18 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
             // assert
             assertCatalogueRequest();
+
+            // act
+            service.get().onMessageReceived(alert(902, OTHER));
+            main.idle();
+
+            // assert
             layoutTournamentList();
-            assertThat(visibleText()).contains(OLDER).doesNotContain(NEWER, OTHER);
+            assertThat(visibleText()).contains(OLDER).doesNotContain(NEWER, OTHER, late);
+            assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
 
             // arrange
-            // Let the response queue its UI update before the second alert queues its refresh callback.
+            // Let the response queue its UI update before the third alert queues its refresh callback.
             main.idle();
             release.countDown();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
@@ -293,19 +304,19 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
             if (main.isIdle()) throw new IllegalStateException("The catalogue did not queue a UI update");
 
             // act
-            service.get().onMessageReceived(alert(902, OTHER));
+            service.get().onMessageReceived(alert(903, late));
             main.idle();
 
             // assert
             var notifications = application.getSystemService(NotificationManager.class);
             assertThat(notifications.getActiveNotifications()).extracting(entry -> entry.getTag())
-                    .containsExactlyInAnyOrder("901", "902");
+                    .containsExactlyInAnyOrder("901", "902", "903");
             awaitText(NEWER);
-            assertThat(visibleText()).contains(OLDER).doesNotContain(OTHER);
+            assertThat(visibleText()).contains(OLDER).doesNotContain(OTHER, late);
             assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
 
             // arrange
-            publishCatalogue(observations, saved, first, second);
+            publishCatalogue(observations, saved, first, second, third);
             responses.remove(CATALOGUE);
 
             // act
@@ -315,7 +326,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
             // assert
             assertCatalogueRequest();
             awaitText(OTHER);
-            assertThat(visibleText()).contains(OLDER, NEWER);
+            assertThat(visibleText()).contains(OLDER, NEWER, late);
             assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
         } finally {
             release.countDown();
