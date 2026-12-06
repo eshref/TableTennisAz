@@ -793,7 +793,9 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
                 doublesGroupResult(660, "17 Nov. 2026", maryamAndNigar, elchinAndErhan, "3-0"),
                 doublesGroupResult(661, "17 Nov. 2026", ilqarAndGambar, hasanAndJavid, "3-2"),
                 doublesGroupResult(662, "16 Nov. 2026", hasanAndJavid, ayselAndTural, "2-3"),
-                doublesGroupResult(663, "19 Nov. 2026", shamsAndIshil, hasanAndJavid, "3-1"));
+                doublesGroupResult(663, "19 Nov. 2026", shamsAndIshil, hasanAndJavid, "3-1"),
+                doublesGroupResult(664, "18 Nov. 2026", "Işıl Əliyeva / Zaur Qasımov", "Fərid / Samir", "3-0", "Qrup C"),
+                doublesGroupResult(665, "18 Nov. 2026", "Fərid / Samir", "Kənan / Aydın", "3-2", "Qrup C"));
         website.put("/matches/655", html("doubles-detail.html").getBody().readUtf8()
                 .replace("15 Nov.", "14 Nov.").replace("Kupa", DOUBLES));
         openScreen();
@@ -898,7 +900,9 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
         // assert
         assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL, "Qrup mərhələsi", "A qrupu",
-                doublesGroupCard("16 Nov. 2026", shamsAndIshil, elchinAndErhan, "0-3"), groupMatch, "Qrup oyunu",
+                doublesGroupCard("16 Nov. 2026", shamsAndIshil, elchinAndErhan, "0-3"), groupMatch,
+                "C qrupu", doublesGroupCard("18 Nov. 2026", "Işıl Əliyeva / Zaur Qasımov", "Fərid / Samir", "3-0"),
+                "Qrup oyunu",
                 doublesGroupCard("19 Nov. 2026", shamsAndIshil, hasanAndJavid, "3-1"));
         assertThat(visibleText()).contains(OFFLINE_SAVED);
 
@@ -913,7 +917,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
 
     private void assertDoublesGroupRows(String... cards) {
         var rows = new ArrayList<>(List.of("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
-                "Qrup mərhələsi", "A qrupu", "B qrupu", "Qrup oyunu"));
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", "Qrup oyunu"));
         rows.addAll(List.of(cards));
         assertResultRows(rows.toArray(String[]::new));
     }
