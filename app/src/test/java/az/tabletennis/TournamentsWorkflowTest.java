@@ -922,7 +922,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         assertResultRows(rows.toArray(String[]::new));
     }
 
-    @Test public void clearingSearchRestoresTheSelectedGroupWhenRefreshAddsAnEarlierGroup() throws Exception {
+    @Test public void clearingSearchRestoresTheSelectedGroupAfterRefreshingResults() throws Exception {
         // arrange
         givenPublishedTournaments();
         appendDoublesResults(DOUBLES_RESULTS,
@@ -957,6 +957,25 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
                 "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", groupC);
         assertThat(findText(activity().getWindow().getDecorView(), "C qrupu").createAccessibilityNodeInfo()
+                .isChecked()).isTrue();
+
+        // arrange
+        playerSearch.setText("kenan");
+        website.compute(DOUBLES_RESULTS, (path, body) -> body.replace("Qrup C", "Qrup D"));
+
+        // act
+        clickText("↻");
+
+        // assert
+        awaitText("D qrupu");
+
+        // act
+        playerSearch.setText("");
+
+        // assert
+        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "D qrupu", groupC);
+        assertThat(findText(activity().getWindow().getDecorView(), "D qrupu").createAccessibilityNodeInfo()
                 .isChecked()).isTrue();
     }
 
