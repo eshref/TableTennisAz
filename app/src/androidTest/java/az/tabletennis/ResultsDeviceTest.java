@@ -249,6 +249,8 @@ public class ResultsDeviceTest {
 
             // act
             androidx.test.espresso.Espresso.pressBackUnconditionally();
+
+            // act & assert
             Notification doublesAlert = verifyForegroundDoublesAlert(application, website, notifications, doublesId, doubles);
 
             // act
