@@ -212,9 +212,6 @@ public class HeadToHeadDeviceTest {
                 if (exerciseRetry) onView(withText(KHAYAL_FIRDOVSI)).check(matches(isDisplayed()));
                 awaitView(portraitBeside(withText(ALIKHAN_KHAYAL), pairImages(true, true)));
                 ScreenshotCheckpoint.captureDisplay(captureFile("head-to-head-doubles-suggestions"));
-                if ("narrow-large".equals(InstrumentationRegistry.getArguments().getString("capturePrefix"))) {
-                    throw new AssertionError("Deliberate early pilot failure after capturing the doubles pair picker");
-                }
 
                 // act
                 onView(portraitBeside(withText(ALIKHAN_KHAYAL), pairImages(true, true))).perform(click());
