@@ -80,7 +80,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       journeys: ${{ steps.select.outputs.journeys }}
-      pilot-journeys: ${{ steps.select.outputs.pilot-journeys }}
     steps:
       - uses: actions/checkout@v4
         if: github.event_name == 'pull_request'
@@ -100,8 +99,7 @@ jobs:
             journeys=$FIXTURE_JOURNEY
           fi
           json=$(printf '%s\n' "$journeys" | jq -Rsc 'split("\n") | map(select(length > 0))')
-          pilot=$(jq -c 'map(select(. == "results" or . == "head-to-head"))' <<< "$json")
-          printf 'journeys=%s\npilot-journeys=%s\n' "$json" "$pilot" >> "$GITHUB_OUTPUT"
+          printf 'journeys=%s\n' "$json" >> "$GITHUB_OUTPUT"
 
   installed-journeys:
     name: Android API 36 (${{ matrix.journey }})
@@ -117,11 +115,12 @@ jobs:
       APP_REVISION: ${{ inputs.app_revision }}
       FAIL_AFTER_HISTORY_CHECKPOINT: ${{ inputs.fail_after_history_checkpoint }}
       JOURNEY: ${{ matrix.journey }}
-      VERIFY_MODE: ${{ github.event_name == 'pull_request' && 'focused' || 'matrix' }}
-      EVIDENCE_ARCHIVE: android-api36-${{ matrix.journey }}
+      VERIFY_MODE: >-
+        ${{ github.event_name != 'pull_request' && 'matrix' ||
+            ((matrix.journey == 'results' || matrix.journey == 'head-to-head') && 'focused-landscape' || 'focused') }}
       ANDROID_VERIFY_OUTPUT: ${{ github.workspace }}/android-fixture-evidence
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-    steps: &installed-steps
+    steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -144,7 +143,7 @@ jobs:
           {
             printf '## Android installed verification\n\n'
             printf 'Android API 36 · Journey `%s` · Mode `%s`\n\n' "$JOURNEY" "$VERIFY_MODE"
-            printf '[Run, live logs and artifacts](%s) · Evidence archive `%s`\n' "$RUN_URL" "$EVIDENCE_ARCHIVE"
+            printf '[Run, live logs and artifacts](%s) · Evidence archive `android-api36-%s`\n' "$RUN_URL" "$JOURNEY"
           } | tee "$ANDROID_VERIFY_OUTPUT/verification.md" >> "$GITHUB_STEP_SUMMARY"
           printf 'test=az.tabletennis.%s\n' "$test" >> "$GITHUB_OUTPUT"
       - name: Validate app revision
@@ -201,8 +200,8 @@ jobs:
           args=(--require-kvm --tests "$TEST_CLASS")
           case "$VERIFY_MODE" in
             focused) args+=(--focused) ;;
+            focused-landscape) args+=(--focused-landscape) ;;
             matrix) args+=(--device-only) ;;
-            landscape-pilot) args+=(--landscape-pilot) ;;
             *) echo '::error::Unknown installed verification mode.'; exit 1 ;;
           esac
           if [[ "$FAIL_AFTER_HISTORY_CHECKPOINT" == true ]]; then
@@ -217,7 +216,7 @@ jobs:
           mkdir -p "$ANDROID_VERIFY_OUTPUT"
           results=("$ANDROID_VERIFY_OUTPUT"/run-*/result.properties)
           landscape='never reached'
-          if [[ "$VERIFY_MODE" == landscape-pilot && -f "${results[0]}" ]]; then
+          if [[ "$VERIFY_MODE" == focused-landscape && -f "${results[0]}" ]]; then
             instrumentation=$(sed -n 's/^landscape-large\.instrumentation=//p' "${results[0]}")
             screenshots=$(sed -n 's/^landscape-large\.screenshotCollection=//p' "${results[0]}")
             if [[ "$instrumentation" == passed && "$screenshots" == passed ]]; then
@@ -234,12 +233,11 @@ jobs:
               cat "$result"
               printf '```\n'
             done
-            if [[ "$VERIFY_MODE" == landscape-pilot ]]; then
+            if [[ "$VERIFY_MODE" == focused-landscape ]]; then
               printf '\n**landscape-large** · **%s**\n' "$landscape"
-              printf '\nPR merge revision `%s` · Journey `%s` · Selected pilot journeys `%s`\n' "$GITHUB_SHA" "$JOURNEY" "$PILOT_JOURNEYS"
             fi
           } | tee -a "$ANDROID_VERIFY_OUTPUT/verification.md" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$VERIFY_MODE" == landscape-pilot && "$VERIFICATION_OUTCOME" == success && "$landscape" != passed ]]; then
+          if [[ "$VERIFY_MODE" == focused-landscape && "$VERIFICATION_OUTCOME" == success && "$landscape" != passed ]]; then
             echo '::error::Landscape instrumentation and screenshot validation must both pass.'
             exit 1
           fi
@@ -247,32 +245,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.EVIDENCE_ARCHIVE }}
+          name: android-api36-${{ matrix.journey }}
           path: ${{ env.ANDROID_VERIFY_OUTPUT }}
           retention-days: 7
           if-no-files-found: error
-
-  landscape-pilot:
-    name: Android landscape pilot (${{ matrix.journey }})
-    needs: select-installed
-    if: github.event_name == 'pull_request' && needs.select-installed.outputs.pilot-journeys != '[]'
-    strategy:
-      fail-fast: false
-      matrix:
-        journey: ${{ fromJSON(needs.select-installed.outputs.pilot-journeys) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 115
-    env:
-      APP_REVISION: ''
-      FAIL_AFTER_HISTORY_CHECKPOINT: 'false'
-      JOURNEY: ${{ matrix.journey }}
-      VERIFY_MODE: landscape-pilot
-      PILOT_JOURNEYS: ${{ needs.select-installed.outputs.pilot-journeys }}
-      EVIDENCE_ARCHIVE: android-landscape-pilot-${{ matrix.journey }}
-      ANDROID_VERIFY_OUTPUT: ${{ github.workspace }}/android-fixture-evidence
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-    steps: *installed-steps
-
   installed:
     # Keep the required context exclusive to pull request runs.
     name: ${{ github.event_name == 'pull_request' && 'Android installed check' || 'Android PR result' }}
