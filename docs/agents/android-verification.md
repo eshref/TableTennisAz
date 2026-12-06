@@ -70,7 +70,7 @@ pilot journeys, and the **landscape-large** result. A pass requires successful
 instrumentation and validation of the journey's expected screenshots.
 **Never reached** means the runner stopped before landscape instrumentation.
 
-Download `android-landscape-pilot-<journey>` from the run summary’s **Artifacts** section to
+Download `android-landscape-pilot-<journey>` from the run's **Artifacts** to
 see the exact installed APK, APK checksums, and verified 891×320 PNGs in
 `captures/landscape-large/`. The Results captures show the tournament groups
 and match cards. The Üz-üzə captures show the doubles pair picker and
