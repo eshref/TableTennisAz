@@ -205,7 +205,7 @@ class AndroidVerify {
         } else if (!preflightOnly && !live) {
             result.setProperty("matrix", "not-run");
             MATRIX_CONFIGURATIONS.forEach(this::initializeConfiguration);
-            if (releaseCandidate != null || landscapePilot) {
+            if (requiresNamedFixtureScreenshots()) {
                 result.setProperty("light.checkpoints", "not-run");
                 for (String configuration : MATRIX_CONFIGURATIONS)
                     result.setProperty(configuration + ".expectedScreenshots", String.join(",", requiredScreenshots(configuration, tests)));
@@ -746,11 +746,15 @@ class AndroidVerify {
             captures = List.of(fixtureCaptures.getProperty(HEAD_TO_HEAD_TEST + ".offline").split(","));
         else if (classes.equals(ALERT_RELAUNCH_TEST))
             captures = List.of(fixtureCaptures.getProperty(ALERT_LAUNCH_TEST).split(","));
-        else if (classes.equals(UPGRADE_TEST) || (MATRIX_CONFIGURATIONS.contains(prefix) && (focused || landscapePilot || releaseCandidate != null)))
+        else if (classes.equals(UPGRADE_TEST) || (MATRIX_CONFIGURATIONS.contains(prefix) && requiresNamedFixtureScreenshots()))
             captures = List.of(fixtureCaptures.getProperty(classes).split(","));
         else
             captures = classes.equals(DOUBLES_PROFILE_TEST) ? DOUBLES_HISTORY_CAPTURES : List.of();
         return captures.stream().map(name -> prefix + "-" + name + ".png").toList();
+    }
+
+    private boolean requiresNamedFixtureScreenshots() {
+        return focused || landscapePilot || releaseCandidate != null;
     }
 
     private void validateScreenshot(Path png, int width, int height) throws IOException {
@@ -786,7 +790,7 @@ class AndroidVerify {
 
     private String runWithCheckpoints(String prefix, String name, int seconds, String command, String runner,
                                       Set<String> missing) throws Exception {
-        String checkpointResult = focused || landscapePilot || releaseCandidate != null || prefix.equals(ALERT_RELAUNCH)
+        String checkpointResult = requiresNamedFixtureScreenshots() || prefix.equals(ALERT_RELAUNCH)
                 ? prefix + ".checkpoints" : prefix + ".historyCheckpoint";
         result.setProperty(checkpointResult, "running");
         result.setProperty(prefix + ".screenshotCollection", "running");
