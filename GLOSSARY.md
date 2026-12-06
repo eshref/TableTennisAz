@@ -67,6 +67,9 @@ The first time a completed singles or doubles tournament appears in the app with
 **Tournament podium**:
 The medal placements and their finishers published by the website for a completed tournament.
 
+**Tournament achievement (Nailiyyət)**:
+A published first-, second-, or third-place tournament finish. A singles achievement belongs to the **Player** who earned it, and a doubles achievement belongs to the **Doubles pair** that earned it.
+
 **Tournament stage**:
 The part of a tournament in which a match is played, such as group play, a knockout round, or the third-place match.
 
