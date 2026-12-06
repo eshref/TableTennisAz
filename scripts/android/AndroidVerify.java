@@ -50,7 +50,7 @@ class AndroidVerify {
     private Path build;
     private Process emulator;
     private boolean retain, preflightOnly, software, live, requireKvm, deviceOnly, focused, failAfterHistoryCheckpoint;
-    private boolean landscapePilot;
+    private boolean focusedLandscape;
     private volatile boolean cleaned;
     private String tests = "az.tabletennis.MatchDeviceTest", serial;
     private int adbPort;
@@ -125,7 +125,7 @@ class AndroidVerify {
             case "--require-kvm" -> requireKvm = true;
             case "--device-only" -> deviceOnly = true;
             case "--focused" -> focused = true;
-            case "--landscape-pilot" -> landscapePilot = true;
+            case "--focused-landscape" -> { focused = true; focusedLandscape = true; }
             case "--fail-after-history-checkpoint" -> failAfterHistoryCheckpoint = true;
             case "--live" -> live = true;
             case "--tests" -> { tests = args[++i]; selectedTests = true; }
@@ -157,9 +157,8 @@ class AndroidVerify {
         }
         if (focused && (preflightOnly || live || tests.equals(UPGRADE_TEST) || !fixtureCaptures.containsKey(tests)))
             throw new IllegalArgumentException("--focused requires a supported saved-fixture journey after preflight");
-        if (landscapePilot && (preflightOnly || live || focused || releaseCandidate != null
-                || !(tests.equals(RESULTS_TEST) || tests.equals(HEAD_TO_HEAD_TEST))))
-            throw new IllegalArgumentException("--landscape-pilot requires the debug results or head-to-head fixture matrix");
+        if (focusedLandscape && (releaseCandidate != null || !(tests.equals(RESULTS_TEST) || tests.equals(HEAD_TO_HEAD_TEST))))
+            throw new IllegalArgumentException("--focused-landscape requires the debug results or head-to-head fixture journey");
         if (releaseCandidate != null && (preflightOnly || live || !fixtureCaptures.containsKey(tests)
                 || (previousRelease == null && tests.equals(UPGRADE_TEST))
                 || !expectedReleaseSha256.matches("[0-9a-f]{64}")))
@@ -202,10 +201,15 @@ class AndroidVerify {
             result.setProperty("focused", "not-run");
             initializeConfiguration("light");
             result.setProperty("light.checkpoints", "not-run");
+            if (focusedLandscape) {
+                initializeConfiguration("landscape-large");
+                result.setProperty("landscape-large.expectedScreenshots",
+                        String.join(",", requiredScreenshots("landscape-large", tests)));
+            }
         } else if (!preflightOnly && !live) {
             result.setProperty("matrix", "not-run");
             MATRIX_CONFIGURATIONS.forEach(this::initializeConfiguration);
-            if (requiresNamedFixtureScreenshots()) {
+            if (releaseCandidate != null) {
                 result.setProperty("light.checkpoints", "not-run");
                 for (String configuration : MATRIX_CONFIGURATIONS)
                     result.setProperty(configuration + ".expectedScreenshots", String.join(",", requiredScreenshots(configuration, tests)));
@@ -331,10 +335,9 @@ class AndroidVerify {
             note("Focused installed fixture journey started: " + tests);
             instrument("light", tests, false, false, 412, 891);
             if (verifiesTournamentAlertRelaunch()) verifyTournamentAlertRelaunch();
-            if (tests.equals(HEAD_TO_HEAD_TEST)) {
-                disconnect();
-                verifyHeadToHeadOffline();
-            }
+            if (focusedLandscape || tests.equals(HEAD_TO_HEAD_TEST)) disconnect();
+            if (tests.equals(HEAD_TO_HEAD_TEST)) verifyHeadToHeadOffline();
+            if (focusedLandscape) verifyLandscape();
             result.setProperty("focused", "passed");
             note("Focused installed fixture journey passed");
             return;
@@ -349,8 +352,7 @@ class AndroidVerify {
         instrument("dark-offline", tests, false, true, 412, 891);
         appearance("light", "320x568", "1.5");
         instrument("narrow-large", tests, false, true, 320, 568);
-        appearance("dark", "891x320", "1.5");
-        instrument("landscape-large", tests, false, true, 891, 320);
+        verifyLandscape();
         if (tests.equals("az.tabletennis.MatchDeviceTest")) {
             for (int id : List.of(501, 502)) {
                 Properties before = proof("light", id);
@@ -366,7 +368,7 @@ class AndroidVerify {
         }
         result.setProperty("matrix", "passed");
         note("Installed matrix passed");
-        if (deviceOnly || landscapePilot) return;
+        if (deviceOnly) return;
         // Software emulation and Robolectric together can exhaust an 8 GiB host.
         kill(emulator);
         phase = "host-checks";
@@ -687,6 +689,11 @@ class AndroidVerify {
         instrument(HEAD_TO_HEAD_OFFLINE, HEAD_TO_HEAD_OFFLINE_TEST, false, true, 412, 891);
     }
 
+    private void verifyLandscape() throws Exception {
+        appearance("dark", "891x320", "1.5");
+        instrument("landscape-large", tests, false, true, 891, 320);
+    }
+
     private boolean verifiesTournamentAlertRelaunch() {
         return tests.equals(RESULTS_TEST) && releaseCandidate == null;
     }
@@ -754,7 +761,7 @@ class AndroidVerify {
     }
 
     private boolean requiresNamedFixtureScreenshots() {
-        return focused || landscapePilot || releaseCandidate != null;
+        return focused || releaseCandidate != null;
     }
 
     private void validateScreenshot(Path png, int width, int height) throws IOException {

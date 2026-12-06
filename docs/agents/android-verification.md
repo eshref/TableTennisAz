@@ -5,9 +5,11 @@
 Open **Android installed check** from the pull request's **Checks** tab. Keep
 the run URL. The summary shows the journeys selected from the PR's changes.
 Each selected journey runs in standard light after installed preflight on an
-accelerated API 36 emulator. Unrelated PRs receive a successful applicability
-result before emulator setup. Host integration tests, lint, and the debug build
-have their own check. [Android Actions](https://github.com/eshref/TableTennisAz/actions/workflows/android.yml)
+accelerated API 36 emulator. The `results` and `head-to-head` journeys also
+require `landscape-large` on the same emulator and APK. Unrelated PRs receive
+a successful applicability result before emulator setup. Host integration
+tests, lint, and the debug build have their own check.
+[Android Actions](https://github.com/eshref/TableTennisAz/actions/workflows/android.yml)
 
 Confirm the selected journeys reach the changed screens. The selector uses a
 focused journey for each affected screen it recognizes. Shared code and rankings
@@ -57,33 +59,24 @@ and logcat diagnostics.
 For visual acceptance, inspect the validated screenshots for the changed
 screens. Report the run URL, selected journeys, result and evidence.
 
-## PR landscape pilot
+### Required landscape evidence
 
-When the selector chooses `results` or `head-to-head`, the pull request also
-runs **Android landscape pilot** for each selected journey. The pilot uses
-the four configurations below and runs as an advisory check alongside
-**Android installed check**. If neither journey is selected, the pilot skips
-emulator setup.
+After standard light, the runner uses the same offline fixture setup as the
+full matrix and switches to dark appearance at 891×320 with 150% text.
+**Android installed check** requires both configurations to pass for each
+applicable journey.
 
-Open the pilot job's run summary for the tested PR merge revision, selected
-pilot journeys, and the **landscape-large** result. A pass requires successful
-instrumentation and validation of the journey's expected screenshots.
-**Never reached** means the runner stopped before landscape instrumentation.
+Open the **Android API 36** job summary for the tested revision and the
+**landscape-large** result. A pass requires successful instrumentation and
+validation of the journey's expected screenshots. **Never reached** means the
+runner stopped before landscape instrumentation.
 
-Download `android-landscape-pilot-<journey>` from the run's **Artifacts** to
-see the exact installed APK, APK checksums, and verified 891×320 PNGs in
-`captures/landscape-large/`. The Results captures show the tournament groups
-and match cards. The Üz-üzə captures show the doubles pair picker and
-comparison results. On failure, use `progress.log` and `result.properties` to
-find the last phase. Check its instrumentation log, including
-`tests-landscape-large.log` if landscape started, and inspect any available
-PNGs in `checkpoints/`, `captures/`, and `failure-captures/`.
-
-Before extending the required check, record passing landscape evidence for
-each journey, a docs-only PR that skips the pilot, and a deliberate landscape
-failure with downloadable evidence and a passing required check. Capture the
-pilot and required-check elapsed times from those same runs. Also confirm
-that stopping an earlier configuration reports **never reached**.
+Download `android-api36-<journey>` from the run's **Artifacts**. Validated
+landscape PNGs are in `captures/landscape-large/`. The Results captures show
+the tournament groups and match cards. The Üz-üzə captures show the doubles
+pair picker and comparison results. On failure, check `result.properties`,
+`tests-landscape-large.log` if landscape started, and any partial screenshots
+under `failure-captures/`.
 
 ## Full matrix on demand
 
