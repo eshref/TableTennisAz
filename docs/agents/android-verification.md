@@ -57,7 +57,7 @@ timestamp and process in `failure-anr.log` with the failure and check the window
 and logcat diagnostics.
 
 For visual acceptance, inspect the validated screenshots for the changed
-screens. Report the run URL, selected journeys, result and evidence.
+screens. Record the run URL with the selected journeys, results, and evidence.
 
 ### Required landscape evidence
 
