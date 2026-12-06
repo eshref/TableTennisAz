@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Open **Nailiyyətlər** on a player profile to see their singles tournament
+  medals and jump to the tournament results. Previously loaded achievements
+  are available offline.
+
 ## 0.15.0 - 2026-12-06
 
 - Search singles and doubles tournament results by player name across all
