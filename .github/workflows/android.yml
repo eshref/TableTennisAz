@@ -173,13 +173,13 @@ jobs:
           fi
           printf 'ANDROID_VERIFY_SOURCE=%s\n' "$source" >> "$GITHUB_ENV"
           {
-            printf '\nApp source and fixture assets `%s`\n\nVerifier and installed test `%s`\n' "$source_sha" "$GITHUB_SHA"
+            printf '\nApp source and installed tests `%s`\n\nVerifier `%s`\n' "$source_sha" "$GITHUB_SHA"
           } | tee -a "$ANDROID_VERIFY_OUTPUT/verification.md" >> "$GITHUB_STEP_SUMMARY"
-      - name: Use the verifier's doubles profile test
+      - name: Use the verifier's screenshot checkpoint protocol
         if: env.APP_REVISION != ''
         run: |
           tests=app/src/androidTest/java/az/tabletennis
-          cp "$tests/DoublesProfileDeviceTest.java" "$tests/ScreenshotCheckpoint.java" "$ANDROID_VERIFY_SOURCE/$tests/"
+          cp "$tests/ScreenshotCheckpoint.java" "$ANDROID_VERIFY_SOURCE/$tests/"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

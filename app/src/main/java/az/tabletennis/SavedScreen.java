@@ -45,7 +45,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
         root.setBackgroundColor(getColor(R.color.background));
         MainScreenChrome.Destination destination = mainDestination();
         if (destination != null) {
-            chrome = new MainScreenChrome(this, destination, () -> refresh(false));
+            chrome = new MainScreenChrome(this, destination, this::refreshFromAction);
             refresh = chrome.refresh;
             updated = chrome.updated;
             root.setPadding(0, 0, 0, dp(16));
@@ -68,7 +68,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
                 TextView title = label(detailHeading(), 22);
                 if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
                 bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-                refresh = button("↻", () -> refresh(false));
+                refresh = button("↻", this::refreshFromAction);
                 refresh.setContentDescription(getString(R.string.refresh));
                 refresh.setTextSize(24);
                 refresh.setPadding(0, 0, 0, 0);
@@ -76,7 +76,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
                 root.addView(bar);
             } else {
                 root.addView(button(getString(R.string.back), () -> finish()));
-                refresh = button(getString(R.string.refresh), () -> refresh(false));
+                refresh = button(getString(R.string.refresh), this::refreshFromAction);
                 root.addView(refresh);
             }
             refresh.setId(R.id.refresh);
@@ -93,7 +93,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
         status.setId(R.id.status);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         root.addView(status);
-        retry = button(getString(R.string.retry), () -> refresh(false));
+        retry = button(getString(R.string.retry), this::refreshFromAction);
         retry.setId(R.id.retry);
         retry.setVisibility(View.GONE);
         root.addView(retry);
@@ -162,6 +162,8 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
         SavedData<T> latest = store.read();
         if (latest != null && (saved == null || latest.updatedAt != saved.updatedAt)) saved = latest;
     }
+
+    protected void refreshFromAction() { refresh(false); }
 
     protected final void refresh(boolean more) {
         if (loading) return;

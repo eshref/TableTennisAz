@@ -1,0 +1,308 @@
+<!doctype html>
+<!-- Throwaway prototype for comparing all medal placements with tournament wins. -->
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profildə nailiyyətlər · Prototip</title>
+  <style>
+    :root {
+      color: #183125;
+      background: #edf2ee;
+      font: 16px/1.4 Roboto, system-ui, sans-serif;
+      --muted: #536b5d;
+      --primary: #006b50;
+      --soft: #dcefe2;
+      --line: #dbe6de;
+      --screen: #f5f9f6;
+      --gold: #674b03;
+      --gold-bg: #f8dc7e;
+      --silver: #3c5159;
+      --silver-bg: #dce6ed;
+      --bronze: #754425;
+      --bronze-bg: #f0c6a6;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+    .workspace { max-width: 930px; margin: auto; padding: 24px 20px 48px; }
+    .intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 20px; }
+    .prototype, .hint, .scope, .caption, .date { color: var(--muted); font-size: .8125rem; }
+    .prototype { margin: 0 0 3px; font-weight: 650; }
+    h1 { margin: 0 0 4px; font-size: clamp(1.4rem, 3.2vw, 1.9rem); line-height: 1.2; letter-spacing: -.025em; }
+    .hint { margin: 0; }
+    fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
+    .choices { display: flex; flex-wrap: wrap; gap: 6px; }
+    .choice { border: 1px solid #c7d8ce; border-radius: 12px; min-height: 44px; padding: 8px 12px; background: #fff; font-size: .875rem; font-weight: 650; }
+    .choice[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: #fff; }
+    .mobile-profiles { display: none; }
+    .profiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+    .profile { min-width: 0; border: 1px solid #cbdcd1; border-radius: 20px; overflow: hidden; background: var(--screen); box-shadow: 0 8px 24px #18312510; }
+    .bar { padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--line); font-size: .9375rem; font-weight: 680; }
+    .screen { padding: 12px 16px 18px; }
+    .identity { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; min-height: 62px; }
+    .portrait { display: grid; place-items: center; width: 60px; height: 60px; flex: 0 0 60px; border-radius: 50%; object-fit: cover; background: var(--soft); color: var(--primary); font-weight: 680; }
+    .pair-portraits { display: flex; align-items: center; min-width: 69px; }
+    .pair-portraits .portrait { width: 39px; height: 39px; flex-basis: 39px; border: 2px solid var(--screen); font-size: .7rem; }
+    .pair-portraits .portrait + .portrait { margin-left: -9px; }
+    h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--soft); }
+    .stats div { display: grid; }
+    .stats dt { grid-row: 2; }
+    .stats dd { margin: 0; font-size: 1.15rem; font-weight: 720; }
+    .pair-medals { margin-top: 10px; }
+    .medal-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+    .medal-totals li { padding: 4px; border: 1px solid var(--line); border-radius: 7px; background: #fff; text-align: center; font-size: .75rem; color: var(--muted); }
+    .medal-totals strong { color: #183125; margin-inline-start: 2px; }
+    .history-label { margin: 14px 0 0; padding-block: 6px; color: var(--primary); font-size: .875rem; font-weight: 650; }
+    .achievements { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .achievements header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin-bottom: 7px; }
+    h3 { margin: 0; font-size: 1.12rem; }
+    .results { list-style: none; margin: 0; padding: 0 10px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+    .result { min-height: 55px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 0; }
+    .result + .result { border-top: 1px solid var(--line); }
+    .result strong { display: block; font-size: .875rem; font-weight: 660; overflow-wrap: anywhere; }
+    .date { display: block; margin-top: 2px; font-size: .75rem; }
+    .placement { position: relative; display: grid; place-items: end center; width: 2rem; height: 2.15rem; }
+    .placement::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      translate: -50% 0;
+      width: 1.25rem;
+      height: .85rem;
+      background: currentColor;
+      clip-path: polygon(0 0, 31% 0, 50% 58%, 69% 0, 100% 0, 69% 100%, 31% 100%);
+    }
+    .medal-number {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 1.65rem;
+      height: 1.65rem;
+      background: var(--medal-face);
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      font-size: .82rem;
+      font-weight: 750;
+      line-height: 1;
+    }
+    .placement[data-place="1"] { --medal-face: var(--gold-bg); color: var(--gold); }
+    .placement[data-place="2"] { --medal-face: var(--silver-bg); color: var(--silver); }
+    .placement[data-place="3"] { --medal-face: var(--bronze-bg); color: var(--bronze); }
+    .more { width: 100%; min-height: 44px; margin-top: 2px; padding: 6px; border: 0; border-radius: 7px; color: var(--primary); background: transparent; font-size: .85rem; font-weight: 660; }
+    .more:hover { background: var(--soft); }
+    .next-section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+    @media (max-width: 680px) {
+      .workspace { padding: 14px 10px 24px; }
+      .intro { gap: 10px; margin: 0 3px 10px; }
+      .mobile-profiles { display: flex; gap: 6px; margin: 0 3px 12px; }
+      .mobile-profiles .choice { flex: 1; }
+      .profiles { display: block; }
+      .profiles[data-current="player"] [data-profile="pair"], .profiles[data-current="pair"] [data-profile="player"] { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="workspace">
+    <header class="intro">
+      <div>
+        <p class="prototype">Android prototipi</p>
+        <h1>Profildə nailiyyətlər</h1>
+        <p class="hint">Hər iki profildə medal siyahılarını müqayisə edin.</p>
+      </div>
+      <fieldset class="choices" aria-label="Göstərilən yerlər">
+        <button class="choice" type="button" data-mode="all" aria-pressed="true">Bütün medallar</button>
+        <button class="choice" type="button" data-mode="gold" aria-pressed="false">Yalnız 1-ci yer</button>
+      </fieldset>
+    </header>
+
+    <nav class="mobile-profiles" aria-label="Profil seçimi">
+      <button class="choice" type="button" data-show="player" aria-controls="player" aria-pressed="true">Oyunçu</button>
+      <button class="choice" type="button" data-show="pair" aria-controls="pair" aria-pressed="false">Qoşa</button>
+    </nav>
+
+    <div class="profiles" data-current="player">
+      <article class="profile" data-profile="player" id="player" aria-label="Oyunçu profili">
+        <div class="bar">Oyunçu profili</div>
+        <div class="screen">
+          <div class="identity">
+            <img class="portrait" alt="" src="data:image/webp;base64,UklGRjASAABXRUJQVlA4WAoAAAAwAAAAjwAAjwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZBTFBIGQUAAAGghW3bGUn6kkphp9BdPW1rNbZt27Zt27Zt2/aObdtsI8l30NU9yV/5crhXREwAuKuhdiyyeMUBZJpbIZNiIB1eg9iQ8vBkRCxmAzsYych5iJHOdBS7w8hEMxlFbzGyz0oFX+UtI0fJMDZP0RmWDqgzfKbojaClrBwjw2s0K/edJPD/ju+1lJWXNDhXx/6IZeVdKR8KAp8hu1JsPwqC3jGEuJyC4C9MHaAg5BtTRykI/sDUOQqc65g6S4GxTgpLEyngslxiSCxJAdg7pbLzxEkCl/MpM2JnoDHzdGZe+BBhasTMISsVDVNZ2ZKJCL7Q9RRGBpqIAEfV5clMyOUNVABf5DITz0M4MiB8FQvyVDPQaekUy0BSPo4QyHOUgXO+QKnn+FTV5H6ZSOEqXlTtQU6OFHAMT1Zrji8Q2+CVSt/ycNSUvqTSlkAg1ewllPhPpWUtGh057EuEwV58V/yTR3EqudxlooD3KL73BzLb0dfMaRtvDa+4S0SWv4zJ62/htIqzRpUc9AKZTz7dKW+IldMg3lG0+wUZ3VL+uatbUV9BYyzBJbq+lNF9pcdjyoVYOM0wBRZvu+KjhG7+aVX7Mr68Fhh8Snacdz8ZNfHx9NqhgrtZsreZdTUBtfPV8o4BnBtxHkV6b36PGvtlVg2H21hLTT8djxp8f1YBk1sIuWdeEFGjT47wcQNrh/2JqN3fVhViznPGK9T20+0NbPlviUGNl170NbCU9WIKar70ur+BnTIXkELxaV8DI3ythxIJKL7qY2DCOP6NhERKL3vyDDhXfZWQTPF2E061wF0JMhIqPm7FqcTNjkNib1dTqfAlJPe/yqrYNyTSIy2yqSD0/YAEP2shKJf3NJK8O6tizhnxNH3u5aGQ0OgWEn2xAqdMlr0SVbGjnIo4RvxAsq+VUKTEBaQ7daiHAs6RiYThhbwKlLuIlP/qYP+tkAWJpOHR3L/DV3+KtMf0dfyG1+gU4vDEvxkz13iG1Me0+iNDYfNk8nBHUEYMNT8i/T9LChkIXSfrAHl85vS4UjGoBz/l49LxnivrAmmc3RVfIBb14YsoV8HbUC+2FtJYh8u64YQ9TfgT1I2J+XkA8wTUkWPMwP39RU/ccIJ9PerJpAJQKFlX4EhuJerLK1l+6YzkZagzkxJ0R9L/ppElvfHsvuaJjz4zlTpwruYlzZuVwJC8P2C75qVsDz3I0JWccFnzUg+Yan5lJqaOAI80T3om+M0SWdnvAXBN8+RfWQ15bzDysYYB4LrmYVwdsHX9zsYaH4DoH9qX0A3gn/1MvKtiBJgna1/yfIDMw3+yMCsAIOwDan/KcgCh3EUGXhY2APSVCRDPZgKIWs7ASE8AuIoEys89AQKnqPeyJA9Q5gcF+MoG4OgpqTbbHwCmJJHwuTIAX+m9Wt/rCwD8Y4mEr/UBIMt+tW4XBQDTB5mEL3UAwDlGrWVRAFA2Fkl85QQAqPtZpUkBAFAtjpL8J1VqbQGAmlR4pvGalKKK2NIMAEMSaXgTkAZq31flbXkOABYk0xAzzEWOzaIaNwoBAMwnImk9l4Zr/kGNfVkoEU+a0kCug2rM8qdE+s/qwmNqigo9zZTI9yJccE2eKfetMU8JPi3qAiLWJip2thCQ8iibK0OjW4qtCHOxgIp7ga4gaJWoUEwfi4t5REgXnenw7V8pdL8WpOV3pdKQvEVIByJ3i8rsyuPCdFOiIXEVpC8M+qSIOMHbhe2eTEPMyAxAsWvpAABWUDggIAsAABA3AJ0BKpAAkAA+MRiJQyIhoRPKHZwgAwSygGeuX0i76fkMu0JUbvno7/letz0k+Ej1RfMf+1Hq4+mb0AP7z/Tetf9BHpZv7h/yv2I9m/JAO5T+Jfn75nxW6CAiRfC2i79Hf9GI+Rr/gPST0U/WPsF/yb+r/rx2mPQc/Xs1wXzc/aIa7g6O5N8e69EPh1Dyhshls7l/tzdSGaQ3oYJAWFOTuYbMiRVoILYGqbCYUD3ICFFo7XJ01xoDr/ToV86cxtOMImvT500dvReC6T084CbU708nXNlRLV0WHFKvUX92oEJjpWMs1kpMVZYN1U6CAdSXG4frL2BzHROSjN7mXosbw+yVNWxn6mE489Oe3LJILTd/RwUISJw9AmUmJJg17291+ymFF7WodASrbWFCrV9oGfYzhcCT50LcVLoxcy/sQMBfOikTgbl/gwf7tD4H/6wdUOprCDeSETDISr4SjSOrM2scrGwXR8vZq5JQ5KXGeKcgxbGTFiv32t01OZndM6bzAKfVrA8OV3enr7I5UqgW9TZFlEYOr8NpOAZOOIXOC349ZPp2ukVy24HwyEPpFnSw51jLThKqqCq2hlzUbOPcAP7+7qoXowJn/bm7iqqeSMaR1lkR0hQIuXzR66q5P1Lo/Vz1asyhyzgavH7m/uOD6l0vSnHHvYjQo27wGt3k8I18wHIPVPxzvhweoS0An11G33Pj9np/GpxcZgf2YmgUgrZKhYY8lNkSgKY3LdYDNgCpP/9gqF0CbVHGgmrJTBl1KBNX1drVpkp2tIyxihOt6MMMRw1+UijGr8IniuQGjEF18vmnDhiE80lGdT4bnuX9PjEAoz6kWQ+t4drvTs9rnolQ4uXamjBOzSxLFrWK4DXTDQJAZ0nGpuU3ZCgoCvxhv98EkIRn0Y9KFc0O9LqRhAtnXA9EMoj6QeOaVFu0fyetS/xln//EOf/xJL//4h7NFzoeCrZM6FDzljADAABmjQvmK656A6oyU4c9UVuPBLHU3RzE3LUjvehJJXBzwM1SelmRL/SYZSsxyOUwJMEul6Unr188hNMnzjRi8BhJ9fZH7SqIYwn/EgfH1Y5yzgHc3ZqEUOIZHDLNF84JFbP6RAhradAfZkFH1rCMWAirMTfuKGgnzJYED1Tu8BV2u93gi2iiK/dP3xqLR2i6ov32T1NnhrBJBLsbkM6O4FeupxEtOTHl2qMIWIE4+66jUuwrX3JdPl4kmJcdeykFD2UPoWozTwdrJdaWAnvcrljE9KNOUd/MfWZOkx48s1sGrSnJ6scAUa6QhmazL18oyuEfsl8iBeeFU4Cn7J7ydA2/3sq55FwYzDk8M+8EoZInGN/ycIaOhq3zhEbkFhv35xIAZvzLHNy0HntV/bM/JwcNT3bvYwOJaX9j0Qw2IeorOk7/GJRyO86QSBKyemmbNew5tnAtl5srV8nnjNWqpZZa+o1umfv3Gv+Nmmi+QhHFcHs+Fl6WLmlgov67uKbjSjQH3MnUqojPqy7iAi6cxG1QkoHeGtL/ES8FCHjnGEFQ9KwOUYJx9TKZp0FKSJy2y2eLlS0tL30JXpiKdlYyexBN8+ZYR8/9UnmtR1Hp8W1oqTUS0s8nmrq19I3sJ8hO3gerqYOnNcJMkZvDNYpuMLB4zuSpQ1kSPYauESNU8I3855EWYSI0mcBockqjDjZmBZ2BFlNR+q0BzHlhaifZyIA5W28IEiwDGWdvbSTAMUyojA4VGBia5JRFmluN66qzeN1TvIL8nQCrvZO+54RD/89j61DcjYxgE5VLe1aWTNaPWnufOxJV9xW59/IrZQXLYwc5LV/+vDM8FHjb+Nhl11397i2Fbf24NMwKqwh4kZ8xg8OZAcff229zkBbGgZG/W4L46XllOHU6Ir8WA57t2Pd2nrRpfcmF/B9vRc918nbtuKks2Op1GdrogmO17jrRhVOjPeG9rWLxmxCDB8CP5CFkceodYcfm80jqIkZ5tgQU3g7S1OFFNToASAEj2YDc5t4XWeN6UjepihpV9HzJIVX/8AJa1OH3NFW6n7Vh2S5eQ725TQhWEypIu+wfHD+PBNvc2QzLle3xmXNu8DLFSF9v+5jLiqhuYv+Mu43WdPZ1xh1masj+GZmaU3ZiCL2uLORu6+AbIDUmiICqAjuawHF0p6DMHvEAQYVOoOku1Rj5d9eSP2blANLy5phDQQAGeo74P4ya3gsg6iEkaZ2TPW5Khjb+q4BkWoCQ7vQWqRRp+6zxFhP+w5+iUFO/hA5EBJrmBe8a/r3IP2iABNL2AthgAEu0qOS4I0//ezpFDXvEJlwL4lyBAFnNA4rWIUXo5Zz59p9Eh4zqkSRUbgWf/8Gv4xafPMzTsoUt0b46RyNiAQoXcDt6pjSkRa0ALlJdo3DSRj4ZGfpK1xn0nUY4fDoyg8O7FJhrUMFXHYz3U84lBvZYk4iw6qhqXWRl68EaZH1R4B2WH+MXzO2KPKNHIXiOa3TFQUbFI/w49xrGhg02soBP7GHdnTzZXe2ASYORFsqu7g9wxwWKgzKSgX+Px6Rn2f3wRSIBIKPjghr2cAnJEqsHypF6AFBZL59REsqeVjy8dN3VzSJYskH5oiwDT8f03O+3nRtNRTz/G6dy2gaElbW7w9gr7sD8/LgnucGd4jagWMBSbzUfhN5HNbLTakFl/zywCOGy0+ljQHiURnmN+2I8+b0XR4LpyBOECuUrodoUZpPWgkELo1tpb+E0J4LcqBrbXtKDQ37FyNynr6sgsYsCdHCBVoSKwryoAYQsyY5/sSIPHT3iiwk/QBnU+dEiPNHIz+wyncKQ8Q2YbervldOjlzJ37U03BvPRbmB7i5AaqFRHxCQYUAdXcwFKHdiGJ0hpdlaFo8gxofcs6K9WfxUzDmLcjIsI6fuHb6IRuxp17LhCcJ9qlVnp8qt2vriNx+Byb2BJA4vC2dav7/r4GV9rAm8sUvQxiW005G1NkLL84ryCPVSpquorwQjxi5DBHgbkn8dQ5kinUO93GY9IpKi0haJXxizOLuESrrQD6x/JVCUF+bgFFyazuTqTIk2qn2rMRp5Uv+Nz1B4JthXANQQimYOxHkji6d9I+kjkXPYf/8YJeI1dlhsp/wkVoSdn0w0Vx+759QNv+LpfPbB5dGMtAGBktt/u9y8P3Gh93nMAQDfW7k4bgR1eBEFYCn0fP3IlIr+O6Zdetl40yULIcO+X1yltlOLXx8aVsDT4Rrn2WDSOy2KCSH0BMt4ASFmLfETL8XsbmmC3GPY7krCS5KA/XRINlUUuP7ZmelxOaiu2KwPBx1hbD+p7zQNlvozPJMVNL+D6merZPvlbLXXMk9Yevyqig1bIzI1/0I7hsWQ6BE4+ktlxE8VpOx0nHSdCnjcrIJumZ9wq1m/AcbDETy/7/NM+fw+bdxLEcYH+2D6MLVt1corm1rHsXikUph2TlA0UBW4ZKKi8DnMjcWQa8eIYWaksmCHhUZfXRQgtVBprtvDwIN8vFaD4BLczU2J5TKeIbrTZHrOsuvTvOOAD8W14Wk5JkZPSRzsmhXdZSmZEsAoIhoKepMMlS2vWhBR4uCtfH/SvL6VtbqKQzr7IW5nuBLUCEPMp+jtcjqROk5VZzNjYtnayQHQi2HGAHMtAD0scwE+gPeDhzMP2w5hotS1yxw70Y1Dv/YqvmdIpN7z/Vf9+6QOz3ms3c9Z6JSfm4QjRhEca6rASH4raOGQousMDCWckM5shwqg6Y0bX9rfJ8+hheeADN4r4Gs5XJ/ecWM3B38Al3ESYjRO1pXLpfoDyyopobWH9KfP8V24XgAA=">
+            <div><h2>Mahir Şıxəliyev</h2><span class="caption">Həvəskar oyunçu</span></div>
+          </div>
+          <dl class="stats">
+            <div><dt class="caption">Cari xal</dt><dd>782</dd></div>
+            <div><dt class="caption">Həvəskarlar arasında</dt><dd>#30</dd></div>
+          </dl>
+          <p class="history-label">Xal tarixçəsi</p>
+          <section class="achievements" aria-labelledby="player-achievements">
+            <header><h3 id="player-achievements">Nailiyyətlər</h3><span class="scope" aria-live="polite"></span></header>
+            <ol class="results" id="player-results"></ol>
+            <button class="more" type="button" aria-controls="player-results">Daha çox yüklə</button>
+          </section>
+          <section class="next-section"><h3>Matç tarixçəsi</h3></section>
+        </div>
+      </article>
+
+      <article class="profile" data-profile="pair" id="pair" aria-label="Qoşanın profili">
+        <div class="bar">Qoşanın profili</div>
+        <div class="screen">
+          <div class="identity">
+            <div class="pair-portraits" aria-hidden="true">
+              <span class="portrait">EƏ</span><img class="portrait" alt="" src="data:image/webp;base64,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">
+            </div>
+            <h2>Erhan Əliyev<br>Elçin Mustafayev</h2>
+          </div>
+          <dl class="stats">
+            <div><dt class="caption">Qoşanın xalı</dt><dd>859</dd></div>
+            <div><dt class="caption">Reytinqdə yer</dt><dd>#4</dd></div>
+          </dl>
+          <div class="pair-medals">
+            <div class="caption">Qoşanın medalları</div>
+            <ul class="medal-totals"><li>Qızıl <strong>15</strong></li><li>Gümüş <strong>9</strong></li><li>Bürünc <strong>7</strong></li></ul>
+          </div>
+          <section class="achievements" aria-labelledby="pair-achievements">
+            <header><h3 id="pair-achievements">Nailiyyətlər</h3><span class="scope" aria-live="polite"></span></header>
+            <ol class="results" id="pair-results"></ol>
+            <button class="more" type="button" aria-controls="pair-results">Daha çox yüklə</button>
+          </section>
+          <p class="history-label">Xal və yer tarixçəsi</p>
+          <section class="next-section"><h3>Matç tarixçəsi</h3></section>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <template id="result-template">
+    <li class="result">
+      <div><strong></strong><time class="date"></time></div>
+      <span class="placement" role="img"><span class="medal-number" aria-hidden="true"></span></span>
+    </li>
+  </template>
+
+  <!-- Player placements come from the website profile. The published tournament catalogue supplies dates and pair podiums. -->
+  <script type="application/json" id="tournaments">
+    {
+      "player": [
+        {"id":932,"name":"BTTC Şəxsi Reytinq Turniri","place":1,"date":"2026-11-09"},
+        {"id":918,"name":"SpinZone by BTTC Şəxsi Reytinq Turniri #89 [Liqa B-C]","place":3,"date":"2026-10-29"},
+        {"id":892,"name":"BTTC Şəxsi Reytinq Turniri","place":3,"date":"2026-10-05"},
+        {"id":318,"name":"Təhsil Şəxsi Reytinq Turniri #3 [Liqa: A-B-C]","place":3,"date":"2025-03-10"},
+        {"id":272,"name":"BTTC Şəxsi Reytinq Turniri #2 [Liqa: B]","place":3,"date":"2025-01-06"},
+        {"id":248,"name":"Table Tennis Baku Cup #133","place":3,"date":"2023-10-02"},
+        {"id":78,"name":"Table Tennis Baku Cup #61","place":2,"date":"2022-05-16"},
+        {"id":65,"name":"Table Tennis Baku Cup #51","place":3,"date":"2022-04-11"},
+        {"id":46,"name":"Table Tennis Baku Cup #38","place":3,"date":"2022-02-20"},
+        {"id":25,"name":"Table Tennis Baku Cup #21","place":1,"date":"2021-12-15"},
+        {"id":23,"name":"Table Tennis Baku Cup #19","place":1,"date":"2021-12-08"},
+        {"id":21,"name":"Table Tennis Baku Cup #17","place":2,"date":"2021-12-01"},
+        {"id":17,"name":"Table Tennis Baku Cup #13","place":2,"date":"2021-11-17"},
+        {"id":13,"name":"Table Tennis Baku Cup #9","place":1,"date":"2021-11-03"}
+      ],
+      "pair": [
+        {"id":952,"name":"Təhsil Qoşa Reytinq Turniri","place":2,"date":"2026-11-28"},
+        {"id":949,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":2,"date":"2026-11-23"},
+        {"id":934,"name":"BTTC Qoşa Reytinq Turniri #119","place":3,"date":"2026-11-11"},
+        {"id":931,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":1,"date":"2026-11-09"},
+        {"id":925,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":1,"date":"2026-11-02"},
+        {"id":920,"name":"Təhsil Qoşa Reytinq Turniri","place":1,"date":"2026-10-30"},
+        {"id":905,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":2,"date":"2026-10-19"},
+        {"id":904,"name":"Təhsil Qoşa Reytinq Turniri","place":2,"date":"2026-10-16"},
+        {"id":901,"name":"BTTC Qoşa Reytinq Turniri #115","place":3,"date":"2026-10-14"},
+        {"id":897,"name":"Təhsil Qoşa Reytinq Turniri","place":2,"date":"2026-10-09"},
+        {"id":891,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":1,"date":"2026-10-05"},
+        {"id":887,"name":"Təhsil Qoşa Reytinq Turniri","place":1,"date":"2026-10-04"},
+        {"id":884,"name":"BTTC Qoşa Reytinq Turniri #113","place":1,"date":"2026-09-30"},
+        {"id":876,"name":"BTTC Qoşa Reytinq Turniri #112","place":1,"date":"2026-09-24"},
+        {"id":874,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":3,"date":"2026-09-21"},
+        {"id":867,"name":"BTTC Qoşa Reytinq Turniri #111","place":3,"date":"2026-09-16"},
+        {"id":866,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":3,"date":"2026-09-15"},
+        {"id":861,"name":"Təhsil Qoşa Reytinq Turniri","place":3,"date":"2026-09-11"},
+        {"id":858,"name":"BTTC Qoşa Reytinq Turniri #110","place":2,"date":"2026-09-09"},
+        {"id":854,"name":"Təhsil Qoşa Reytinq Turniri","place":1,"date":"2026-09-05"},
+        {"id":849,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":2,"date":"2026-08-31"},
+        {"id":841,"name":"Təhsil Qoşa Reytinq Turniri","place":1,"date":"2026-08-22"},
+        {"id":829,"name":"Təhsil Qoşa Reytinq Turniri","place":1,"date":"2026-08-08"},
+        {"id":822,"name":"Təhsil Qoşa Reytinq Turniri","place":1,"date":"2026-08-01"},
+        {"id":819,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":2,"date":"2026-07-27"},
+        {"id":810,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":3,"date":"2026-07-20"},
+        {"id":791,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":1,"date":"2026-06-29"},
+        {"id":786,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":1,"date":"2026-06-22"},
+        {"id":781,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":1,"date":"2026-06-16"},
+        {"id":777,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":1,"date":"2026-06-08"},
+        {"id":764,"name":"Ping Pong Club Qoşa Reytinq Turniri","place":2,"date":"2026-05-26"}
+      ]
+    }
+  </script>
+  <script>
+    function visibleAchievements(achievements, mode) {
+      return mode === 'gold' ? achievements.filter(tournament => tournament.place === 1) : achievements;
+    }
+
+    const tournaments = JSON.parse(document.querySelector('#tournaments').textContent);
+    const placementLabels = {1: '1-ci yer', 2: '2-ci yer', 3: '3-cü yer'};
+    const months = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
+    const modeButtons = document.querySelectorAll('[data-mode]');
+    const profileButtons = document.querySelectorAll('[data-show]');
+    const profiles = document.querySelectorAll('[data-profile]');
+    const template = document.querySelector('#result-template');
+    const previewCount = 4;
+    const pageSize = 5;
+    const visibleCounts = {player: previewCount, pair: previewCount};
+    let mode = 'all';
+
+    function renderProfile(profile) {
+      const key = profile.dataset.profile;
+      const achievements = visibleAchievements(tournaments[key], mode);
+      const shown = achievements.slice(0, visibleCounts[key]);
+      const list = profile.querySelector('.results');
+      list.replaceChildren();
+      for (const tournament of shown) {
+        const row = template.content.cloneNode(true);
+        row.querySelector('strong').textContent = tournament.name;
+        const date = row.querySelector('time');
+        date.hidden = !tournament.date;
+        if (tournament.date) {
+          const [year, month, day] = tournament.date.split('-').map(Number);
+          date.dateTime = tournament.date;
+          date.textContent = `${day} ${months[month - 1]} ${year}`;
+        }
+        const placement = row.querySelector('.placement');
+        placement.dataset.place = tournament.place;
+        placement.setAttribute('aria-label', placementLabels[tournament.place]);
+        placement.querySelector('.medal-number').textContent = tournament.place;
+        list.append(row);
+      }
+      profile.querySelector('.scope').textContent = `${shown.length} / ${achievements.length} turnir`;
+      profile.querySelector('.more').hidden = shown.length === achievements.length;
+    }
+
+    for (const profile of profiles) {
+      profile.querySelector('.more').addEventListener('click', () => {
+        const key = profile.dataset.profile;
+        visibleCounts[key] += pageSize;
+        renderProfile(profile);
+      });
+      renderProfile(profile);
+    }
+
+    for (const button of modeButtons) {
+      button.addEventListener('click', () => {
+        mode = button.dataset.mode;
+        for (const choice of modeButtons) choice.setAttribute('aria-pressed', choice === button);
+        for (const profile of profiles) renderProfile(profile);
+      });
+    }
+
+    for (const button of profileButtons) {
+      button.addEventListener('click', () => {
+        document.querySelector('.profiles').dataset.current = button.dataset.show;
+        for (const choice of profileButtons) choice.setAttribute('aria-pressed', choice === button);
+      });
+    }
+  </script>
+</body>
+</html>

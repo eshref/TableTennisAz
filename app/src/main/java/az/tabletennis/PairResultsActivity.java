@@ -1,6 +1,7 @@
 package az.tabletennis;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -14,6 +15,12 @@ import android.widget.TextView;
 public class PairResultsActivity extends SavedScreen<PairHistory> {
     private long pairId;
     private boolean rankMode;
+    private TournamentAchievementsView achievements;
+    private TournamentCatalogue catalogue;
+    private final Consumer<SavedData<TournamentCatalogue>> catalogueObserver = snapshot -> {
+        catalogue = snapshot == null ? null : snapshot.value;
+        if (saved != null) bindAchievements(saved.value);
+    };
 
     @Override protected int detailTitle() { return R.string.pair_profile; }
 
@@ -22,24 +29,46 @@ public class PairResultsActivity extends SavedScreen<PairHistory> {
         rankMode = state != null && state.getBoolean("rankMode");
         pairId = getIntent().getLongExtra("pairId", 0);
         if (pairId <= 0) { finish(); return; }
+        achievements = new TournamentAchievementsView(this, state == null ? null : state.getBundle("achievements"),
+                entry -> startActivity(TournamentResultsActivity.open(this, entry.eventId(), entry.name())));
         int side = Math.max(0, (getResources().getDisplayMetrics().widthPixels - dp(32) - dp(640)) / 2);
         content.setPadding(side, 0, side, 0);
         select("duo-results-" + pairId, PairHistory.class);
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        if (achievements == null) return;
+        application.tournamentCatalogues().observe(catalogueObserver);
+        application.tournamentCatalogues().refreshOnForeground();
+    }
+
+    @Override protected void onStop() {
+        if (achievements != null) application.tournamentCatalogues().removeObserver(catalogueObserver);
+        super.onStop();
+    }
+
+    @Override protected void refreshFromAction() {
+        achievements.allowUpdates();
+        if (application.isOnline()) application.tournamentCatalogues().refresh();
+        super.refreshFromAction();
+    }
+
     @Override protected CompletableFuture<SavedData<PairHistory>> request(PairHistory previous, boolean more) {
         if (!more) application.photos().refreshed();
-        return fetch(() -> {
-            DoublesRepository repository = new DoublesRepository(this, application.websiteUrl());
-            DoublesPair pair = previous == null ? repository.pair(pairId) : previous.pair;
-            PairMedals medals = more && previous != null ? previous.medals : repository.medals(pair);
-            PairHistory history = new WebsiteSource(application.websiteUrl()).pairHistory(pair, previous, more);
+        return fetchFromLatest(latest -> {
+            WebsiteClient client = application.websiteClient();
+            DoublesRepository repository = new DoublesRepository(this, client);
+            DoublesPair pair = latest == null ? repository.pair(pairId) : latest.pair;
+            PairMedals medals = more && latest != null ? latest.medals : repository.medals(pair);
+            PairHistory history = new WebsiteSource(client).pairHistory(pair, latest, more);
             return new PairHistory(pair, history.matches, history.pages, history.nextPage, medals);
         }, more);
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putBoolean("rankMode", rankMode);
+        if (achievements != null) state.putBundle("achievements", achievements.saveBrowsingState());
         super.onSaveInstanceState(state);
     }
 
@@ -84,6 +113,8 @@ public class PairResultsActivity extends SavedScreen<PairHistory> {
         medals.addView(medal(R.id.pair_bronze, R.string.pair_bronze, R.string.medal_bronze,
                 history.medals == null ? null : history.medals.bronze), new LinearLayout.LayoutParams(0, -1, 1));
         content.addView(medals);
+        bindAchievements(history);
+        content.addView(achievements, new LinearLayout.LayoutParams(-1, -2));
         content.addView(section(R.string.pair_chart_title));
         content.addView(new DoublesHistoryView(this, ranking == null ? null : ranking.value, pairId,
                 rankMode, selected -> rankMode = selected));
@@ -96,9 +127,14 @@ public class PairResultsActivity extends SavedScreen<PairHistory> {
         }
         if (history.nextPage != null) {
             Button more = button(getString(R.string.load_more), () -> refresh(true));
+            more.setId(R.id.match_history_more);
             more.setEnabled(application.isOnline());
             content.addView(more, new LinearLayout.LayoutParams(-1, -2));
         }
+    }
+
+    private void bindAchievements(PairHistory history) {
+        achievements.bind(TournamentAchievements.forPair(history.pair, history.medals, catalogue));
     }
 
     private void showStanding(SavedData<DoublesRanking> ranking) {

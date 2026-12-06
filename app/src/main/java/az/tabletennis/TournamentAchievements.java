@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 
@@ -20,6 +21,37 @@ final class TournamentAchievements implements Serializable {
     TournamentAchievements(List<Entry> entries, boolean incomplete) {
         this.entries = new ArrayList<>(entries);
         this.incomplete = incomplete;
+    }
+
+    static TournamentAchievements forPair(DoublesPair pair, PairMedals published, TournamentCatalogue catalogue) {
+        var entries = new ArrayList<Entry>();
+        if (published != null && Integer.valueOf(0).equals(published.gold)
+                && Integer.valueOf(0).equals(published.silver) && Integer.valueOf(0).equals(published.bronze)) {
+            return new TournamentAchievements(entries, false);
+        }
+
+        var counts = new EnumMap<TournamentCatalogue.Medal, Integer>(TournamentCatalogue.Medal.class);
+        if (catalogue != null) {
+            // The catalogue preserves publication order among tournaments with the same end date.
+            for (var tournament : catalogue.entries(TournamentCatalogue.Format.DOUBLES)) {
+                for (var placement : tournament.podium().entrySet()) {
+                    var medalists = placement.getValue();
+                    if (!pair.hasSamePlayers(medalists.get(0).id, medalists.get(1).id)) continue;
+                    var medal = placement.getKey();
+                    entries.add(new Entry(tournament.id, tournament.name, medal, tournament.end));
+                    counts.merge(medal, 1, Integer::sum);
+                }
+            }
+        }
+        boolean incomplete = published != null && (
+                missing(published.gold, counts.getOrDefault(TournamentCatalogue.Medal.GOLD, 0))
+                || missing(published.silver, counts.getOrDefault(TournamentCatalogue.Medal.SILVER, 0))
+                || missing(published.bronze, counts.getOrDefault(TournamentCatalogue.Medal.BRONZE, 0)));
+        return entries.isEmpty() && !incomplete ? null : new TournamentAchievements(entries, incomplete);
+    }
+
+    private static boolean missing(Integer published, int verified) {
+        return published != null && published > verified;
     }
 
     TournamentAchievements withSinglesDates(TournamentCatalogue catalogue) {
