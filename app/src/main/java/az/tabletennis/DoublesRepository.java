@@ -19,9 +19,13 @@ final class DoublesRepository {
     private final HttpUrl website;
 
     DoublesRepository(Context context, HttpUrl website) {
+        this(context, new WebsiteClient(website));
+    }
+
+    DoublesRepository(Context context, WebsiteClient client) {
         this.context = context;
-        this.website = website;
-        client = new WebsiteClient(website);
+        this.website = client.websiteUrl();
+        this.client = client;
     }
 
     DoublesRanking ranking(Progress progress) throws IOException {

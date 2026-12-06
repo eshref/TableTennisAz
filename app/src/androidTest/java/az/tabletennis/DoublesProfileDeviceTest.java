@@ -7,9 +7,11 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
@@ -19,6 +21,7 @@ import static java.util.Arrays.asList;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anything;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.not;
 
 import android.app.Activity;
 import android.content.Context;
@@ -28,11 +31,14 @@ import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.VectorDrawable;
 import android.os.SystemClock;
+import android.util.AtomicFile;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.ScrollView;
+import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.NoMatchingViewException;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -42,22 +48,44 @@ import androidx.test.runner.lifecycle.Stage;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import okhttp3.mockwebserver.MockWebServer;
 import org.hamcrest.Matcher;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/** Installed saved-data rendering and Android navigation; real HTTP acquisition is covered by host workflows. */
 @RunWith(AndroidJUnit4.class)
 public class DoublesProfileDeviceTest {
     private static final String FIRST = "Əlixan Əlizadə";
     private static final String SECOND = "Xəyal Həşimli";
     private static final String LONG_FIRST = "Əbdürrəhman Məmmədəmin Azərbaycanlı Həsənov";
     private static final String LONG_SECOND = "Məryəm Əbdülrəhim Azərbaycanlı İmanova";
+    private static final String LONG_TOURNAMENT = "Azərbaycan Respublikasının həvəskar stolüstü tennisçiləri arasında açıq qoşa çempionatı";
+    private static final String OLDEST_TOURNAMENT = "Yaz qoşa kuboku";
+    private static final String SHARED_PLAYER_TOURNAMENT = "İlqarla qoşa kuboku";
+    private static final String OLDER_MATCH = "Qış qoşa turniri";
 
     @Test public void partnershipPhotosInlineModesPartnersAndMatchReturnToTheSearchedDoublesContext() throws Exception {
         // arrange
-        givenSavedJourney();
+        boolean offline = Boolean.parseBoolean(InstrumentationRegistry.getArguments().getString("reuseSaved", "false"));
+        givenSavedJourney(offline);
+        var app = (FixtureTestRunner.FixtureApplication) InstrumentationRegistry.getInstrumentation()
+                .getTargetContext().getApplicationContext();
 
+        // act
+        try (var server = new MockWebServer()) {
+            if (!offline) {
+                server.setDispatcher(DoublesAchievementFixtures.dispatcher(LONG_TOURNAMENT, OLDEST_TOURNAMENT,
+                        SHARED_PLAYER_TOURNAMENT, OLDER_MATCH));
+                app.hostWebsiteFixtures(server);
+            }
+            verifyRankingsJourney(offline);
+        } finally {
+            app.fixtureClient = null;
+        }
+    }
+
+    private void verifyRankingsJourney(boolean offline) throws Exception {
         // act
         try (ActivityScenario<RankingsActivity> scenario = ActivityScenario.launch(RankingsActivity.class)) {
             onView(withId(R.id.doubles_mode)).perform(click());
@@ -73,6 +101,7 @@ public class DoublesProfileDeviceTest {
             onData(anything()).inAdapterView(withId(android.R.id.list)).atPosition(1).perform(click());
 
             // assert
+            awaitView(withText(FIRST));
             onView(withText(FIRST)).check(matches(withText(FIRST)));
             onView(withText(SECOND)).check(matches(withText(SECOND)));
             onView(withId(R.id.profile_points)).check(matches(withText("858")));
@@ -82,6 +111,8 @@ public class DoublesProfileDeviceTest {
             onView(withId(R.id.pair_bronze)).check(matches(withContentDescription("Bürünc medal: 12")));
             awaitPortraits();
             capture("profile");
+
+            verifyAchievements(offline);
 
             // act
             onView(withId(R.id.pair_chart_rank)).perform(scrollTo(), click());
@@ -138,10 +169,11 @@ public class DoublesProfileDeviceTest {
 
             // act
             pressBack();
-            onView(withId(R.id.match_stage_badge)).perform(scrollTo());
+            var thirdPlace = allOf(withId(R.id.match_stage_badge), withText(R.string.stage_third_place));
+            onView(thirdPlace).perform(scrollTo());
 
             // assert
-            onView(withId(R.id.match_stage_badge)).check(matches(allOf(withText(R.string.stage_third_place), isDisplayingAtLeast(100))));
+            onView(thirdPlace).check(matches(isDisplayingAtLeast(100)));
             onView(withContentDescription(endsWith("· Bakı həvəskarlar kuboku · Qoşalar · Turnir · 3-cü yer oyunu")))
                     .check(matches(withId(R.id.match_card)));
             capture("matches");
@@ -169,6 +201,16 @@ public class DoublesProfileDeviceTest {
             onView(withId(R.id.search)).check(matches(withText("xəyal")));
 
             // act
+            search(scenario, "ilqar");
+            onData(anything()).inAdapterView(withId(android.R.id.list)).atPosition(1).perform(click());
+
+            // assert
+            awaitView(withText(SHARED_PLAYER_TOURNAMENT));
+            onView(withText(LONG_TOURNAMENT)).check(doesNotExist());
+            onView(withText(R.string.tournament_achievements_incomplete)).check(matches(not(isDisplayed())));
+
+            // act
+            pressBack();
             search(scenario, "məmmədəmin");
             onData(anything()).inAdapterView(withId(android.R.id.list)).atPosition(1).perform(click());
 
@@ -193,6 +235,92 @@ public class DoublesProfileDeviceTest {
         }
     }
 
+    private void verifyAchievements(boolean offline) throws Exception {
+        // assert
+        awaitView(withText(LONG_TOURNAMENT));
+        onView(withId(R.id.achievements_count)).check(matches(withText("4 / 6 turnir")));
+        onView(withText(OLDEST_TOURNAMENT)).check(doesNotExist());
+        onView(withText(SHARED_PLAYER_TOURNAMENT)).check(doesNotExist());
+        var longRow = withContentDescription("3-cü yer, " + LONG_TOURNAMENT + ", 14 noyabr 2026");
+
+        // act
+        onView(longRow).perform(scrollTo());
+
+        // assert
+        onView(allOf(withId(R.id.achievement_medal), isDescendantOfA(longRow)))
+                .check(matches(allOf(withText("3"), isDisplayingAtLeast(100))));
+        onView(withText(LONG_TOURNAMENT)).check(matches(isDisplayingAtLeast(100)));
+        onView(withText(LONG_TOURNAMENT)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            TextView label = (TextView) view;
+            for (int line = 0; line < label.getLineCount(); line++) {
+                if (label.getLayout().getEllipsisCount(line) > 0) throw new AssertionError("Tournament name is truncated");
+            }
+        });
+        capture("achievement-long-name");
+
+        // act
+        onView(withId(R.id.achievements_more)).perform(scrollTo());
+
+        // assert
+        onView(withId(R.id.achievements_more)).check(matches(allOf(withText(R.string.load_more), isDisplayingAtLeast(100))));
+        onView(withText(R.string.tournament_achievements_incomplete)).check(matches(isDisplayingAtLeast(100)));
+        capture("achievement-more");
+
+        // act
+        onView(withId(R.id.achievements_more)).perform(click());
+        var oldest = withContentDescription("1-ci yer, " + OLDEST_TOURNAMENT + ", 25 may 2026");
+        onView(oldest).perform(scrollTo());
+        int scroll = achievementsScroll();
+        onView(oldest).perform(click());
+
+        // assert
+        onView(allOf(withText(OLDEST_TOURNAMENT), not(isDescendantOfA(withId(R.id.main_scroll)))))
+                .check(matches(isDisplayingAtLeast(100)));
+        awaitView(withContentDescription(endsWith("· " + OLDEST_TOURNAMENT + " · Qoşalar · Turnir · Final")));
+        capture("achievement-results");
+
+        // act
+        pressBack();
+
+        // assert
+        onView(oldest).check(matches(isDisplayingAtLeast(100)));
+        onView(withId(R.id.achievements_count)).check(matches(withText("6 / 6 turnir")));
+        onView(withId(R.id.achievements_more)).check(matches(not(isDisplayed())));
+        if (achievementsScroll() != scroll) throw new AssertionError("The revealed achievements lost their scroll position");
+
+        if (!offline) {
+            // act
+            onView(withId(R.id.match_history_more)).perform(scrollTo(), click());
+        }
+
+        // assert
+        awaitView(withText(OLDER_MATCH));
+        onView(withId(R.id.achievements_count)).check(matches(withText("6 / 6 turnir")));
+    }
+
+    private int achievementsScroll() {
+        AtomicInteger position = new AtomicInteger();
+        onView(withId(R.id.main_scroll)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            position.set(((ScrollView) view).getScrollY());
+        });
+        return position.get();
+    }
+
+    private void awaitView(Matcher<View> matcher) {
+        long deadline = SystemClock.elapsedRealtime() + 15_000;
+        while (true) {
+            try {
+                onView(matcher).check(matches(matcher));
+                return;
+            } catch (NoMatchingViewException missing) {
+                if (SystemClock.elapsedRealtime() >= deadline) throw missing;
+                SystemClock.sleep(100);
+            }
+        }
+    }
+
     private void search(ActivityScenario<RankingsActivity> scenario, String query) {
         scenario.onActivity(activity -> {
             android.widget.ListView list = activity.findViewById(android.R.id.list);
@@ -212,10 +340,11 @@ public class DoublesProfileDeviceTest {
         });
     }
 
-    private void givenSavedJourney() throws Exception {
-        if (Boolean.parseBoolean(InstrumentationRegistry.getArguments().getString("reuseSaved", "false"))) return;
+    private void givenSavedJourney(boolean offline) throws Exception {
+        if (offline) return;
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         long now = System.currentTimeMillis();
+        new AtomicFile(new File(context.getFilesDir(), "saved-" + TournamentCatalogue.STORE_KEY)).delete();
         new RankingsStore(context).write(new RankingSnapshot(asList(new RankingSnapshot.Player(7, FIRST, 600)), now));
         DoublesPair pair = pair(151, 7, FIRST, 70, SECOND);
         DoublesPair shared = pair(152, 7, FIRST, 13, "İlqar Həsənov");
@@ -229,11 +358,6 @@ public class DoublesProfileDeviceTest {
         new SavedDataStore<>(context, "doubles-ranking", DoublesRanking.class).write(new SavedData<>(current, now));
         MatchSummary tournament = new MatchSummary(501, asList(FIRST, SECOND), asList("İlqar Həsənov", "Məryəm İmanova"),
                 "16 Nov. 2026", "3-2", 901, "Bakı həvəskarlar kuboku", false, false, TournamentStage.THIRD_PLACE);
-        MatchSummary duel = new MatchSummary(502, asList("İlqar Həsənov", "Məryəm İmanova"), asList(SECOND, FIRST),
-                "15 Nov. 2026", "2-3", 0, "Duello", true);
-        new SavedDataStore<>(context, "duo-results-151", PairHistory.class).write(new SavedData<>(
-                new PairHistory(pair, asList(tournament, duel), asList("/matches/results/duo/151"),
-                        "/matches/results/duo/151?page=2", new PairMedals(41, 10, 12)), now));
         new SavedDataStore<>(context, "duo-results-440", PairHistory.class).write(new SavedData<>(
                 new PairHistory(longNames, asList(), asList("/matches/results/duo/440"), null, new PairMedals(null, 0, 1)), now));
         new SavedDataStore<>(context, "profile-7", PlayerProfile.class).write(new SavedData<>(

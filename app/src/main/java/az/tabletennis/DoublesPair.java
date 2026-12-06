@@ -28,7 +28,10 @@ final class DoublesPair implements Serializable {
     String names() { return first.name + " / " + second.name; }
 
     boolean hasSamePlayers(DoublesPair other) {
-        return (first.id == other.first.id && second.id == other.second.id)
-                || (first.id == other.second.id && second.id == other.first.id);
+        return hasSamePlayers(other.first.id, other.second.id);
+    }
+
+    boolean hasSamePlayers(long firstId, long secondId) {
+        return (first.id == firstId && second.id == secondId) || (first.id == secondId && second.id == firstId);
     }
 }

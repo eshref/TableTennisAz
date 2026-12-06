@@ -2,6 +2,9 @@ package az.tabletennis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Clock;
+import java.time.Duration;
+import okhttp3.mockwebserver.MockResponse;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -10,6 +13,78 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 26, qualifiers = "w411dp-h891dp", application = RankingsUiScenario.FixtureApplication.class)
 public class DoublesProfileTest extends DoublesUiScenario {
+    @Test public void profilesKeepExactPodiumFinishesThroughFailedRefreshAndOfflineReopen() throws Exception {
+        // arrange
+        prepareDoubles();
+        website.put("/api/getDuoInfo?id=110", pairInfo(110, 13, "Əli Məmmədov", 12, "İlqar Həsənov")
+                .replace("}", ",\"firstPlaceCount\":1,\"secondPlaceCount\":1,\"thirdPlaceCount\":2}"));
+        website.compute("/api/getDuoInfo?id=220", (path, body) -> body.replace("}",
+                ",\"firstPlaceCount\":1,\"secondPlaceCount\":0,\"thirdPlaceCount\":0}"));
+        for (long id : new long[] {110, 220}) {
+            website.put("/matches/results/duo/" + id, pairHistory("<div class='no-info'>Matç yoxdur</div>"));
+        }
+        website.put("/tournaments-v1.json", """
+                {"version":1,"tournaments":[
+                  {"id":901,"name":"Payız Kuboku","format":"doubles","start":"2026-10-19","end":"2026-10-20",
+                   "podium":{"silver":[{"id":12,"name":"İlqar Həsənov"},{"id":13,"name":"Əli Məmmədov"}]}},
+                  {"id":902,"name":"Şəhər Kuboku","format":"doubles","start":"2026-10-19","end":"2026-10-20",
+                   "podium":{"gold":[{"id":13,"name":"Əli Məmmədov"},{"id":12,"name":"İlqar Həsənov"}],
+                             "bronze":[{"id":13,"name":"Əli Məmmədov"}]}},
+                  {"id":903,"name":"Yay Kuboku","format":"doubles","start":"2026-07-01","end":"2026-07-01",
+                   "podium":{"bronze":[{"id":12,"name":"İlqar Həsənov"},{"id":13,"name":"Əli Məmmədov"}]}},
+                  {"id":904,"name":"Başqa qoşanın kuboku","format":"doubles","start":"2026-11-01","end":"2026-11-01",
+                   "podium":{"gold":[{"id":12,"name":"İlqar Həsənov"},{"id":11,"name":"Şəms Quliyeva"}]}}
+                ]}
+                """);
+
+        // act
+        openDirect(PairResultsActivity.class, "pairId", 110);
+
+        // assert
+        awaitText("Payız Kuboku");
+        assertThat(visibleText()).containsSubsequence("Qoşanın medalları", "Bürünc medal: 2", "Nailiyyətlər",
+                "Payız Kuboku", "Şəhər Kuboku", "Yay Kuboku", "Tarixçə")
+                .contains("20 oktyabr 2026", "1 iyul 2026", "Bəzi turnirlər siyahıda yoxdur.")
+                .doesNotContain("Başqa qoşanın kuboku", "Nailiyyət məlumatı mövcud deyil.");
+        var screen = activity().getWindow().getDecorView();
+        assertThat(findText(screen, "2-ci yer, Payız Kuboku, 20 oktyabr 2026")).isNotNull();
+        assertThat(findText(screen, "1-ci yer, Şəhər Kuboku, 20 oktyabr 2026")).isNotNull();
+        assertThat(findText(screen, "3-cü yer, Yay Kuboku, 1 iyul 2026")).isNotNull();
+
+        // act
+        back();
+        openDirect(PairResultsActivity.class, "pairId", 220);
+
+        // assert
+        awaitText("Başqa qoşanın kuboku");
+        assertThat(visibleText()).doesNotContain("Payız Kuboku", "Şəhər Kuboku", "Yay Kuboku",
+                "Bəzi turnirlər siyahıda yoxdur.");
+
+        // arrange
+        responses.put("/tournaments-v1.json", () -> new MockResponse().setResponseCode(503));
+        responses.put("/api/getDuoInfo?id=110", () -> new MockResponse().setResponseCode(503));
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(49));
+
+        // act
+        back();
+        openDirect(PairResultsActivity.class, "pairId", 110);
+
+        // assert
+        awaitText("Yeniləmək mümkün olmadı. Saxlanmış məlumat göstərilir.");
+        assertThat(visibleText()).contains("Payız Kuboku", "Şəhər Kuboku", "Yay Kuboku", "Bürünc medal: 2");
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        back();
+        openDirect(PairResultsActivity.class, "pairId", 110);
+
+        // assert
+        assertThat(visibleText()).contains("Payız Kuboku", "Şəhər Kuboku", "Yay Kuboku", "Bürünc medal: 2",
+                "Bəzi turnirlər siyahıda yoxdur.", "Matç tarixçəsi");
+    }
+
     @Test public void selectedPartnershipShowsPublishedStandingAndOwnMedalsAfterOfflineRestart() throws Exception {
         // arrange
         prepareDoubles();
@@ -83,7 +158,8 @@ public class DoublesProfileTest extends DoublesUiScenario {
         // assert
         awaitText("Matç tarixçəsi yoxdur.");
         assertThat(visibleText()).contains("Qızıl medal: məlumat mövcud deyil",
-                "Gümüş medal: məlumat mövcud deyil", "Bürünc medal: məlumat mövcud deyil");
+                "Gümüş medal: məlumat mövcud deyil", "Bürünc medal: məlumat mövcud deyil",
+                "Nailiyyət məlumatı mövcud deyil.");
         requestedPaths();
 
         // arrange
@@ -96,7 +172,7 @@ public class DoublesProfileTest extends DoublesUiScenario {
 
         // assert
         awaitText("Qızıl medal: 0");
-        assertThat(visibleText()).contains("Gümüş medal: 0", "Bürünc medal: 0");
+        assertThat(visibleText()).contains("Gümüş medal: 0", "Bürünc medal: 0").doesNotContain("Nailiyyətlər");
         assertThat(requestedPaths()).contains("/api/getDuoInfo?id=110").doesNotContain("/players/duos");
 
         // arrange
@@ -109,7 +185,8 @@ public class DoublesProfileTest extends DoublesUiScenario {
 
         // assert
         awaitText("Qızıl medal: 4");
-        assertThat(visibleText()).contains("Gümüş medal: məlumat mövcud deyil", "Bürünc medal: məlumat mövcud deyil");
+        assertThat(visibleText()).contains("Gümüş medal: məlumat mövcud deyil", "Bürünc medal: məlumat mövcud deyil",
+                "Nailiyyətlər", "Bəzi turnirlər siyahıda yoxdur.");
         String profileUpdated = ((android.widget.TextView) activity().findViewById(R.id.updated)).getText().toString();
 
         // arrange
