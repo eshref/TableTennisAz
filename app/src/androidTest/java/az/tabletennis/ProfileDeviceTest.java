@@ -15,6 +15,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static java.util.Arrays.asList;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.not;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -148,7 +149,8 @@ public class ProfileDeviceTest {
         onView(revealedRow).perform(click());
 
         // assert
-        onView(withText(OPENED_TOURNAMENT)).check(matches(isDisplayingAtLeast(100)));
+        onView(allOf(withText(OPENED_TOURNAMENT), not(isDescendantOfA(withId(R.id.main_scroll)))))
+                .check(matches(isDisplayingAtLeast(100)));
 
         // act & assert
         onView(withText("Kubok A")).perform(scrollTo()).check(matches(isDisplayingAtLeast(100)));
