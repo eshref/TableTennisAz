@@ -2,9 +2,15 @@
 
 ## Unreleased
 
-- After a tournament results alert, reopen a tournament list or return to the
-  app online to pick up any announced cards still missing. Saved cards stay
-  available while the app retries.
+## 0.15.0 - 2026-12-06
+
+- Search singles and doubles tournament results by player name across all
+  stages and groups, including saved results offline. Clear the search to
+  return to the previously selected group.
+- If a tournament results alert announces a card that is missing from a saved
+  list, the app checks while open and online. It retries when you return to the
+  app or reopen a tournament list online. Saved cards stay visible while it
+  checks.
 
 ## 0.14.0 - 2026-12-05
 
