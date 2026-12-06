@@ -61,6 +61,18 @@ public class DoublesProfileTest extends DoublesUiScenario {
                 "Bəzi turnirlər siyahıda yoxdur.");
 
         // arrange
+        website.compute("/tournaments-v1.json", (path, body) -> body.replace("2026-07-01", "2026-07-02"));
+
+        // act
+        back();
+        openDirect(PairResultsActivity.class, "pairId", 110);
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText("2 iyul 2026");
+        assertThat(visibleText()).doesNotContain("1 iyul 2026");
+
+        // arrange
         responses.put("/tournaments-v1.json", () -> new MockResponse().setResponseCode(503));
         responses.put("/api/getDuoInfo?id=110", () -> new MockResponse().setResponseCode(503));
         FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(49));
@@ -71,7 +83,7 @@ public class DoublesProfileTest extends DoublesUiScenario {
 
         // assert
         awaitText("Yeniləmək mümkün olmadı. Saxlanmış məlumat göstərilir.");
-        assertThat(visibleText()).contains("Payız Kuboku", "Şəhər Kuboku", "Yay Kuboku", "Bürünc medal: 2");
+        assertThat(visibleText()).contains("Payız Kuboku", "Şəhər Kuboku", "Yay Kuboku", "2 iyul 2026", "Bürünc medal: 2");
 
         // arrange
         FixtureApplication.online = false;
@@ -81,7 +93,7 @@ public class DoublesProfileTest extends DoublesUiScenario {
         openDirect(PairResultsActivity.class, "pairId", 110);
 
         // assert
-        assertThat(visibleText()).contains("Payız Kuboku", "Şəhər Kuboku", "Yay Kuboku", "Bürünc medal: 2",
+        assertThat(visibleText()).contains("Payız Kuboku", "Şəhər Kuboku", "Yay Kuboku", "2 iyul 2026", "Bürünc medal: 2",
                 "Bəzi turnirlər siyahıda yoxdur.", "Matç tarixçəsi");
     }
 

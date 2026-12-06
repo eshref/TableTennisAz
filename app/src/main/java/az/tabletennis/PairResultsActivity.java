@@ -50,14 +50,12 @@ public class PairResultsActivity extends SavedScreen<PairHistory> {
 
     @Override protected void refreshFromAction() {
         achievements.allowUpdates();
+        if (application.isOnline()) application.tournamentCatalogues().refresh();
         super.refreshFromAction();
     }
 
     @Override protected CompletableFuture<SavedData<PairHistory>> request(PairHistory previous, boolean more) {
-        if (!more) {
-            application.photos().refreshed();
-            application.tournamentCatalogues().refreshOnForeground();
-        }
+        if (!more) application.photos().refreshed();
         return fetchFromLatest(latest -> {
             WebsiteClient client = application.websiteClient();
             DoublesRepository repository = new DoublesRepository(this, client);
