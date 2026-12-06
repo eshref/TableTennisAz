@@ -97,6 +97,10 @@ abstract class TournamentsActivity extends SavedScreen<TournamentCatalogue> {
         showSaved();
     }
 
+    @Override protected boolean needsRefresh() {
+        return application.tournamentCatalogues().needsRefresh(saved);
+    }
+
     @Override protected CompletableFuture<SavedData<TournamentCatalogue>> request(TournamentCatalogue previous, boolean more) {
         return application.tournamentCatalogues().refresh();
     }

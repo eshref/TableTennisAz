@@ -152,11 +152,13 @@ The `tournament-alerts-denied`, `tournament-alerts-off`, and
 `tournament-alerts-setting` captures show the setting states.
 The `singles-alert-results` and `doubles-alert-results` captures show the results.
 
-In the Android workflow, the `results` journey also posts a background alert
+In the Android workflow, the `results` journey also posts two background alerts
 with a recently saved catalogue, force-stops the app, and starts a second
 instrumentation run using the launcher intent. Its
 `captures/light-alert-relaunch/` directory shows the saved singles list while
-the fixture response is held and the same list when the announced card arrives.
+the fixture response is held and the list after both announced cards arrive.
+The first response adds one card in place. Reopening **Şəxsi turnirlər** retries
+the catalogue and adds the other card.
 The verifier validates each PNG in `checkpoints/light-alert-relaunch/` as the
 test reaches it.
 The background delivery and relaunch results are recorded separately in

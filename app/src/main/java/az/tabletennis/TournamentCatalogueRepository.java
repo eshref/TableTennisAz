@@ -32,10 +32,12 @@ final class TournamentCatalogueRepository {
     }
 
     void refreshOnForeground() {
-        if (!application.isOnline()) return;
-        SavedData<TournamentCatalogue> cached = store.read();
-        boolean outstanding = application.tournamentAlertHistory().reconcileCatalogue(cached == null ? null : cached.value);
-        if (outstanding || cached == null || SavedData.needsRefresh(cached.updatedAt, application.clock().millis())) refresh();
+        if (application.isOnline() && needsRefresh(store.read())) refresh();
+    }
+
+    boolean needsRefresh(SavedData<TournamentCatalogue> cached) {
+        return application.tournamentAlertHistory().reconcileCatalogue(cached == null ? null : cached.value)
+                || cached == null || SavedData.needsRefresh(cached.updatedAt, application.clock().millis());
     }
 
     void refreshOnAlert(long id) {

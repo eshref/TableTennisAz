@@ -1,6 +1,7 @@
 package az.tabletennis;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -43,12 +45,16 @@ public class TournamentAlertLaunchDeviceTest {
     private static final String PATH = "/tournaments-v1.json";
     private static final String SAVED = "Gəncə Şəxsi Kuboku";
     private static final String ANNOUNCED = "Bakı Şəxsi Sınaq Kuboku";
+    private static final String MISSING = "Sumqayıt Şəxsi Kuboku";
     private static final String SAVED_CARD = """
             {"id":1901,"name":"%s","format":"singles","start":"2026-11-12","end":"2026-11-12"}
             """.formatted(SAVED);
     private static final String ANNOUNCED_CARD = """
             {"id":1902,"name":"%s","format":"singles","start":"2026-11-18","end":"2026-11-18"}
             """.formatted(ANNOUNCED);
+    private static final String MISSING_CARD = """
+            {"id":1903,"name":"%s","format":"singles","start":"2026-11-20","end":"2026-11-20"}
+            """.formatted(MISSING);
 
     @Test public void postsAnAlertInTheBackgroundWithoutFetchingTheRecentCatalogue() throws Exception {
         // arrange
@@ -74,13 +80,17 @@ public class TournamentAlertLaunchDeviceTest {
                 screen.moveToState(Lifecycle.State.CREATED);
                 app.tournamentAlerts().receive(Map.of("eventId", "1902", "name", ANNOUNCED,
                         "publishedAt", Long.toString(app.clock().millis())));
+                app.tournamentAlerts().receive(Map.of("eventId", "1903", "name", MISSING,
+                        "publishedAt", Long.toString(app.clock().millis())));
 
                 // assert
-                assertEquals(ANNOUNCED, awaitPostedAlert(notifications).extras.getString(Notification.EXTRA_TITLE));
+                assertEquals(ANNOUNCED, awaitPostedAlert(notifications, "1902").extras.getString(Notification.EXTRA_TITLE));
+                assertEquals(MISSING, awaitPostedAlert(notifications, "1903").extras.getString(Notification.EXTRA_TITLE));
                 assertNull("Background delivery must not request the catalogue", server.takeRequest(400, TimeUnit.MILLISECONDS));
             }
         } finally {
             notifications.cancel("1902", 0);
+            notifications.cancel("1903", 0);
             app.fixtureClient = null;
         }
     }
@@ -92,12 +102,17 @@ public class TournamentAlertLaunchDeviceTest {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         var app = (FixtureTestRunner.FixtureApplication) instrumentation.getTargetContext().getApplicationContext();
         var release = new CountDownLatch(1);
+        var catalogueRequests = new AtomicInteger();
+        String observations = "\"1901\":100,\"1902\":200,\"1903\":200";
         try (var server = new MockWebServer()) {
             server.setDispatcher(new Dispatcher() {
                 @Override public MockResponse dispatch(RecordedRequest request) throws InterruptedException {
                     if (!PATH.equals(request.getPath())) return new MockResponse().setResponseCode(404);
-                    if (!release.await(20, TimeUnit.SECONDS)) return new MockResponse().setResponseCode(504);
-                    return new MockResponse().setBody(catalogue("\"1901\":100,\"1902\":200", SAVED_CARD, ANNOUNCED_CARD));
+                    if (catalogueRequests.getAndIncrement() == 0) {
+                        if (!release.await(20, TimeUnit.SECONDS)) return new MockResponse().setResponseCode(504);
+                        return new MockResponse().setBody(catalogue(observations, SAVED_CARD, ANNOUNCED_CARD));
+                    }
+                    return new MockResponse().setBody(catalogue(observations, SAVED_CARD, ANNOUNCED_CARD, MISSING_CARD));
                 }
             });
             app.hostWebsiteFixtures(server);
@@ -116,24 +131,31 @@ public class TournamentAlertLaunchDeviceTest {
                 // assert
                 onView(withText(SAVED)).check(matches(isDisplayed()));
                 onView(withText(ANNOUNCED)).check(doesNotExist());
+                onView(withText(MISSING)).check(doesNotExist());
                 capture(app, "saved-tournament-list");
 
                 // act
                 release.countDown();
 
                 // assert
-                long deadline = SystemClock.uptimeMillis() + 10_000;
-                while (true) {
-                    try {
-                        onView(withText(ANNOUNCED)).check(matches(isDisplayed()));
-                        break;
-                    } catch (NoMatchingViewException missing) {
-                        if (SystemClock.uptimeMillis() >= deadline) throw missing;
-                        SystemClock.sleep(100);
-                    }
-                }
+                awaitDisplayed(ANNOUNCED);
                 onView(withText(SAVED)).check(matches(isDisplayed()));
-                assertEquals(1, server.getRequestCount());
+                onView(withText(MISSING)).check(doesNotExist());
+                assertNull("Catalogue refreshed again before the list reopened", server.takeRequest(400, TimeUnit.MILLISECONDS));
+
+                // act
+                pressBack();
+                onView(withId(R.id.open_menu)).perform(click());
+                onView(withId(R.id.destination_singles_tournaments)).perform(scrollTo(), click());
+
+                // assert
+                var retry = server.takeRequest(10, TimeUnit.SECONDS);
+                assertNotNull("Reopening the singles list did not retry the missing tournament", retry);
+                assertEquals(PATH, retry.getPath());
+                awaitDisplayed(MISSING);
+                onView(withText(ANNOUNCED)).check(matches(isDisplayed()));
+                onView(withText(SAVED)).check(matches(isDisplayed()));
+                assertEquals(2, server.getRequestCount());
                 capture(app, "announced-tournament-list");
             } finally {
                 release.countDown();
@@ -148,15 +170,28 @@ public class TournamentAlertLaunchDeviceTest {
         return app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
     }
 
-    private Notification awaitPostedAlert(NotificationManager notifications) {
+    private void awaitDisplayed(String card) {
+        long deadline = SystemClock.uptimeMillis() + 10_000;
+        while (true) {
+            try {
+                onView(withText(card)).check(matches(isDisplayed()));
+                return;
+            } catch (NoMatchingViewException missing) {
+                if (SystemClock.uptimeMillis() >= deadline) throw missing;
+                SystemClock.sleep(100);
+            }
+        }
+    }
+
+    private Notification awaitPostedAlert(NotificationManager notifications, String id) {
         long deadline = SystemClock.uptimeMillis() + 10_000;
         while (SystemClock.uptimeMillis() < deadline) {
             var posted = Arrays.stream(notifications.getActiveNotifications())
-                    .filter(alert -> "1902".equals(alert.getTag())).findFirst();
+                    .filter(alert -> id.equals(alert.getTag())).findFirst();
             if (posted.isPresent()) return posted.get().getNotification();
             SystemClock.sleep(100);
         }
-        throw new AssertionError("Android did not post the alert for " + ANNOUNCED);
+        throw new AssertionError("Android did not post the alert for tournament " + id);
     }
 
     private String catalogue(String observations, String... cards) {
