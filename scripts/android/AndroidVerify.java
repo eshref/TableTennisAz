@@ -50,6 +50,7 @@ class AndroidVerify {
     private Path build;
     private Process emulator;
     private boolean retain, preflightOnly, software, live, requireKvm, deviceOnly, focused, failAfterHistoryCheckpoint;
+    private boolean landscapePilot;
     private volatile boolean cleaned;
     private String tests = "az.tabletennis.MatchDeviceTest", serial;
     private int adbPort;
@@ -124,6 +125,7 @@ class AndroidVerify {
             case "--require-kvm" -> requireKvm = true;
             case "--device-only" -> deviceOnly = true;
             case "--focused" -> focused = true;
+            case "--landscape-pilot" -> landscapePilot = true;
             case "--fail-after-history-checkpoint" -> failAfterHistoryCheckpoint = true;
             case "--live" -> live = true;
             case "--tests" -> { tests = args[++i]; selectedTests = true; }
@@ -155,6 +157,9 @@ class AndroidVerify {
         }
         if (focused && (preflightOnly || live || tests.equals(UPGRADE_TEST) || !fixtureCaptures.containsKey(tests)))
             throw new IllegalArgumentException("--focused requires a supported saved-fixture journey after preflight");
+        if (landscapePilot && (preflightOnly || live || focused || releaseCandidate != null
+                || !(tests.equals(RESULTS_TEST) || tests.equals(HEAD_TO_HEAD_TEST))))
+            throw new IllegalArgumentException("--landscape-pilot requires the debug results or head-to-head fixture matrix");
         if (releaseCandidate != null && (preflightOnly || live || !fixtureCaptures.containsKey(tests)
                 || (previousRelease == null && tests.equals(UPGRADE_TEST))
                 || !expectedReleaseSha256.matches("[0-9a-f]{64}")))
@@ -200,7 +205,7 @@ class AndroidVerify {
         } else if (!preflightOnly && !live) {
             result.setProperty("matrix", "not-run");
             MATRIX_CONFIGURATIONS.forEach(this::initializeConfiguration);
-            if (releaseCandidate != null) {
+            if (releaseCandidate != null || landscapePilot) {
                 result.setProperty("light.checkpoints", "not-run");
                 for (String configuration : MATRIX_CONFIGURATIONS)
                     result.setProperty(configuration + ".expectedScreenshots", String.join(",", requiredScreenshots(configuration, tests)));
@@ -361,7 +366,7 @@ class AndroidVerify {
         }
         result.setProperty("matrix", "passed");
         note("Installed matrix passed");
-        if (deviceOnly) return;
+        if (deviceOnly || landscapePilot) return;
         // Software emulation and Robolectric together can exhaust an 8 GiB host.
         kill(emulator);
         phase = "host-checks";
@@ -741,7 +746,7 @@ class AndroidVerify {
             captures = List.of(fixtureCaptures.getProperty(HEAD_TO_HEAD_TEST + ".offline").split(","));
         else if (classes.equals(ALERT_RELAUNCH_TEST))
             captures = List.of(fixtureCaptures.getProperty(ALERT_LAUNCH_TEST).split(","));
-        else if (classes.equals(UPGRADE_TEST) || (MATRIX_CONFIGURATIONS.contains(prefix) && (focused || releaseCandidate != null)))
+        else if (classes.equals(UPGRADE_TEST) || (MATRIX_CONFIGURATIONS.contains(prefix) && (focused || landscapePilot || releaseCandidate != null)))
             captures = List.of(fixtureCaptures.getProperty(classes).split(","));
         else
             captures = classes.equals(DOUBLES_PROFILE_TEST) ? DOUBLES_HISTORY_CAPTURES : List.of();
@@ -781,7 +786,7 @@ class AndroidVerify {
 
     private String runWithCheckpoints(String prefix, String name, int seconds, String command, String runner,
                                       Set<String> missing) throws Exception {
-        String checkpointResult = focused || releaseCandidate != null || prefix.equals(ALERT_RELAUNCH)
+        String checkpointResult = focused || landscapePilot || releaseCandidate != null || prefix.equals(ALERT_RELAUNCH)
                 ? prefix + ".checkpoints" : prefix + ".historyCheckpoint";
         result.setProperty(checkpointResult, "running");
         result.setProperty(prefix + ".screenshotCollection", "running");

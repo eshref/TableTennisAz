@@ -57,6 +57,34 @@ and logcat diagnostics.
 For visual acceptance, inspect the validated screenshots for the changed
 screens. Report the run URL, selected journeys, result and evidence.
 
+## PR landscape pilot
+
+When the selector chooses `results` or `head-to-head`, the pull request also
+runs **Android landscape pilot** for each selected journey. The pilot uses
+the four configurations below and runs as an advisory check alongside
+**Android installed check**. If neither journey is selected, the pilot skips
+emulator setup.
+
+Open the pilot job's run summary for the tested PR merge revision, selected
+pilot journeys, and the **landscape-large** result. A pass requires successful
+instrumentation and validation of the journey's expected screenshots.
+**Never reached** means the runner stopped before landscape instrumentation.
+
+Download `android-landscape-pilot-<journey>` from the run's **Artifacts** to
+see the exact installed APK, APK checksums, and verified 891×320 PNGs in
+`captures/landscape-large/`. The Results captures show the tournament groups
+and match cards. The Üz-üzə captures show the doubles pair picker and
+comparison results. On failure, use `progress.log` and `result.properties` to
+find the last phase. Check its instrumentation log, including
+`tests-landscape-large.log` if landscape started, and inspect any available
+PNGs in `checkpoints/`, `captures/`, and `failure-captures/`.
+
+Before extending the required check, record passing landscape evidence for
+each journey, a docs-only PR that skips the pilot, and a deliberate landscape
+failure with downloadable evidence and a passing required check. Capture the
+pilot and required-check elapsed times from those same runs. Also confirm
+that stopping an earlier configuration reports **never reached**.
+
 ## Full matrix on demand
 
 Choose **Run workflow** in Android Actions, select the branch, and choose a
