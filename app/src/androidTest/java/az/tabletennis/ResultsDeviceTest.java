@@ -921,9 +921,6 @@ public class ResultsDeviceTest {
             // assert
             onView(withText("Şəms Quliyeva\n" + SECOND)).check(matches(isDisplayed()));
             capture("long-names-second-side");
-            if ("landscape-large".equals(InstrumentationRegistry.getArguments().getString("capturePrefix"))) {
-                throw new AssertionError("Deliberate landscape pilot failure after capturing match cards");
-            }
         }
     }
 
