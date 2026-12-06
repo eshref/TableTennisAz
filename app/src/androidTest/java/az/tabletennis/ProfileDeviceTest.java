@@ -113,6 +113,19 @@ public class ProfileDeviceTest {
     }
 
     private void verifyAchievements() throws Exception {
+        // arrange
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        boolean fullSectionFits = context.getResources().getConfiguration().screenHeightDp >= 700;
+
+        // act
+        if (fullSectionFits) onView(withId(R.id.tournament_achievements_section)).perform(scrollTo());
+        else onView(withText(R.string.tournament_achievements)).perform(scrollTo());
+
+        // assert
+        onView(withId(R.id.achievements_count)).check(matches(allOf(withText("4 / 6 turnir"), isDisplayingAtLeast(100))));
+        if (fullSectionFits) onView(withId(R.id.tournament_achievements_section)).check(matches(isDisplayingAtLeast(100)));
+        capture("achievement-section");
+
         // act
         var longRow = withContentDescription("3-cü yer, " + LONG_TOURNAMENT);
         onView(longRow).perform(scrollTo());
@@ -160,6 +173,7 @@ public class ProfileDeviceTest {
 
         // assert
         onView(revealedRow).check(matches(isDisplayingAtLeast(100)));
+        onView(withId(R.id.achievements_count)).check(matches(withText("6 / 6 turnir")));
         onView(withId(R.id.main_scroll)).check((view, failure) -> {
             if (failure != null) throw failure;
             if (((ScrollView) view).getScrollY() != position.get()) {

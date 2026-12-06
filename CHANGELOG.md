@@ -3,8 +3,9 @@
 ## Unreleased
 
 - Open **Nailiyyətlər** on a player profile to see their singles tournament
-  medals and jump to the tournament results. Previously loaded achievements
-  are available offline.
+  medals and jump to the tournament results. The list shows how many
+  tournaments are visible and how many are available. Previously loaded
+  achievements are available offline.
 
 ## 0.15.0 - 2026-12-06
 

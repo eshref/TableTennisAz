@@ -82,14 +82,15 @@ public class PlayerAchievementsTest extends ProductUiScenario {
         // assert
         awaitText("Turnir 4");
         assertThat(shownTournaments(names)).containsExactlyElementsOf(names.subList(0, 4));
-        assertThat(visibleText()).doesNotContain("Köhnə Kupa");
+        assertThat(visibleText()).containsSubsequence("Nailiyyətlər", "4 / 11 turnir", "Turnir 1")
+                .doesNotContain("Köhnə Kupa");
 
         // act
         activity().findViewById(R.id.achievements_more).performClick();
 
         // assert
         assertThat(shownTournaments(names)).containsExactlyElementsOf(names.subList(0, 9));
-        assertThat(visibleText()).doesNotContain("Köhnə Kupa");
+        assertThat(visibleText()).contains("9 / 11 turnir").doesNotContain("4 / 11 turnir", "Köhnə Kupa");
 
         // act
         clickText("1-ci yer, Payız Kuboku");
@@ -123,6 +124,7 @@ public class PlayerAchievementsTest extends ProductUiScenario {
         // assert
         awaitText("Köhnə Kupa");
         assertThat(shownTournaments(names)).containsExactlyElementsOf(names.subList(0, 9));
+        assertThat(visibleText()).contains("9 / 11 turnir");
 
         // act
         activity().findViewById(R.id.achievements_more).performClick();
@@ -130,7 +132,7 @@ public class PlayerAchievementsTest extends ProductUiScenario {
         // assert
         assertThat(shownTournaments(names)).containsExactlyElementsOf(names);
         assertThat(activity().findViewById(R.id.achievements_more).isShown()).isFalse();
-        assertThat(visibleText()).doesNotContain("Daha çox yüklə");
+        assertThat(visibleText()).contains("11 / 11 turnir").doesNotContain("9 / 11 turnir", "Daha çox yüklə");
     }
 
     @Test public void incompleteListShowsVerifiedRowsAndTheNoteEvenWhenNoRowIsUsable() throws Exception {
@@ -144,7 +146,8 @@ public class PlayerAchievementsTest extends ProductUiScenario {
 
         // assert
         awaitText("Bəzi turnirlər siyahıda yoxdur.");
-        assertThat(visibleText()).contains("Payız Kuboku").doesNotContain("Dublikat", "Sıralanmayan");
+        assertThat(visibleText()).contains("1 / 1 turnir", "Payız Kuboku")
+                .doesNotContain("1 / 3 turnir", "Dublikat", "Sıralanmayan");
 
         // arrange
         publishAchievements("3", medal(902, "Sıralanmayan", "4-cü yer"));
@@ -155,7 +158,7 @@ public class PlayerAchievementsTest extends ProductUiScenario {
         // assert
         awaitText("Məlumat yeniləndi.");
         assertThat(visibleText()).contains("Nailiyyətlər", "Bəzi turnirlər siyahıda yoxdur.", "Matç tarixçəsi")
-                .doesNotContain("Payız Kuboku", "Sıralanmayan", "Daha çox yüklə");
+                .doesNotContain("1 / 1 turnir", "Payız Kuboku", "Sıralanmayan", "Daha çox yüklə");
     }
 
     @Test public void aLegacyProfileShowsUnavailableUntilTheWebsiteConfirmsZero() throws Exception {
