@@ -2,10 +2,15 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-06
+
 - Open **Nailiyyətlər** on a player profile to see their singles tournament
   medals and jump to the tournament results. The list shows how many
   tournaments are visible and how many are available. Previously loaded
   achievements are available offline.
+- Open **Nailiyyətlər** on a doubles pair profile to see verified tournament
+  medals alongside the pair’s published medal totals and open the tournament
+  results. Previously loaded achievements are available offline.
 
 ## 0.15.0 - 2026-12-06
 
