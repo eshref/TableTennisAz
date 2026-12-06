@@ -182,6 +182,7 @@ public class PlayerAchievementsTest extends ProductUiScenario {
         // act
         back();
         openDirect(ProfileActivity.class, "playerId", 12);
+        activity().findViewById(R.id.refresh).performClick();
 
         // assert
         awaitText("Məlumat yeniləndi.");

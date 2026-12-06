@@ -238,13 +238,13 @@ final class WebsiteSource {
         String photoUrl = previous == null ? null : previous.photoUrl;
         Integer amateurPosition = previous == null ? null : previous.amateurPosition;
         TournamentAchievements achievements = previous == null ? null : previous.achievements;
-        boolean achievementsChecked = previous != null && previous.achievementsChecked;
+        boolean achievementsRetryOnOpen = previous != null && previous.achievementsRetryOnOpen;
         if (!more || previous == null) {
             Document document = Jsoup.parse(client.get("/players/" + id));
             PlayerHeader header = readPlayerHeader(document, client, id);
             PlayerAchievementsSource.Load published = PlayerAchievementsSource.read(document, achievements);
             achievements = published.achievements();
-            achievementsChecked = !published.retryOnOpen();
+            achievementsRetryOnOpen = published.retryOnOpen();
             name = header.name();
             photoUrl = header.photoUrl();
             points = null;
@@ -305,7 +305,7 @@ final class WebsiteSource {
         List<MatchSummary> rows = new ArrayList<>(history.values());
         sortResults(rows);
         return new ProfileLoad(new PlayerProfile(id, name, points, rows, loaded, next, photoUrl, amateurPosition,
-                achievements, achievementsChecked), verified);
+                achievements, achievementsRetryOnOpen), verified);
     }
 
     PairHistory pairHistory(DoublesPair pair, PairHistory previous, boolean more) throws IOException {

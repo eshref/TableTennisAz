@@ -50,7 +50,7 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
     }
 
     @Override protected boolean needsRefresh() {
-        return super.needsRefresh() || (!attemptedProfileRefresh && !saved.value.achievementsChecked);
+        return super.needsRefresh() || (!attemptedProfileRefresh && saved.value.achievementsRetryOnOpen);
     }
 
     @Override protected CompletableFuture<SavedData<PlayerProfile>> request(PlayerProfile previous, boolean more) {
