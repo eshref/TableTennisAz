@@ -115,6 +115,9 @@ jobs:
       APP_REVISION: ${{ inputs.app_revision }}
       FAIL_AFTER_HISTORY_CHECKPOINT: ${{ inputs.fail_after_history_checkpoint }}
       JOURNEY: ${{ matrix.journey }}
+      VERIFY_MODE: >-
+        ${{ github.event_name != 'pull_request' && 'matrix' ||
+            ((matrix.journey == 'results' || matrix.journey == 'head-to-head') && 'focused-landscape' || 'focused') }}
       ANDROID_VERIFY_OUTPUT: ${{ github.workspace }}/android-fixture-evidence
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
@@ -136,18 +139,13 @@ jobs:
             leagues) test=LeagueDeviceTest ;;
             *) echo '::error::Unknown installed journey.'; exit 1 ;;
           esac
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            mode=focused
-          else
-            mode=matrix
-          fi
           mkdir -p "$ANDROID_VERIFY_OUTPUT"
           {
             printf '## Android installed verification\n\n'
-            printf 'Android API 36 · Journey `%s` · Mode `%s`\n\n' "$JOURNEY" "$mode"
+            printf 'Android API 36 · Journey `%s` · Mode `%s`\n\n' "$JOURNEY" "$VERIFY_MODE"
             printf '[Run, live logs and artifacts](%s) · Evidence archive `android-api36-%s`\n' "$RUN_URL" "$JOURNEY"
           } | tee "$ANDROID_VERIFY_OUTPUT/verification.md" >> "$GITHUB_STEP_SUMMARY"
-          printf 'test=az.tabletennis.%s\nmode=%s\n' "$test" "$mode" >> "$GITHUB_OUTPUT"
+          printf 'test=az.tabletennis.%s\n' "$test" >> "$GITHUB_OUTPUT"
       - name: Validate app revision
         if: env.APP_REVISION != ''
         run: |
@@ -197,15 +195,15 @@ jobs:
         timeout-minutes: 110
         env:
           TEST_CLASS: ${{ steps.journey.outputs.test }}
-          VERIFY_MODE: ${{ steps.journey.outputs.mode }}
         run: |
           set -o pipefail
           args=(--require-kvm --tests "$TEST_CLASS")
-          if [[ "$VERIFY_MODE" == focused ]]; then
-            args+=(--focused)
-          else
-            args+=(--device-only)
-          fi
+          case "$VERIFY_MODE" in
+            focused) args+=(--focused) ;;
+            focused-landscape) args+=(--focused-landscape) ;;
+            matrix) args+=(--device-only) ;;
+            *) echo '::error::Unknown installed verification mode.'; exit 1 ;;
+          esac
           if [[ "$FAIL_AFTER_HISTORY_CHECKPOINT" == true ]]; then
             args+=(--fail-after-history-checkpoint)
           fi
@@ -216,15 +214,33 @@ jobs:
           VERIFICATION_OUTCOME: ${{ steps.installed.outcome }}
         run: |
           mkdir -p "$ANDROID_VERIFY_OUTPUT"
+          results=("$ANDROID_VERIFY_OUTPUT"/run-*/result.properties)
+          landscape='never reached'
+          if [[ "$VERIFY_MODE" == focused-landscape && -f "${results[0]}" ]]; then
+            instrumentation=$(sed -n 's/^landscape-large\.instrumentation=//p' "${results[0]}")
+            screenshots=$(sed -n 's/^landscape-large\.screenshotCollection=//p' "${results[0]}")
+            if [[ "$instrumentation" == passed && "$screenshots" == passed ]]; then
+              landscape=passed
+            elif [[ -n "$instrumentation" && "$instrumentation" != not-run ]]; then
+              landscape=failed
+            fi
+          fi
           {
             printf '\nInstalled verification result **%s**\n' "$VERIFICATION_OUTCOME"
-            for result in "$ANDROID_VERIFY_OUTPUT"/run-*/result.properties; do
+            for result in "${results[@]}"; do
               [[ -f "$result" ]] || continue
               printf '\n```properties\n'
               cat "$result"
               printf '```\n'
             done
+            if [[ "$VERIFY_MODE" == focused-landscape ]]; then
+              printf '\n**landscape-large** · **%s**\n' "$landscape"
+            fi
           } | tee -a "$ANDROID_VERIFY_OUTPUT/verification.md" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$VERIFY_MODE" == focused-landscape && "$VERIFICATION_OUTCOME" == success && "$landscape" != passed ]]; then
+            echo '::error::Landscape instrumentation and screenshot validation must both pass.'
+            exit 1
+          fi
       - name: Upload installed evidence
         if: always()
         uses: actions/upload-artifact@v4

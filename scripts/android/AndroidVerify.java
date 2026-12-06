@@ -50,6 +50,7 @@ class AndroidVerify {
     private Path build;
     private Process emulator;
     private boolean retain, preflightOnly, software, live, requireKvm, deviceOnly, focused, failAfterHistoryCheckpoint;
+    private boolean focusedLandscape;
     private volatile boolean cleaned;
     private String tests = "az.tabletennis.MatchDeviceTest", serial;
     private int adbPort;
@@ -124,6 +125,7 @@ class AndroidVerify {
             case "--require-kvm" -> requireKvm = true;
             case "--device-only" -> deviceOnly = true;
             case "--focused" -> focused = true;
+            case "--focused-landscape" -> { focused = true; focusedLandscape = true; }
             case "--fail-after-history-checkpoint" -> failAfterHistoryCheckpoint = true;
             case "--live" -> live = true;
             case "--tests" -> { tests = args[++i]; selectedTests = true; }
@@ -155,6 +157,8 @@ class AndroidVerify {
         }
         if (focused && (preflightOnly || live || tests.equals(UPGRADE_TEST) || !fixtureCaptures.containsKey(tests)))
             throw new IllegalArgumentException("--focused requires a supported saved-fixture journey after preflight");
+        if (focusedLandscape && (releaseCandidate != null || !(tests.equals(RESULTS_TEST) || tests.equals(HEAD_TO_HEAD_TEST))))
+            throw new IllegalArgumentException("--focused-landscape requires the debug results or head-to-head fixture journey");
         if (releaseCandidate != null && (preflightOnly || live || !fixtureCaptures.containsKey(tests)
                 || (previousRelease == null && tests.equals(UPGRADE_TEST))
                 || !expectedReleaseSha256.matches("[0-9a-f]{64}")))
@@ -197,6 +201,11 @@ class AndroidVerify {
             result.setProperty("focused", "not-run");
             initializeConfiguration("light");
             result.setProperty("light.checkpoints", "not-run");
+            if (focusedLandscape) {
+                initializeConfiguration("landscape-large");
+                result.setProperty("landscape-large.expectedScreenshots",
+                        String.join(",", requiredScreenshots("landscape-large", tests)));
+            }
         } else if (!preflightOnly && !live) {
             result.setProperty("matrix", "not-run");
             MATRIX_CONFIGURATIONS.forEach(this::initializeConfiguration);
@@ -326,10 +335,9 @@ class AndroidVerify {
             note("Focused installed fixture journey started: " + tests);
             instrument("light", tests, false, false, 412, 891);
             if (verifiesTournamentAlertRelaunch()) verifyTournamentAlertRelaunch();
-            if (tests.equals(HEAD_TO_HEAD_TEST)) {
-                disconnect();
-                verifyHeadToHeadOffline();
-            }
+            if (focusedLandscape || tests.equals(HEAD_TO_HEAD_TEST)) disconnect();
+            if (tests.equals(HEAD_TO_HEAD_TEST)) verifyHeadToHeadOffline();
+            if (focusedLandscape) verifyLandscape();
             result.setProperty("focused", "passed");
             note("Focused installed fixture journey passed");
             return;
@@ -344,8 +352,7 @@ class AndroidVerify {
         instrument("dark-offline", tests, false, true, 412, 891);
         appearance("light", "320x568", "1.5");
         instrument("narrow-large", tests, false, true, 320, 568);
-        appearance("dark", "891x320", "1.5");
-        instrument("landscape-large", tests, false, true, 891, 320);
+        verifyLandscape();
         if (tests.equals("az.tabletennis.MatchDeviceTest")) {
             for (int id : List.of(501, 502)) {
                 Properties before = proof("light", id);
@@ -682,6 +689,11 @@ class AndroidVerify {
         instrument(HEAD_TO_HEAD_OFFLINE, HEAD_TO_HEAD_OFFLINE_TEST, false, true, 412, 891);
     }
 
+    private void verifyLandscape() throws Exception {
+        appearance("dark", "891x320", "1.5");
+        instrument("landscape-large", tests, false, true, 891, 320);
+    }
+
     private boolean verifiesTournamentAlertRelaunch() {
         return tests.equals(RESULTS_TEST) && releaseCandidate == null;
     }
@@ -741,11 +753,15 @@ class AndroidVerify {
             captures = List.of(fixtureCaptures.getProperty(HEAD_TO_HEAD_TEST + ".offline").split(","));
         else if (classes.equals(ALERT_RELAUNCH_TEST))
             captures = List.of(fixtureCaptures.getProperty(ALERT_LAUNCH_TEST).split(","));
-        else if (classes.equals(UPGRADE_TEST) || (MATRIX_CONFIGURATIONS.contains(prefix) && (focused || releaseCandidate != null)))
+        else if (classes.equals(UPGRADE_TEST) || (MATRIX_CONFIGURATIONS.contains(prefix) && requiresNamedFixtureScreenshots()))
             captures = List.of(fixtureCaptures.getProperty(classes).split(","));
         else
             captures = classes.equals(DOUBLES_PROFILE_TEST) ? DOUBLES_HISTORY_CAPTURES : List.of();
         return captures.stream().map(name -> prefix + "-" + name + ".png").toList();
+    }
+
+    private boolean requiresNamedFixtureScreenshots() {
+        return focused || releaseCandidate != null;
     }
 
     private void validateScreenshot(Path png, int width, int height) throws IOException {
@@ -781,7 +797,7 @@ class AndroidVerify {
 
     private String runWithCheckpoints(String prefix, String name, int seconds, String command, String runner,
                                       Set<String> missing) throws Exception {
-        String checkpointResult = focused || releaseCandidate != null || prefix.equals(ALERT_RELAUNCH)
+        String checkpointResult = requiresNamedFixtureScreenshots() || prefix.equals(ALERT_RELAUNCH)
                 ? prefix + ".checkpoints" : prefix + ".historyCheckpoint";
         result.setProperty(checkpointResult, "running");
         result.setProperty(prefix + ".screenshotCollection", "running");
