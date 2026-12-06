@@ -625,7 +625,8 @@ public class ResultsDeviceTest {
 
                 // act
                 onView(withId(R.id.search)).perform(replaceText(""), closeSoftKeyboard());
-                onView(withContentDescription(groupA)).perform(scrollTo());
+                onView(allOf(withText("Kamal Əliyev"), isDescendantOfA(withContentDescription(groupA))))
+                        .perform(scrollTo());
 
                 // assert
                 onView(withText(R.string.tournament_group_stage)).check(this::assertHeading);
@@ -637,7 +638,8 @@ public class ResultsDeviceTest {
 
                 // act
                 onView(withText("B qrupu")).perform(scrollTo(), click());
-                onView(withContentDescription(groupB)).perform(scrollTo());
+                onView(allOf(withText("Tural Vəliyev"), isDescendantOfA(withContentDescription(groupB))))
+                        .perform(scrollTo());
 
                 // assert
                 onView(withText("A qrupu")).check((view, missing) -> assertGroupSelection(view, missing, false));
@@ -648,7 +650,8 @@ public class ResultsDeviceTest {
 
                 // act
                 onView(withText(R.string.stage_group)).perform(scrollTo(), click());
-                onView(withContentDescription(unassigned)).perform(scrollTo());
+                onView(allOf(withText("Leyla Qasımova"), isDescendantOfA(withContentDescription(unassigned))))
+                        .perform(scrollTo());
 
                 // assert
                 onView(withText(R.string.stage_group)).check((view, missing) -> assertGroupSelection(view, missing, true));
@@ -785,13 +788,15 @@ public class ResultsDeviceTest {
             onView(withContentDescription(unassigned)).check(doesNotExist());
 
             // act
-            onView(withContentDescription(groupA)).perform(scrollTo());
+            onView(allOf(withText("Şəms Quliyeva\nIşıl Əliyeva"), isDescendantOfA(withContentDescription(groupA))))
+                    .perform(scrollTo());
 
             // assert
             onView(withContentDescription(groupA)).check(matches(isDisplayed()));
 
             // act
-            onView(withContentDescription(groupB)).perform(scrollTo());
+            onView(allOf(withText("Aysel Məmmədova\nTural Vəliyev"), isDescendantOfA(withContentDescription(groupB))))
+                    .perform(scrollTo());
 
             // assert
             onView(withContentDescription(groupB)).check(matches(isDisplayed()));
