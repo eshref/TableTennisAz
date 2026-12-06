@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
@@ -55,6 +56,40 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     public static class AlertFixtureApplication extends FixtureApplication {
         @Override protected TournamentAlerts.Topic tournamentAlertTopic() {
             return subscribe -> Tasks.forResult(null);
+        }
+    }
+
+    @Test @Config(sdk = {26, 36}, application = AlertFixtureApplication.class)
+    public void foregroundAlertChecksTheRecentCatalogueWhileRankingsAreOpen() throws Exception {
+        // arrange
+        var application = (AlertFixtureApplication) RuntimeEnvironment.getApplication();
+        String saved = tournament(907, OLDER_DOUBLES, "doubles");
+        publishCatalogue("\"907\":100", saved);
+        openScreen();
+        openTournamentList("Qoşa turnirlər");
+        awaitText(OLDER_DOUBLES);
+        back();
+        catalogueServer.takeRequest(3, TimeUnit.SECONDS);
+        var subscription = application.tournamentAlerts().enable();
+        shadowOf(Looper.getMainLooper()).idle();
+        if (!subscription.getResult()) throw new IllegalStateException("Alert subscription failed");
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(1));
+        var service = Robolectric.buildService(TournamentMessagingService.class).create();
+        publishCatalogue("\"907\":100,\"905\":200", saved, tournament(905, DOUBLES, "doubles"));
+
+        try {
+            // act
+            CompletableFuture.runAsync(() -> service.get().onMessageReceived(alert(905, DOUBLES)))
+                    .get(3, TimeUnit.SECONDS);
+            shadowOf(Looper.getMainLooper()).idle();
+
+            // assert
+            var notifications = application.getSystemService(NotificationManager.class);
+            assertThat(notifications.getActiveNotifications()).singleElement()
+                    .satisfies(alert -> assertThat(alert.getTag()).isEqualTo("905"));
+            assertCatalogueRequest();
+        } finally {
+            service.destroy();
         }
     }
 

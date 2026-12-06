@@ -38,6 +38,14 @@ final class TournamentCatalogueRepository {
         if (outstanding || cached == null || SavedData.needsRefresh(cached.updatedAt, application.clock().millis())) refresh();
     }
 
+    void refreshOnAlert(long id) {
+        if (!application.isOnline()) return;
+        SavedData<TournamentCatalogue> cached = store.read();
+        TournamentCatalogue catalogue = cached == null ? null : cached.value;
+        application.tournamentAlertHistory().reconcileCatalogue(catalogue);
+        if (catalogue == null || !catalogue.contains(id)) refresh();
+    }
+
     CompletableFuture<SavedData<TournamentCatalogue>> refresh() {
         if (inFlight != null) return inFlight;
         var pending = new CompletableFuture<SavedData<TournamentCatalogue>>();

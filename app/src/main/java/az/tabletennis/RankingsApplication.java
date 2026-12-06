@@ -3,6 +3,8 @@ package az.tabletennis;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 import java.io.File;
@@ -21,13 +23,13 @@ public class RankingsApplication extends Application {
     private TournamentCatalogueRepository tournamentCatalogues;
     private TournamentAlerts tournamentAlerts;
     private TournamentAlertHistory tournamentAlertHistory;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Set<Activity> startedActivities = new HashSet<>();
     private final ExecutorService tournamentWorker = Executors.newSingleThreadExecutor();
 
     @Override public void onCreate() {
         super.onCreate();
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
-            private final Set<Activity> startedActivities = new HashSet<>();
-
             @Override public void onActivityStarted(Activity activity) {
                 if (startedActivities.add(activity) && startedActivities.size() == 1)
                     tournamentCatalogues().refreshOnForeground();
@@ -45,6 +47,12 @@ public class RankingsApplication extends Application {
     TournamentCatalogueRepository tournamentCatalogues() {
         if (tournamentCatalogues == null) tournamentCatalogues = new TournamentCatalogueRepository(this, tournamentWorker);
         return tournamentCatalogues;
+    }
+
+    void refreshTournamentCatalogueAfterAlert(long id) {
+        main.post(() -> {
+            if (!startedActivities.isEmpty()) tournamentCatalogues().refreshOnAlert(id);
+        });
     }
 
     synchronized TournamentAlertHistory tournamentAlertHistory() {
