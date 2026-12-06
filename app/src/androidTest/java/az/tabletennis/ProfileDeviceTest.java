@@ -9,6 +9,7 @@ import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
@@ -18,17 +19,24 @@ import static org.hamcrest.Matchers.allOf;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Installed profile rendering, separate chart and real Android Back; HTTP coverage lives in host integration tests. */
 @RunWith(AndroidJUnit4.class)
 public class ProfileDeviceTest {
+    private static final String LONG_TOURNAMENT = "Bakı Həvəskarlar Klubları Arasında Açıq Şəxsi Reytinq Turniri";
+    private static final String OPENED_TOURNAMENT = "Yaz çempionatı";
+
     @Test public void selectedPlayerChartMatchAndParticipantReturnThroughTheSavedJourney() throws Exception {
         // arrange
         String name = InstrumentationRegistry.getArguments().getString("playerName", "İlqar Həsənov");
@@ -55,6 +63,7 @@ public class ProfileDeviceTest {
 
             // act
             pressBack();
+            verifyAchievements();
             onView(withId(R.id.match_stage_badge)).perform(scrollTo());
 
             // assert
@@ -98,6 +107,59 @@ public class ProfileDeviceTest {
         }
     }
 
+    private void verifyAchievements() throws Exception {
+        // act
+        var longRow = withContentDescription("3-cü yer, " + LONG_TOURNAMENT);
+        onView(longRow).perform(scrollTo());
+
+        // assert
+        onView(allOf(withId(R.id.achievement_medal), isDescendantOfA(longRow)))
+                .check(matches(allOf(withText("3"), isDisplayingAtLeast(100))));
+        onView(withText(LONG_TOURNAMENT)).check(matches(isDisplayingAtLeast(100)));
+        onView(withText(LONG_TOURNAMENT)).check((view, failure) -> {
+            if (failure != null) throw failure;
+            TextView label = (TextView) view;
+            for (int line = 0; line < label.getLineCount(); line++) {
+                if (label.getLayout().getEllipsisCount(line) > 0) throw new AssertionError("Tournament name is truncated");
+            }
+        });
+        capture("achievement-long-name");
+
+        // act
+        onView(withId(R.id.achievements_more)).perform(scrollTo());
+
+        // assert
+        onView(withId(R.id.achievements_more)).check(matches(allOf(withText(R.string.load_more), isDisplayingAtLeast(100))));
+        capture("achievement-more");
+
+        // act
+        onView(withId(R.id.achievements_more)).perform(click());
+        var revealedRow = withContentDescription("1-ci yer, " + OPENED_TOURNAMENT);
+        onView(revealedRow).perform(scrollTo());
+        AtomicInteger position = new AtomicInteger();
+        onView(withId(R.id.main_scroll)).check((view, failure) -> {
+            if (failure != null) throw failure;
+            position.set(((ScrollView) view).getScrollY());
+        });
+        onView(revealedRow).perform(click());
+
+        // assert
+        onView(withText(OPENED_TOURNAMENT)).check(matches(isDisplayingAtLeast(100)));
+        onView(withText("Kubok A")).perform(scrollTo()).check(matches(isDisplayingAtLeast(100)));
+
+        // act
+        pressBack();
+
+        // assert
+        onView(revealedRow).check(matches(isDisplayingAtLeast(100)));
+        onView(withId(R.id.main_scroll)).check((view, failure) -> {
+            if (failure != null) throw failure;
+            if (((ScrollView) view).getScrollY() != position.get()) {
+                throw new AssertionError("Profile did not restore the scroll position of the revealed achievements");
+            }
+        });
+    }
+
     private void awaitPortrait() throws Exception {
         boolean fallback = "true".equals(InstrumentationRegistry.getArguments().getString("fallback"));
         Bitmap expected;
@@ -134,10 +196,23 @@ public class ProfileDeviceTest {
         MatchSummary doubles = new MatchSummary(501, asList(name, "Əli Məmmədov"), asList("Məryəm İmanova", "Işıl Əliyeva"),
                 "15 Nov. 2026", "2-3", 0, "Duello", true);
         PlayerProfile profile = new PlayerProfile(12, name, 800, asList(single, doubles),
-                asList("/matches/results/player/12"), null, null, 1);
+                asList("/matches/results/player/12"), null, null, 1, new TournamentAchievements(List.of(
+                        new TournamentAchievements.Entry(901, "Bakı həvəskarlar kuboku", TournamentCatalogue.Medal.GOLD, null),
+                        new TournamentAchievements.Entry(902, "Payız Kuboku", TournamentCatalogue.Medal.SILVER, null),
+                        new TournamentAchievements.Entry(903, "Şəhər Kuboku", TournamentCatalogue.Medal.GOLD, null),
+                        new TournamentAchievements.Entry(904, LONG_TOURNAMENT, TournamentCatalogue.Medal.BRONZE, null),
+                        new TournamentAchievements.Entry(905, "Yay çempionatı", TournamentCatalogue.Medal.SILVER, null),
+                        new TournamentAchievements.Entry(906, OPENED_TOURNAMENT, TournamentCatalogue.Medal.GOLD, null)
+                ), false));
         PlayerProfile participant = new PlayerProfile(11, "Şəms Quliyeva", 950, asList(), asList("/matches/results/player/11"), null);
         new SavedDataStore<>(context, "profile-12", PlayerProfile.class).write(new SavedData<>(profile, now));
         new SavedDataStore<>(context, "profile-11", PlayerProfile.class).write(new SavedData<>(participant, now));
+        EventCatalog.Event event = new EventCatalog.Event(906, OPENED_TOURNAMENT);
+        MatchSummary result = new MatchSummary(601, List.of("Kubok A"), List.of("Kubok B"), "14 Nov. 2026",
+                "3-0", event.id, event.name, false);
+        var feed = new ResultsFeed(List.of(result), new EventCatalog(List.of(event)),
+                List.of(WebsiteSource.eventResultsPage(event)), List.of(), null);
+        new SavedDataStore<>(context, "tournament-results-906", ResultsFeed.class).write(new SavedData<>(feed, now));
         RatingHistory chart = new RatingHistory(asList(new RatingHistory.Observation("31.12", "435.55")));
         new SavedDataStore<>(context, "chart-12", RatingHistory.class).write(new SavedData<>(chart, now));
         MatchDetails details = new MatchDetails(502, asList(new MatchDetails.PlayerLink(12, name)),

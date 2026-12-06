@@ -1,6 +1,7 @@
 package az.tabletennis;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import android.os.Bundle;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -10,6 +11,12 @@ import android.widget.TextView;
 
 public class ProfileActivity extends SavedScreen<PlayerProfile> {
     private long playerId;
+    private TournamentAchievementsView achievements;
+    private TournamentCatalogue catalogue;
+    private final Consumer<SavedData<TournamentCatalogue>> catalogueObserver = snapshot -> {
+        catalogue = snapshot == null ? null : snapshot.value;
+        if (saved != null) bindAchievements(saved.value);
+    };
 
     @Override protected int detailTitle() { return R.string.player_profile; }
 
@@ -17,15 +24,35 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
         super.onCreate(state);
         playerId = getIntent().getLongExtra("playerId", 0);
         if (playerId <= 0) { finish(); return; }
+        achievements = new TournamentAchievementsView(this, state == null ? 0 : state.getInt("achievementsRevealed"),
+                entry -> startActivity(TournamentResultsActivity.open(this, entry.eventId(), entry.name())));
         int side = Math.max(0, (getResources().getDisplayMetrics().widthPixels - dp(32) - dp(640)) / 2);
         content.setPadding(side, 0, side, 0);
         select("profile-" + playerId, PlayerProfile.class);
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        if (achievements != null) application.tournamentCatalogues().observe(catalogueObserver);
+    }
+
+    @Override protected void onStop() {
+        if (achievements != null) application.tournamentCatalogues().removeObserver(catalogueObserver);
+        super.onStop();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        if (achievements != null) state.putInt("achievementsRevealed", achievements.revealed());
+        super.onSaveInstanceState(state);
+    }
+
     @Override protected CompletableFuture<SavedData<PlayerProfile>> request(PlayerProfile previous, boolean more) {
-        if (!more) application.photos().refreshed();
-        return fetch(() -> {
-            WebsiteSource.ProfileLoad load = new WebsiteSource(application.websiteUrl()).profile(playerId, previous, more);
+        if (!more) {
+            application.photos().refreshed();
+            application.tournamentCatalogues().refreshOnForeground();
+        }
+        return fetchFromLatest(latest -> {
+            WebsiteSource.ProfileLoad load = new WebsiteSource(application.websiteUrl()).profile(playerId, latest, more);
             for (MatchDetails details : load.verifiedMatches) {
                 new SavedDataStore<>(this, "match-" + details.id, MatchDetails.class)
                         .write(new SavedData<>(details, application.clock().millis()));
@@ -82,6 +109,8 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
         android.view.View divider = new android.view.View(this);
         divider.setBackgroundColor(getColor(R.color.line));
         content.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+        bindAchievements(profile);
+        content.addView(achievements, new LinearLayout.LayoutParams(-1, -2));
         TextView history = label(getString(R.string.match_history), 20);
         history.setPadding(0, dp(24), 0, dp(4));
         history.setTypeface(null, Typeface.BOLD);
@@ -95,9 +124,14 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
         }
         if (profile.nextHistoryPage != null) {
             android.widget.Button more = button(getString(R.string.load_more), () -> refresh(true));
+            more.setId(R.id.match_history_more);
             more.setEnabled(application.isOnline());
             content.addView(more);
         }
+    }
+
+    private void bindAchievements(PlayerProfile profile) {
+        achievements.bind(profile.achievements == null ? null : profile.achievements.withSinglesDates(catalogue));
     }
 
     private LinearLayout stat(TextView value, String caption) {

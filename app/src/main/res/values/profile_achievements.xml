@@ -1,0 +1,11 @@
+<resources>
+    <string name="tournament_achievements">Nailiyyətlər</string>
+    <string name="tournament_achievements_unavailable">Nailiyyət məlumatı mövcud deyil.</string>
+    <string name="tournament_achievements_incomplete">Bəzi turnirlər siyahıda yoxdur.</string>
+    <string name="achievement_first_place">1-ci yer</string>
+    <string name="achievement_second_place">2-ci yer</string>
+    <string name="achievement_third_place">3-cü yer</string>
+    <item name="achievements_more" type="id" />
+    <item name="achievement_medal" type="id" />
+    <item name="match_history_more" type="id" />
+</resources>

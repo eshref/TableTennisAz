@@ -219,11 +219,10 @@ final class WebsiteSource {
     private record PlayerHeader(String name, String photoUrl) {}
 
     static String playerPhotoUrl(WebsiteClient client, long id) throws IOException {
-        return readPlayerHeader(client, id).photoUrl();
+        return readPlayerHeader(Jsoup.parse(client.get("/players/" + id)), client, id).photoUrl();
     }
 
-    private static PlayerHeader readPlayerHeader(WebsiteClient client, long id) throws IOException {
-        Document document = Jsoup.parse(client.get("/players/" + id));
+    private static PlayerHeader readPlayerHeader(Document document, WebsiteClient client, long id) throws IOException {
         Element sourceName = document.selectFirst("#center .player-block .name-div");
         Element identity = document.selectFirst("#chart-user-id");
         if (sourceName == null || sourceName.text().trim().isEmpty() || identity == null || !identity.text().equals(Long.toString(id))) {
@@ -238,8 +237,12 @@ final class WebsiteSource {
         Integer points = previous == null ? null : previous.points;
         String photoUrl = previous == null ? null : previous.photoUrl;
         Integer amateurPosition = previous == null ? null : previous.amateurPosition;
+        TournamentAchievements achievements = previous == null ? null : previous.achievements;
         if (!more || previous == null) {
-            PlayerHeader header = readPlayerHeader(client, id);
+            Document document = Jsoup.parse(client.get("/players/" + id));
+            PlayerHeader header = readPlayerHeader(document, client, id);
+            TournamentAchievements published = PlayerAchievementsSource.read(document);
+            if (published != null) achievements = published;
             name = header.name();
             photoUrl = header.photoUrl();
             points = null;
@@ -299,7 +302,7 @@ final class WebsiteSource {
         }
         List<MatchSummary> rows = new ArrayList<>(history.values());
         sortResults(rows);
-        return new ProfileLoad(new PlayerProfile(id, name, points, rows, loaded, next, photoUrl, amateurPosition), verified);
+        return new ProfileLoad(new PlayerProfile(id, name, points, rows, loaded, next, photoUrl, amateurPosition, achievements), verified);
     }
 
     PairHistory pairHistory(DoublesPair pair, PairHistory previous, boolean more) throws IOException {
