@@ -5,6 +5,7 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -209,7 +210,9 @@ final class TournamentAchievementsView extends LinearLayout {
 
         ImageView ribbon = new ImageView(context);
         ribbon.setImageResource(R.drawable.ic_achievement_ribbon);
-        ribbon.setImageTintList(ColorStateList.valueOf(ink));
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        ribbon.setImageTintList(ColorStateList.valueOf(night ? fill : ink));
         placement.addView(ribbon, new LayoutParams(dp(20), dp(14)));
 
         TextView numeral = Presentation.label(context, Integer.toString(place), 13);
