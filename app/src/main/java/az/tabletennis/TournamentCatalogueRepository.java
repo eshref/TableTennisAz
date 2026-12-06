@@ -21,6 +21,7 @@ final class TournamentCatalogueRepository {
     private final SavedDataStore<TournamentCatalogue> store;
     private final SharedPreferences acknowledgements;
     private final Set<Consumer<SavedData<TournamentCatalogue>>> listeners = new HashSet<>();
+    private final Set<Consumer<SavedData<TournamentCatalogue>>> refreshListeners = new HashSet<>();
     private CompletableFuture<SavedData<TournamentCatalogue>> inFlight;
 
     TournamentCatalogueRepository(RankingsApplication application, Executor worker) {
@@ -30,10 +31,11 @@ final class TournamentCatalogueRepository {
         acknowledgements = application.getSharedPreferences("tournament-acknowledgements", Context.MODE_PRIVATE);
     }
 
-    void refreshIfStale() {
+    void refreshOnForeground() {
         if (!application.isOnline()) return;
         SavedData<TournamentCatalogue> cached = store.read();
-        if (cached == null || SavedData.needsRefresh(cached.updatedAt, application.clock().millis())) refresh();
+        boolean outstanding = application.tournamentAlertHistory().reconcileCatalogue(cached == null ? null : cached.value);
+        if (outstanding || cached == null || SavedData.needsRefresh(cached.updatedAt, application.clock().millis())) refresh();
     }
 
     CompletableFuture<SavedData<TournamentCatalogue>> refresh() {
@@ -44,13 +46,15 @@ final class TournamentCatalogueRepository {
             try {
                 HttpUrl url = application.tournamentCatalogueUrl();
                 SavedData<TournamentCatalogue> previous = store.read();
-                TournamentCatalogue next = TournamentCatalogue.parse(new WebsiteClient(url).get(url.encodedPath()))
+                TournamentCatalogue next = TournamentCatalogue.parse(application.tournamentCatalogueClient(url).get(url.encodedPath()))
                         .withDeviceHistory(previous == null ? null : previous.value);
                 var fresh = new SavedData<>(next, application.clock().millis());
                 store.write(fresh);
                 main.post(() -> {
                     inFlight = null;
+                    application.tournamentAlertHistory().reconcileCatalogue(fresh.value);
                     pending.complete(fresh);
+                    for (var listener : refreshListeners) listener.accept(fresh);
                     publish(fresh);
                 });
             } catch (IOException failure) {
@@ -71,6 +75,10 @@ final class TournamentCatalogueRepository {
     void removeObserver(Consumer<SavedData<TournamentCatalogue>> listener) {
         listeners.remove(listener);
     }
+
+    void observeRefreshes(Consumer<SavedData<TournamentCatalogue>> listener) { refreshListeners.add(listener); }
+
+    void stopObservingRefreshes(Consumer<SavedData<TournamentCatalogue>> listener) { refreshListeners.remove(listener); }
 
     boolean hasNew(SavedData<TournamentCatalogue> snapshot, TournamentCatalogue.Format format) {
         return snapshot != null && !acknowledged(format).containsAll(snapshot.value.newIds(format));

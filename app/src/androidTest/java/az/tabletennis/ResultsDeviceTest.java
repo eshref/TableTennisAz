@@ -220,6 +220,9 @@ public class ResultsDeviceTest {
                 assertEquals(0, notifications.getActiveNotifications().length);
                 capture("tournament-alerts-setting");
 
+                // arrange
+                givenSavedTournaments(singlesId, doublesId);
+
                 // act
                 pressBack();
             }
@@ -459,7 +462,7 @@ public class ResultsDeviceTest {
                 .getTargetContext().getApplicationContext();
         long singlesId = application.clock().millis();
         givenSavedSinglesMatch(application, singlesId);
-        givenSavedTournaments(singlesId);
+        givenSavedTournaments(singlesId, 905);
         String firstPage = "/matches/results/event/" + singlesId;
         String laterPage = firstPage + "?page=2";
         String finalCard = "16 Nov. 2026 · İlqar Həsənov — Şəms Quliyeva · 3-1 · " + EVENT + " · Tək · Turnir · Final";
@@ -862,10 +865,10 @@ public class ResultsDeviceTest {
     }
 
     private void givenSavedTournaments() throws Exception {
-        givenSavedTournaments(901);
+        givenSavedTournaments(901, 905);
     }
 
-    private void givenSavedTournaments(long singlesId) throws Exception {
+    private void givenSavedTournaments(long singlesId, long doublesId) throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         long now = System.currentTimeMillis();
         new RankingsStore(context).write(new RankingSnapshot(
@@ -880,7 +883,7 @@ public class ResultsDeviceTest {
                      "bronze":[{"id":13,"name":"İlqar Həsənov","photo":"/uploads/players-13.png"}]}},
                   {"id":902,"name":"Gəncə Şəxsi Kuboku","format":"singles","start":"2026-11-12","end":"2026-11-12"},
                   {"id":907,"name":"Gəncə Qoşa Kuboku","format":"doubles","start":"2026-11-12","end":"2026-11-12"},
-                  {"id":905,"name":"Bakı Qoşa Kuboku 2026","format":"doubles",
+                  {"id":%4$d,"name":"Bakı Qoşa Kuboku 2026","format":"doubles",
                    "start":"2026-11-15","end":"2026-11-18","pairs":8,"prize":"0 AZN",
                    "podium":{
                      "gold":[{"id":10001,"name":"%1$s"},{"id":10002,"name":"%2$s"}],
@@ -889,7 +892,7 @@ public class ResultsDeviceTest {
                      "bronze":[{"id":74,"name":"Məryəm İmanova","photo":"/uploads/maryam.png"},
                                {"id":13,"name":"İlqar Həsənov","photo":"/uploads/players-13.png"}]}}
                 ]}
-                """.formatted(FIRST, SECOND, singlesId));
+                """.formatted(FIRST, SECOND, singlesId, doublesId));
         new SavedDataStore<>(context, TournamentCatalogue.STORE_KEY, TournamentCatalogue.class)
                 .write(new SavedData<>(catalogue, now));
         File portraits = new File(context.getFilesDir(), "player-portraits");

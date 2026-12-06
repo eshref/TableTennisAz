@@ -18,6 +18,7 @@ import android.widget.TextView;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 abstract class TournamentsActivity extends SavedScreen<TournamentCatalogue> {
     private EditText search;
@@ -25,6 +26,7 @@ abstract class TournamentsActivity extends SavedScreen<TournamentCatalogue> {
     private TextView empty;
     private boolean viewingList;
     private final TournamentCards cards = new TournamentCards();
+    private final Consumer<SavedData<TournamentCatalogue>> catalogueRefresh = this::showRefreshedCatalogue;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -71,12 +73,20 @@ abstract class TournamentsActivity extends SavedScreen<TournamentCatalogue> {
         viewingList = true;
         // A catalogue may have refreshed while this activity was behind a match screen.
         reloadSaved();
+        application.tournamentCatalogues().observeRefreshes(catalogueRefresh);
         super.onResume();
     }
 
     @Override protected void onPause() {
         viewingList = false;
+        application.tournamentCatalogues().stopObservingRefreshes(catalogueRefresh);
         super.onPause();
+    }
+
+    private void showRefreshedCatalogue(SavedData<TournamentCatalogue> fresh) {
+        if (saved == fresh) return;
+        saved = fresh;
+        showSaved();
     }
 
     @Override protected CompletableFuture<SavedData<TournamentCatalogue>> request(TournamentCatalogue previous, boolean more) {

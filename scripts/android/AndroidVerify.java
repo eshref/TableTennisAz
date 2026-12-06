@@ -24,6 +24,10 @@ class AndroidVerify {
     private static final String HEAD_TO_HEAD_ONLINE_TEST = HEAD_TO_HEAD_TEST + "#menuSearchAndDetailsReturnWorkWithTheInstalledApp";
     private static final String HEAD_TO_HEAD_OFFLINE_TEST = HEAD_TO_HEAD_TEST + "#reopensSavedComparisonsAfterAnOfflineRestart";
     private static final String HEAD_TO_HEAD_OFFLINE = "light-offline";
+    private static final String RESULTS_TEST = "az.tabletennis.ResultsDeviceTest";
+    private static final String ALERT_LAUNCH_TEST = "az.tabletennis.TournamentAlertLaunchDeviceTest";
+    private static final String ALERT_RELAUNCH_TEST = ALERT_LAUNCH_TEST + "#opensTheAnnouncedCardInPlaceAfterRelaunchingFromTheIcon";
+    private static final String ALERT_BACKGROUND = "light-alert-background", ALERT_RELAUNCH = "light-alert-relaunch";
     private static final String UPGRADE_TEST = "az.tabletennis.SavedHistoryUpgradeDeviceTest";
     private static final String APPLICATION_ID = "az.tabletennis";
     private static final String UPGRADE_BEFORE = "upgrade-before", UPGRADE_AFTER = "upgrade-after";
@@ -209,6 +213,13 @@ class AndroidVerify {
             result.setProperty(HEAD_TO_HEAD_OFFLINE + ".expectedScreenshots",
                     String.join(",", requiredScreenshots(HEAD_TO_HEAD_OFFLINE, HEAD_TO_HEAD_OFFLINE_TEST)));
         }
+        if (!preflightOnly && verifiesTournamentAlertRelaunch()) {
+            initializeConfiguration(ALERT_RELAUNCH);
+            result.setProperty(ALERT_BACKGROUND + ".instrumentation", "not-run");
+            result.setProperty(ALERT_RELAUNCH + ".checkpoints", "not-run");
+            result.setProperty(ALERT_RELAUNCH + ".expectedScreenshots",
+                    String.join(",", requiredScreenshots(ALERT_RELAUNCH, ALERT_RELAUNCH_TEST)));
+        }
         result.setProperty("started", Instant.now().toString());
         result.setProperty("sdkCache", sdk.toString());
     }
@@ -310,6 +321,7 @@ class AndroidVerify {
             result.setProperty("focused", "running");
             note("Focused installed fixture journey started: " + tests);
             instrument("light", tests, false, false, 412, 891);
+            if (verifiesTournamentAlertRelaunch()) verifyTournamentAlertRelaunch();
             if (tests.equals(HEAD_TO_HEAD_TEST)) {
                 disconnect();
                 verifyHeadToHeadOffline();
@@ -321,6 +333,7 @@ class AndroidVerify {
         result.setProperty("matrix", "running");
         note("Installed fixture matrix started: " + tests);
         instrument("light", tests, false, false, 412, 891);
+        if (verifiesTournamentAlertRelaunch()) verifyTournamentAlertRelaunch();
         disconnect();
         if (tests.equals(HEAD_TO_HEAD_TEST)) verifyHeadToHeadOffline();
         appearance("dark", "412x891", "1.0");
@@ -665,13 +678,27 @@ class AndroidVerify {
         instrument(HEAD_TO_HEAD_OFFLINE, HEAD_TO_HEAD_OFFLINE_TEST, false, true, 412, 891);
     }
 
+    private boolean verifiesTournamentAlertRelaunch() {
+        return tests.equals(RESULTS_TEST) && releaseCandidate == null;
+    }
+
+    private void verifyTournamentAlertRelaunch() throws Exception {
+        note("Posting a background tournament alert with a recently saved catalogue");
+        result.setProperty(ALERT_BACKGROUND + ".instrumentation", "running");
+        runTests(ALERT_BACKGROUND, ALERT_LAUNCH_TEST + "#postsAnAlertInTheBackgroundWithoutFetchingTheRecentCatalogue",
+                false, false, software ? 720 : 240, List.of());
+        note("Force-stopping the app and checking the announced tournament after launcher relaunch");
+        instrument(ALERT_RELAUNCH, ALERT_RELAUNCH_TEST, false, true, 412, 891);
+    }
+
     private void instrument(String prefix, String classes, boolean smoke, boolean reuse, int width, int height) throws Exception {
         note("Installed configuration started: " + prefix + " (" + width + "x" + height + ")");
         result.setProperty(prefix + ".display", width + "x" + height);
         result.setProperty(prefix + ".instrumentation", "running");
         List<String> screenshots = requiredScreenshots(prefix, classes);
         String selection = classes.equals(HEAD_TO_HEAD_TEST) ? HEAD_TO_HEAD_ONLINE_TEST : classes;
-        runTests(prefix, selection, smoke, reuse, software ? 720 : 240, prefix.equals("light") ? screenshots : List.of());
+        boolean checkLightCaptures = prefix.equals("light") || prefix.equals(ALERT_RELAUNCH);
+        runTests(prefix, selection, smoke, reuse, software ? 720 : 240, checkLightCaptures ? screenshots : List.of());
         result.setProperty(prefix + ".screenshotCollection", "running");
         note("Screenshot collection started: " + prefix);
         Path captures = evidence.resolve("captures").resolve(prefix);
@@ -708,6 +735,8 @@ class AndroidVerify {
         List<String> captures;
         if (classes.equals(HEAD_TO_HEAD_OFFLINE_TEST))
             captures = List.of(fixtureCaptures.getProperty(HEAD_TO_HEAD_TEST + ".offline").split(","));
+        else if (classes.equals(ALERT_RELAUNCH_TEST))
+            captures = List.of(fixtureCaptures.getProperty(ALERT_LAUNCH_TEST).split(","));
         else if (classes.equals(UPGRADE_TEST) || (MATRIX_CONFIGURATIONS.contains(prefix) && (focused || releaseCandidate != null)))
             captures = List.of(fixtureCaptures.getProperty(classes).split(","));
         else
@@ -738,7 +767,7 @@ class AndroidVerify {
         String name = "tests-" + prefix;
         Set<String> missing = new LinkedHashSet<>(checkpoints);
         String output = checkpoints.isEmpty() ? shell(name, seconds, true, command + runner)
-                : runWithCheckpoints(name, seconds, command, runner, missing);
+                : runWithCheckpoints(prefix, name, seconds, command, runner, missing);
         require(Pattern.compile("(?m)^OK \\([1-9][0-9]* tests?\\)").matcher(output).find(), "Installed tests did not pass with nonzero cases; see tests-" + prefix + ".log");
         result.setProperty(prefix + ".tests", output.substring(output.lastIndexOf("OK (")).strip().split("\n")[0]);
         result.setProperty(prefix + ".instrumentation", "passed");
@@ -746,11 +775,13 @@ class AndroidVerify {
         require(missing.isEmpty(), "Missing required checkpoint screenshots: " + missing);
     }
 
-    private String runWithCheckpoints(String name, int seconds, String command, String runner, Set<String> missing) throws Exception {
-        String checkpointResult = focused || releaseCandidate != null ? "light.checkpoints" : "light.historyCheckpoint";
+    private String runWithCheckpoints(String prefix, String name, int seconds, String command, String runner,
+                                      Set<String> missing) throws Exception {
+        String checkpointResult = focused || releaseCandidate != null || prefix.equals(ALERT_RELAUNCH)
+                ? prefix + ".checkpoints" : prefix + ".historyCheckpoint";
         result.setProperty(checkpointResult, "running");
-        result.setProperty("light.screenshotCollection", "running");
-        note("Screenshot collection started: light checkpoints");
+        result.setProperty(prefix + ".screenshotCollection", "running");
+        note("Screenshot collection started: " + prefix + " checkpoints");
         try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             server.setSoTimeout(250);
             int port = server.getLocalPort();
@@ -760,19 +791,19 @@ class AndroidVerify {
             long until = Math.min(deadline, System.currentTimeMillis() + seconds * 1000L);
             Process tests = launch(evidence.resolve(name + ".log"), adbCommand("shell", "-n", command + runner));
             try {
-                Path directory = Files.createDirectories(evidence.resolve("checkpoints/light"));
+                Path directory = Files.createDirectories(evidence.resolve("checkpoints").resolve(prefix));
                 while (!missing.isEmpty() && tests.isAlive() && System.currentTimeMillis() < until) {
                     Socket connection;
                     try { connection = server.accept(); }
                     catch (SocketTimeoutException waiting) { continue; }
                     try (var socket = connection) {
                         socket.setSoTimeout((int) Math.max(1, Math.min(15_000, until - System.currentTimeMillis())));
-                        collectCheckpoint(socket, directory, missing, checkpointResult);
+                        collectCheckpoint(socket, directory, missing, prefix, checkpointResult);
                     }
                 }
                 if (missing.isEmpty()) {
                     result.setProperty(checkpointResult, "passed");
-                    note("Screenshot collection passed: light checkpoints");
+                    note("Screenshot collection passed: " + prefix + " checkpoints");
                 } else {
                     result.setProperty(checkpointResult + ".missing", String.join(", ", missing));
                 }
@@ -784,7 +815,7 @@ class AndroidVerify {
     }
 
     private void collectCheckpoint(Socket socket, Path directory, Set<String> missing,
-                                   String checkpointResult) throws Exception {
+                                   String prefix, String checkpointResult) throws Exception {
         var input = new DataInputStream(socket.getInputStream());
         String name = input.readUTF();
         require(missing.contains(name), "Unexpected checkpoint PNG: " + name + "; awaiting " + missing);
@@ -799,9 +830,9 @@ class AndroidVerify {
             require(Files.mismatch(rank, pending) != -1, "Light rating and ranking checkpoint PNGs are identical");
         Path checkpoint = Files.move(pending, directory.resolve(name));
         if (releaseCandidate != null)
-            result.setProperty("light.checkpointSha256." + name, digest(checkpoint));
+            result.setProperty(prefix + ".checkpointSha256." + name, digest(checkpoint));
         missing.remove(name);
-        result.setProperty("light.screenshotCollection", "partial");
+        result.setProperty(prefix + ".screenshotCollection", "partial");
         result.setProperty(checkpointResult + "." + name, "validated");
         note("Host validated checkpoint screenshot: " + name);
         socket.getOutputStream().write(1);

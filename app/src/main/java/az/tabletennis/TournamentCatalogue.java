@@ -120,6 +120,11 @@ final class TournamentCatalogue implements Serializable {
         return newSinceBaseline == null ? Collections.emptySet() : Collections.unmodifiableSet(newSinceBaseline.get(format));
     }
 
+    boolean contains(long id) {
+        return entries(Format.SINGLES).stream().anyMatch(tournament -> tournament.id == id)
+                || entries(Format.DOUBLES).stream().anyMatch(tournament -> tournament.id == id);
+    }
+
     List<Tournament> find(Format format, String query) {
         String term = searchable(query.trim());
         List<Tournament> matches = new ArrayList<>();
