@@ -922,6 +922,44 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         assertResultRows(rows.toArray(String[]::new));
     }
 
+    @Test public void clearingSearchRestoresTheSelectedGroupWhenRefreshAddsAnEarlierGroup() throws Exception {
+        // arrange
+        givenPublishedTournaments();
+        appendDoublesResults(DOUBLES_RESULTS,
+                doublesGroupResult(655, "16 Nov. 2026", "Nigar / Aysel", "Tural / Kamal", "3-2", "Qrup B"),
+                doublesGroupResult(656, "16 Nov. 2026", "Kənan / Aydın", "Erhan / Elçin", "3-1", "Qrup C"));
+        openScreen();
+        awaitText("1. İlqar Həsənov — 800 xal");
+        openTournamentList("Qoşa turnirlər");
+        awaitText(DOUBLES);
+        clickText(DOUBLES);
+        followNavigation();
+        awaitText("C qrupu");
+        clickText("C qrupu");
+        EditText playerSearch = activity().findViewById(R.id.search);
+        playerSearch.setText("kenan");
+        appendDoublesResults(DOUBLES_PAGE_TWO,
+                doublesGroupResult(657, "17 Nov. 2026", "Kənan / Fərid", "Məryəm / Leyla", "3-0", "Qrup A"));
+        String groupA = doublesGroupCard("17 Nov. 2026", "Kənan / Fərid", "Məryəm / Leyla", "3-0");
+        String groupC = doublesGroupCard("16 Nov. 2026", "Kənan / Aydın", "Erhan / Elçin", "3-1");
+
+        // act
+        clickText("↻");
+
+        // assert
+        awaitText(groupA);
+        assertResultRows("Qrup mərhələsi", "A qrupu", groupA, "C qrupu", groupC);
+
+        // act
+        playerSearch.setText("");
+
+        // assert
+        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL,
+                "Qrup mərhələsi", "A qrupu", "B qrupu", "C qrupu", groupC);
+        assertThat(findText(activity().getWindow().getDecorView(), "C qrupu").createAccessibilityNodeInfo()
+                .isChecked()).isTrue();
+    }
+
     @Test public void doublesPickerUsesPublishedLettersAndKeepsThemAvailableForIncompleteGroups() throws Exception {
         // arrange
         givenPublishedTournaments();
