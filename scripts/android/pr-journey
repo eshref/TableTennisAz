@@ -16,13 +16,13 @@ while IFS= read -r -d '' path; do
             screens=(rating-history) ;;
         app/src/main/java/az/tabletennis/ResultsActivity.java|app/src/main/java/az/tabletennis/ResultsSelection.java|\
         app/src/main/java/az/tabletennis/DuelsActivity.java|app/src/main/java/az/tabletennis/MatchFeedActivity.java|\
-        app/src/main/java/az/tabletennis/SinglesTournamentsActivity.java|app/src/main/java/az/tabletennis/TournamentCatalogue.java|\
+        app/src/main/java/az/tabletennis/SinglesTournamentsActivity.java|app/src/main/java/az/tabletennis/TournamentCatalogue*.java|\
         app/src/main/java/az/tabletennis/DoublesTournamentsActivity.java|app/src/main/java/az/tabletennis/TournamentsActivity.java|\
         app/src/main/java/az/tabletennis/TournamentResultsActivity.java|app/src/main/java/az/tabletennis/TournamentPodiumView.java|\
         app/src/main/java/az/tabletennis/TournamentGroups.java|app/src/main/res/values/tournament_results_strings.xml|\
         app/src/main/java/az/tabletennis/TournamentAlert*.java|app/src/main/java/az/tabletennis/TournamentMessagingService.java|\
         app/src/main/res/values/tournament_alert_strings.xml|app/src/main/res/values/tournament_podium_colors.xml|\
-        app/src/androidTest/java/az/tabletennis/ResultsDeviceTest.java)
+        app/src/androidTest/java/az/tabletennis/ResultsDeviceTest.java|app/src/androidTest/java/az/tabletennis/TournamentAlertLaunchDeviceTest.java)
             screens=(results) ;;
         app/src/main/java/az/tabletennis/PairResultsActivity.java|app/src/main/java/az/tabletennis/DoublesHistoryView.java|app/src/androidTest/java/az/tabletennis/DoublesProfileDeviceTest.java)
             screens=(doubles-profile) ;;

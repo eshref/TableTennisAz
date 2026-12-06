@@ -61,6 +61,11 @@ public final class FixtureTestRunner extends AndroidJUnitRunner {
             return fixture == null ? super.tournamentCatalogueUrl() : fixture.websiteUrl().resolve("/tournaments-v1.json");
         }
 
+        @Override protected WebsiteClient tournamentCatalogueClient(HttpUrl url) {
+            WebsiteClient fixture = fixtureClient;
+            return fixture == null ? super.tournamentCatalogueClient(url) : fixture;
+        }
+
         @Override protected boolean isOnline() {
             // The loopback website remains reachable with the emulator's radios disabled.
             return fixtureClient != null || super.isOnline();

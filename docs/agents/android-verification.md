@@ -152,6 +152,13 @@ The `tournament-alerts-denied`, `tournament-alerts-off`, and
 `tournament-alerts-setting` captures show the setting states.
 The `singles-alert-results` and `doubles-alert-results` captures show the results.
 
+The `results` journey also posts a background alert with a recently saved
+catalogue, force-stops the app, and starts a second instrumentation run using
+the launcher intent. Its `captures/light-alert-relaunch/` directory shows the
+saved singles list while the fixture response is held and the same list when
+the announced card arrives. The background delivery and relaunch results are
+recorded separately in `result.properties`.
+
 ### Production rollout
 
 Confirm the live privacy policy describes Firebase and the alert controls.

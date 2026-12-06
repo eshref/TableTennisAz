@@ -1,10 +1,15 @@
 package az.tabletennis;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.robolectric.Shadows.shadowOf;
 
+import android.app.NotificationManager;
+import android.os.Looper;
 import android.view.View;
 import android.widget.EditText;
 import androidx.core.view.ViewCompat;
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.messaging.RemoteMessage;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
@@ -16,7 +21,9 @@ import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
@@ -44,6 +51,105 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     private static final String MENU_DOT = "Əsas menyunu aç, yeni turnirlər var";
     private static final String SINGLES_DOT = "Şəxsi turnirlər, yeni turnirlər var";
     private static final String DOUBLES_DOT = "Qoşa turnirlər, yeni turnirlər var";
+
+    public static class AlertFixtureApplication extends FixtureApplication {
+        @Override protected TournamentAlerts.Topic tournamentAlertTopic() {
+            return subscribe -> Tasks.forResult(null);
+        }
+    }
+
+    @Test @Config(sdk = {26, 36}, application = AlertFixtureApplication.class)
+    public void backgroundAlertRefreshesRecentCatalogueOnReturnAndKeepsTheOpenListsSearch() throws Exception {
+        // arrange
+        var application = (AlertFixtureApplication) RuntimeEnvironment.getApplication();
+        String saved = tournament(901, NEWER, "singles");
+        String announced = "Bakı Şəxsi Sınaq Kuboku";
+        String unmatched = "Gəncə Şəxsi Kuboku";
+        String baseline = "\"901\":100";
+        publishCatalogue(baseline, saved);
+        openScreen();
+        openSingles();
+        awaitText(NEWER);
+        back();
+        catalogueServer.takeRequest(3, TimeUnit.SECONDS);
+        var subscription = application.tournamentAlerts().enable();
+        shadowOf(Looper.getMainLooper()).idle();
+        if (!subscription.getResult()) throw new IllegalStateException("Alert subscription failed");
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(1));
+        var service = Robolectric.buildService(TournamentMessagingService.class).create();
+        var release = new CountDownLatch(1);
+        publishCatalogue(baseline + ",\"902\":200,\"903\":200,\"905\":200", saved,
+                tournament(902, announced, "singles"), tournament(903, unmatched, "singles"),
+                tournament(905, DOUBLES, "doubles"));
+        responses.put(CATALOGUE, () -> afterRelease(release, new MockResponse().setBody(website.get(CATALOGUE))));
+
+        try {
+            // act
+            screen.pause().stop();
+            service.get().onMessageReceived(alert(902, announced));
+
+            // assert
+            var notifications = application.getSystemService(NotificationManager.class);
+            assertThat(notifications.getActiveNotifications()).singleElement()
+                    .satisfies(alert -> assertThat(alert.getTag()).isEqualTo("902"));
+            assertThat(catalogueServer.takeRequest(250, TimeUnit.MILLISECONDS)).isNull();
+
+            // act
+            screen.start().resume().visible();
+
+            // assert
+            assertCatalogueRequest();
+
+            // act
+            openSingles();
+            searchFor("Bakı Şəxsi");
+
+            // assert
+            assertThat(visibleText()).contains(NEWER).doesNotContain(announced);
+
+            // act
+            release.countDown();
+
+            // assert
+            awaitText(announced);
+            assertThat(visibleText()).contains(NEWER).doesNotContain(unmatched, DOUBLES);
+
+            // act
+            searchFor("");
+
+            // assert
+            assertThat(visibleText()).contains(unmatched).doesNotContain(DOUBLES);
+
+            // act
+            clickText("☰");
+
+            // assert
+            assertThat(visibleText()).contains(DOUBLES_DOT).doesNotContain(SINGLES_DOT);
+
+            // act
+            clickText("×");
+            back();
+            screen.pause().stop();
+            service.get().onMessageReceived(alert(905, DOUBLES));
+            screen.start().resume().visible();
+
+            // assert
+            assertThat(notifications.getActiveNotifications()).extracting(entry -> entry.getTag())
+                    .containsExactlyInAnyOrder("902", "905");
+            assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
+        } finally {
+            release.countDown();
+            service.destroy();
+        }
+    }
+
+    private RemoteMessage alert(long id, String name) {
+        return new RemoteMessage.Builder("fixture")
+                .addData("eventId", Long.toString(id))
+                .addData("name", name)
+                .addData("publishedAt", Long.toString(FixtureApplication.time.millis()))
+                .build();
+    }
 
     @Test public void launchChecksAfter48HoursAndOnlyNewIndexEntriesKeepDotsUntilTheirListOpens() throws Exception {
         // arrange

@@ -15,7 +15,6 @@ import java.util.Map;
 final class TournamentAlerts {
     private static final String CHANNEL = "tournament-results";
     private static final String ENABLED_AT = "enabled-at";
-    private static final String DELIVERED = "delivered-";
     private static final long MAX_AGE = Duration.ofHours(24).toMillis();
 
     interface Topic {
@@ -33,7 +32,7 @@ final class TournamentAlerts {
         this.application = application;
         this.topic = topic;
         notifications = application.getSystemService(NotificationManager.class);
-        preferences = application.getSharedPreferences("tournament-alerts", 0);
+        preferences = application.getSharedPreferences(TournamentAlertHistory.PREFERENCES, 0);
     }
 
     boolean isAvailable() { return topic != null; }
@@ -93,8 +92,8 @@ final class TournamentAlerts {
                 || publishedAt <= preferences.getLong(ENABLED_AT, 0)
                 || publishedAt <= now - MAX_AGE) return;
         String identity = Long.toString(id);
-        String deliveredKey = DELIVERED + identity;
-        if (preferences.contains(deliveredKey)) return;
+        TournamentAlertHistory history = application.tournamentAlertHistory();
+        if (history.wasDelivered(identity)) return;
 
         notifications.createNotificationChannel(new NotificationChannel(CHANNEL,
                 application.getString(R.string.tournament_alerts), NotificationManager.IMPORTANCE_DEFAULT));
@@ -112,6 +111,6 @@ final class TournamentAlerts {
                 .setOnlyAlertOnce(true)
                 .build();
         // Commit before posting so a dismissal and process restart cannot make a retry visible.
-        if (preferences.edit().putBoolean(deliveredKey, true).commit()) notifications.notify(identity, 0, alert);
+        if (history.recordDelivery(identity)) notifications.notify(identity, 0, alert);
     }
 }

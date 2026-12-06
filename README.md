@@ -140,6 +140,12 @@ fetches missing data or refreshes data **more than 48 hours** after its last
 successful update. Data exactly 48 hours old is still fresh. Manual refresh
 works at any age when online. There is no periodic background download schedule.
 
+A tournament results alert can prompt an earlier check of the shared singles and
+doubles catalogue. The next time the app comes to the foreground online, it
+checks for any announced tournament missing from the saved catalogue. Saved
+cards stay visible while the check runs, and an open list updates when the new
+catalogue arrives.
+
 A successful refresh saves complete parsed data and its update time atomically.
 Errors and unusable changed markup preserve the saved data and time. A first
 visit without usable data shows an unavailable state. Age never deletes saved

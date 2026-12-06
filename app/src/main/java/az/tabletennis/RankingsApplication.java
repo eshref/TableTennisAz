@@ -20,6 +20,7 @@ public class RankingsApplication extends Application {
     private Cache leaguePhotoCache;
     private TournamentCatalogueRepository tournamentCatalogues;
     private TournamentAlerts tournamentAlerts;
+    private TournamentAlertHistory tournamentAlertHistory;
     private final ExecutorService tournamentWorker = Executors.newSingleThreadExecutor();
 
     @Override public void onCreate() {
@@ -29,7 +30,7 @@ public class RankingsApplication extends Application {
 
             @Override public void onActivityStarted(Activity activity) {
                 if (startedActivities.add(activity) && startedActivities.size() == 1)
-                    tournamentCatalogues().refreshIfStale();
+                    tournamentCatalogues().refreshOnForeground();
             }
 
             @Override public void onActivityStopped(Activity activity) { startedActivities.remove(activity); }
@@ -44,6 +45,13 @@ public class RankingsApplication extends Application {
     TournamentCatalogueRepository tournamentCatalogues() {
         if (tournamentCatalogues == null) tournamentCatalogues = new TournamentCatalogueRepository(this, tournamentWorker);
         return tournamentCatalogues;
+    }
+
+    synchronized TournamentAlertHistory tournamentAlertHistory() {
+        if (tournamentAlertHistory == null)
+            tournamentAlertHistory = new TournamentAlertHistory(
+                    getSharedPreferences(TournamentAlertHistory.PREFERENCES, MODE_PRIVATE));
+        return tournamentAlertHistory;
     }
 
     synchronized TournamentAlerts tournamentAlerts() {
@@ -101,6 +109,8 @@ public class RankingsApplication extends Application {
     protected HttpUrl tournamentCatalogueUrl() {
         return HttpUrl.get(getString(R.string.tournament_catalogue_url));
     }
+
+    protected WebsiteClient tournamentCatalogueClient(HttpUrl url) { return new WebsiteClient(url); }
 
     protected WebsiteClient headToHeadIndexClient() {
         return new WebsiteClient(HttpUrl.get("https://eshref.github.io/TableTennisAz/"));
