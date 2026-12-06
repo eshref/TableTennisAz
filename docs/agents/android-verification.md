@@ -95,6 +95,11 @@ After standard light, the runner disables networking and restarts the app
 process. The match, profile, doubles profile, rating history, and combined
 journeys reuse saved data. The Results journey prepares its saved fixtures
 for each configuration to check offline rendering.
+The doubles-profile journey loads the tournament catalogue and pair metadata
+over loopback HTTPS in standard light. It reopens the saved achievements and
+tournament results after the restart. The `achievement-long-name`,
+`achievement-more`, and `achievement-results` captures show the numbered medal,
+the incomplete-list note and paging control, and the tournament destination.
 The head-to-head journey serves its player directory, index shards, and match
 details over HTTPS on emulator loopback in each configuration.
 The leagues journey serves its season index, standings, rosters, season
@@ -108,7 +113,9 @@ The media captures show the dedicated video player, an unavailable video, the
 2024 channel browser, and both returns to the originating season information.
 
 For a pinned doubles profile run, set `app_revision` to the full app commit SHA.
-The summary records the app and verifier revisions. To test failure evidence,
+The run uses the installed test and fixtures from the pinned app revision with
+the current verifier's screenshot checkpoint helper. The summary records the
+app and verifier revisions. To test failure evidence,
 enable `fail_after_history_checkpoint`. The light journey fails after the host
 validates both history PNGs. The images remain downloadable and the later
 configurations show `not-run`.

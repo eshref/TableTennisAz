@@ -48,9 +48,13 @@ public class PairResultsActivity extends SavedScreen<PairHistory> {
         super.onStop();
     }
 
+    @Override protected void refreshFromAction() {
+        achievements.allowUpdates();
+        super.refreshFromAction();
+    }
+
     @Override protected CompletableFuture<SavedData<PairHistory>> request(PairHistory previous, boolean more) {
         if (!more) {
-            achievements.allowUpdates();
             application.photos().refreshed();
             application.tournamentCatalogues().refreshOnForeground();
         }

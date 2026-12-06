@@ -17,7 +17,7 @@ public class DoublesProfileTest extends DoublesUiScenario {
         // arrange
         prepareDoubles();
         website.put("/api/getDuoInfo?id=110", pairInfo(110, 13, "Əli Məmmədov", 12, "İlqar Həsənov")
-                .replace("}", ",\"firstPlaceCount\":1,\"secondPlaceCount\":1,\"thirdPlaceCount\":2}"));
+                .replace("}", ",\"firstPlaceCount\":0,\"secondPlaceCount\":1,\"thirdPlaceCount\":2}"));
         website.compute("/api/getDuoInfo?id=220", (path, body) -> body.replace("}",
                 ",\"firstPlaceCount\":1,\"secondPlaceCount\":0,\"thirdPlaceCount\":0}"));
         for (long id : new long[] {110, 220}) {
@@ -44,7 +44,7 @@ public class DoublesProfileTest extends DoublesUiScenario {
         awaitText("Payız Kuboku");
         assertThat(visibleText()).containsSubsequence("Qoşanın medalları", "Bürünc medal: 2", "Nailiyyətlər",
                 "Payız Kuboku", "Şəhər Kuboku", "Yay Kuboku", "Tarixçə")
-                .contains("20 oktyabr 2026", "1 iyul 2026", "Bəzi turnirlər siyahıda yoxdur.")
+                .contains("20 oktyabr 2026", "1 iyul 2026", "Qızıl medal: 0", "Bəzi turnirlər siyahıda yoxdur.")
                 .doesNotContain("Başqa qoşanın kuboku", "Nailiyyət məlumatı mövcud deyil.");
         var screen = activity().getWindow().getDecorView();
         assertThat(findText(screen, "2-ci yer, Payız Kuboku, 20 oktyabr 2026")).isNotNull();
