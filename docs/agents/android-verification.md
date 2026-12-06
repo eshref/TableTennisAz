@@ -150,7 +150,13 @@ after those changes. It also opens the tournament list while alerts are off
 and opens match results for both formats through their posted notifications.
 The `tournament-alerts-denied`, `tournament-alerts-off`, and
 `tournament-alerts-setting` captures show the setting states.
-The `singles-alert-results` and `doubles-alert-results` captures show the results.
+The `singles-alert-results` and `doubles-alert-results` captures show filtered
+results after opening each alert with an empty player search. The journey
+disables external networking before the standard light run. It checks the
+saved doubles search while offline and uses the emulator's loopback website
+for the online fixtures. The `doubles-offline-player-search` capture shows
+saved matches during a search. The `tournament-search-return` capture shows
+the query and results after returning from singles match details.
 
 In the Android workflow, the `results` journey also posts two background alerts
 with a recently saved catalogue, force-stops the app, and starts a second

@@ -69,7 +69,7 @@ final class HeadToHeadPairPicker {
         filter.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
-                var search = new DoublesRankingSearch(text.toString());
+                var search = new PlayerNameSearch(text.toString());
                 adapter.setNotifyOnChange(false);
                 adapter.clear();
                 for (Pair pair : eligible) {

@@ -891,6 +891,24 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         assertGroupOptions("B qrupu");
         assertDoublesGroupRows(groupB);
         assertThat(requestedPaths()).isEmpty();
+
+        // act
+        EditText playerSearch = activity().findViewById(R.id.search);
+        playerSearch.setText("ishil ali");
+
+        // assert
+        assertResultRows("Final", DOUBLES_MATCH, "1/2", DOUBLES_SEMIFINAL, "Qrup mərhələsi", "A qrupu",
+                doublesGroupCard("16 Nov. 2026", shamsAndIshil, elchinAndErhan, "0-3"), groupMatch, "Qrup oyunu",
+                doublesGroupCard("19 Nov. 2026", shamsAndIshil, hasanAndJavid, "3-1"));
+        assertThat(visibleText()).contains(OFFLINE_SAVED);
+
+        // act
+        playerSearch.setText("shams ishil");
+
+        // assert
+        assertResultRows();
+        assertThat(visibleText()).contains("Axtarışa uyğun matç tapılmadı.");
+        assertThat(requestedPaths()).isEmpty();
     }
 
     private void assertDoublesGroupRows(String... cards) {
@@ -1212,6 +1230,82 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         assertThat(visibleText()).contains(INCOMPLETE, OFFLINE_SAVED);
         assertThat(updateTime()).isEqualTo(savedUpdate);
         assertThat(requestedPaths()).isEmpty();
+    }
+
+    @Test public void singlesPlayerSearchKeepsStageAndGroupOrderAcrossTheTournament() throws Exception {
+        // arrange
+        givenPublishedTournaments();
+        website.put(SINGLES_RESULTS, "<div id='center'><div class='matches-box'>"
+                + singlesGroupResult(611, "16 Nov. 2026", "Əşrəf Səfərov", "Mahir Əliyev")
+                + singlesGroupResult(612, "16 Nov. 2026", "Nigar", "Əşrəf Səfərov")
+                + singlesGroupResult(613, "16 Nov. 2026", "Mahir Əliyev", "Nigar")
+                + singlesGroupResult(614, "17 Nov. 2026", "Elçin", "Əşrəf Məmmədov")
+                + singlesGroupResult(615, "17 Nov. 2026", "Elçin", "Tural")
+                + singlesGroupResult(616, "17 Nov. 2026", "Tural", "Əşrəf Məmmədov")
+                + singlesResult(617, "18 Nov. 2026", "Əşrəf Səfərov", "Final") + "</div></div>");
+        openScreen();
+        awaitText("1. İlqar Həsənov — 800 xal");
+        openSingles();
+        openSelectedSinglesResults();
+        awaitText("B qrupu");
+        clickText("B qrupu");
+        requestedPaths();
+        EditText playerSearch = activity().findViewById(R.id.search);
+
+        // assert
+        assertThat(playerSearch).isNotNull();
+        assertThat(playerSearch.getHint().toString()).isEqualTo("Oyunçu adı ilə axtar");
+        assertThat(playerSearch.getText().toString()).isEmpty();
+
+        for (String query : List.of("esr", "eshr", "Əşr")) {
+            // act
+            playerSearch.setText(query);
+
+            // assert
+            assertResultRows("Final", singlesCard("18 Nov. 2026", "Əşrəf Səfərov", "Final"),
+                    "Qrup mərhələsi", "A qrupu",
+                    groupCard("16 Nov. 2026", "Əşrəf Səfərov", "Mahir Əliyev"),
+                    groupCard("16 Nov. 2026", "Nigar", "Əşrəf Səfərov"), "B qrupu",
+                    groupCard("17 Nov. 2026", "Elçin", "Əşrəf Məmmədov"),
+                    groupCard("17 Nov. 2026", "Tural", "Əşrəf Məmmədov"));
+        }
+
+        // act
+        playerSearch.setText("esr sef");
+
+        // assert
+        assertResultRows("Final", singlesCard("18 Nov. 2026", "Əşrəf Səfərov", "Final"), "Qrup mərhələsi", "A qrupu",
+                groupCard("16 Nov. 2026", "Əşrəf Səfərov", "Mahir Əliyev"),
+                groupCard("16 Nov. 2026", "Nigar", "Əşrəf Səfərov"));
+
+        // act
+        playerSearch.setText("esr ali");
+
+        // assert
+        assertThat(visibleText()).contains("esr ali", "Axtarışa uyğun matç tapılmadı.", "Axtarışı təmizlə");
+        assertResultRows();
+
+        // act
+        clickText("Axtarışı təmizlə");
+
+        // assert
+        assertThat(playerSearch.getText().toString()).isEmpty();
+        assertThat(findText(activity().getWindow().getDecorView(), "B qrupu").createAccessibilityNodeInfo()
+                .isChecked()).isTrue();
+        assertResultRows("Final", singlesCard("18 Nov. 2026", "Əşrəf Səfərov", "Final"),
+                "Qrup mərhələsi", "A qrupu", "B qrupu",
+                groupCard("17 Nov. 2026", "Elçin", "Əşrəf Məmmədov"), groupCard("17 Nov. 2026", "Elçin", "Tural"),
+                groupCard("17 Nov. 2026", "Tural", "Əşrəf Məmmədov"));
+        assertThat(requestedPaths()).isEmpty();
+
+        // act
+        playerSearch.setText("esr");
+        back();
+        openSelectedSinglesResults();
+
+        // assert
+        assertThat(activity().<EditText>findViewById(R.id.search).getText().toString()).isEmpty();
+        assertThat(visibleText()).contains(groupCard("16 Nov. 2026", "Mahir Əliyev", "Nigar"));
     }
 
     @Test public void singlesGroupPickerUsesAllPublishedPagesAndReopensSavedResultsOffline() throws Exception {

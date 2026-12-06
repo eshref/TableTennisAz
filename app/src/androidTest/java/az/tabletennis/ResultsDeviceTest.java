@@ -241,10 +241,19 @@ public class ResultsDeviceTest {
             openPostedAlert(application, system, singlesAlert);
 
             // assert
-            awaitDisplayed(withContentDescription("16 Nov. 2026 · Sınaq A — Sınaq B · 3-0 · " + singles + " · Tək · Turnir · Final"));
+            String singlesFinal = "16 Nov. 2026 · Sınaq A — Sınaq B · 3-0 · " + singles + " · Tək · Turnir · Final";
+            awaitDisplayed(withContentDescription(singlesFinal));
+            onView(withId(R.id.search)).check(matches(withText("")));
             onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
             onView(withText(R.string.load_more)).check(doesNotExist());
             assertEquals(List.of(singlesPath, singlesFinalPage), resultRequests);
+
+            // act
+            onView(withId(R.id.search)).perform(replaceText("sinaq b"), closeSoftKeyboard());
+
+            // assert
+            onView(withContentDescription(singlesFinal)).check(matches(isDisplayed()));
+            onView(withText(R.string.stage_semifinal)).check(doesNotExist());
             capture("singles-alert-results");
 
             // act
@@ -257,11 +266,20 @@ public class ResultsDeviceTest {
             openPostedAlert(application, system, doublesAlert);
 
             // assert
-            awaitDisplayed(withContentDescription("16 Nov. 2026 · Sınaq C / Sınaq D — Sınaq E / Sınaq F · 3-2 · "
-                    + doubles + " · Qoşalar · Turnir · Final"));
+            String doublesFinal = "16 Nov. 2026 · Sınaq C / Sınaq D — Sınaq E / Sınaq F · 3-2 · "
+                    + doubles + " · Qoşalar · Turnir · Final";
+            awaitDisplayed(withContentDescription(doublesFinal));
+            onView(withId(R.id.search)).check(matches(withText("")));
             onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
             onView(withText(R.string.load_more)).check(doesNotExist());
             assertEquals(List.of(singlesPath, singlesFinalPage, doublesPath, doublesFinalPage), resultRequests);
+
+            // act
+            onView(withId(R.id.search)).perform(replaceText("sinaq f"), closeSoftKeyboard());
+
+            // assert
+            onView(withContentDescription(doublesFinal)).check(matches(isDisplayed()));
+            onView(withText(R.string.stage_semifinal)).check(doesNotExist());
             capture("doubles-alert-results");
 
             // act
@@ -575,10 +593,18 @@ public class ResultsDeviceTest {
 
                 // assert
                 awaitDisplayed(withContentDescription(finalCard));
+                onView(withId(R.id.search)).check(matches(withText("")));
                 onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
                 onView(withText(R.string.load_more)).check(doesNotExist());
                 assertEquals(List.of(firstPage, laterPage), resultRequests);
                 capture("tournament-results");
+
+                // act
+                onView(withId(R.id.search)).perform(replaceText("quliyeva"), closeSoftKeyboard());
+
+                // assert
+                onView(withContentDescription(finalCard)).check(matches(isDisplayed()));
+                onView(withText(R.string.tournament_group_stage)).check(doesNotExist());
 
                 // act
                 onView(allOf(withText("İlqar Həsənov"), isDescendantOfA(withContentDescription(finalCard))))
@@ -592,9 +618,13 @@ public class ResultsDeviceTest {
                 pressBack();
 
                 // assert
+                onView(withId(R.id.search)).check(matches(withText("quliyeva")));
                 onView(withContentDescription(finalCard)).check(matches(isDisplayed()));
+                onView(withContentDescription(groupA)).check(doesNotExist());
+                capture("tournament-search-return");
 
                 // act
+                onView(withId(R.id.search)).perform(replaceText(""), closeSoftKeyboard());
                 onView(withContentDescription(groupA)).perform(scrollTo());
 
                 // assert
@@ -704,6 +734,7 @@ public class ResultsDeviceTest {
             onView(withText(R.string.stage_final)).perform(scrollTo());
 
             // assert
+            onView(withId(R.id.search)).check(matches(withText("")));
             onView(withText(R.string.stage_final)).check(matches(isDisplayed()));
             onView(withContentDescription(DOUBLES_CARD)).check(matches(isDisplayed()));
             capture("doubles-tournament-results");
@@ -731,6 +762,22 @@ public class ResultsDeviceTest {
             onView(withText("B qrupu")).check((view, missing) -> assertGroupSelection(view, missing, true));
             assertVisibleDoublesGroup(groupB, groupA, unassigned);
             capture("doubles-group-b");
+
+            // act
+            onView(withId(R.id.search)).perform(replaceText("ishil ali"), closeSoftKeyboard());
+
+            // assert
+            onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
+            onView(withContentDescription(DOUBLES_CARD)).check(matches(isDisplayed()));
+            onView(withContentDescription(groupA)).check(matches(hasDescendant(withText("Şəms Quliyeva\nIşıl Əliyeva"))));
+            onView(withContentDescription(groupB)).check(doesNotExist());
+            capture("doubles-offline-player-search");
+
+            // act
+            onView(withId(R.id.search)).perform(replaceText(""), closeSoftKeyboard());
+
+            // assert
+            onView(withText("B qrupu")).check(matches(isChecked()));
 
             // act
             onView(withText(R.string.stage_group)).perform(scrollTo(), click());

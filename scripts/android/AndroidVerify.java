@@ -317,6 +317,10 @@ class AndroidVerify {
             result.setProperty("liveSource", "passed");
             return;
         }
+        if (tests.equals(RESULTS_TEST)) {
+            disconnect();
+            result.setProperty("light.savedResultsOffline", "confirmed");
+        }
         if (focused) {
             result.setProperty("focused", "running");
             note("Focused installed fixture journey started: " + tests);
