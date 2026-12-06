@@ -6,13 +6,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-final class DoublesRankingSearch {
+final class PlayerNameSearch {
     private static final Locale AZERBAIJANI = Locale.forLanguageTag("az");
     private static final Pattern SEPARATORS = Pattern.compile("[\\s\\p{Z}\\x85/]+");
     private static final Pattern WORD_PARTS = Pattern.compile("sh|[sş]|[^sş]+");
     private final Map<String, Pattern> wordPatterns = new LinkedHashMap<>();
 
-    DoublesRankingSearch(String query) {
+    PlayerNameSearch(String query) {
         for (String word : SEPARATORS.split(foldLetters(query))) {
             if (!word.isEmpty()) wordPatterns.put(word, null);
         }
@@ -22,6 +22,10 @@ final class DoublesRankingSearch {
 
     boolean matches(DoublesPair pair) {
         return matches(pair.first.name, pair.second.name);
+    }
+
+    boolean matches(String name) {
+        return matches(name, "");
     }
 
     boolean matches(String firstName, String secondName) {

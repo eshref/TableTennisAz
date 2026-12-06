@@ -3,4 +3,5 @@
     <string name="tournament_results_incomplete">Saxlanmış turnir nəticələri tam deyil.</string>
     <string name="tournament_group_stage">Qrup mərhələsi</string>
     <string name="tournament_group_option">%1$s qrupu</string>
+    <string name="tournament_search_no_matches">Axtarışa uyğun matç tapılmadı.</string>
 </resources>

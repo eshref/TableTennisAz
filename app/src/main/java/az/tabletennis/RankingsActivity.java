@@ -366,7 +366,7 @@ public class RankingsActivity extends Activity {
         }
         boolean hasQuery = false;
         if (doublesMode && doubles != null) {
-            DoublesRankingSearch query = new DoublesRankingSearch(search.getText().toString());
+            PlayerNameSearch query = new PlayerNameSearch(search.getText().toString());
             hasQuery = !query.isEmpty();
             for (DoublesRanking.Row row : doubles.value.rows) {
                 if (query.matches(row.pair)) {
