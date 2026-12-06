@@ -99,7 +99,8 @@ public class ResultsDeviceTest {
         NotificationManager notifications = application.getSystemService(NotificationManager.class);
         boolean prompts = application.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED;
-        if (!prompts && !"true".equals(InstrumentationRegistry.getArguments().getString("reuseSaved")))
+        boolean reuseSaved = "true".equals(instrumentation.getArguments().getString("reuseSaved"));
+        if (!prompts && !reuseSaved)
             throw new IllegalStateException("Install the app with notification permission ungranted to verify denial");
         BlockingQueue<TaskCompletionSource<Void>> subscriptions = new LinkedBlockingQueue<>();
         BlockingQueue<TaskCompletionSource<Void>> unsubscriptions = new LinkedBlockingQueue<>();
@@ -108,6 +109,8 @@ public class ResultsDeviceTest {
             (subscribe ? subscriptions : unsubscriptions).add(completion);
             return completion.getTask();
         };
+        // Each display configuration starts this opt-in scenario with alerts off.
+        if (reuseSaved) application.tournamentAlerts().clearEligibility();
         String singles = "Bakı Şəxsi Sınaq Kuboku";
         String doubles = "Bakı Qoşa Sınaq Kuboku";
         long singlesId = application.clock().millis();
