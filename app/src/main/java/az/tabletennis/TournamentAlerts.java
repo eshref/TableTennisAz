@@ -111,6 +111,9 @@ final class TournamentAlerts {
                 .setOnlyAlertOnce(true)
                 .build();
         // Commit before posting so a dismissal and process restart cannot make a retry visible.
-        if (history.recordDelivery(identity)) notifications.notify(identity, 0, alert);
+        if (history.recordDelivery(identity)) {
+            notifications.notify(identity, 0, alert);
+            application.refreshTournamentCatalogueAfterAlert(id);
+        }
     }
 }

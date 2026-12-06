@@ -24,6 +24,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anything;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.ActivityOptions;
@@ -57,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -85,7 +87,7 @@ public class ResultsDeviceTest {
     private static final String DOUBLES_CARD = "15 Nov. 2026 · İlqar Həsənov / Əli Məmmədov — "
             + "Şəms Quliyeva / Işıl Əliyeva · 3-2 · " + DOUBLES_EVENT + " · Qoşalar · Turnir · Final";
 
-    @Test public void controlsWhichPublicationsAlertAndOpensSinglesAndDoublesResults() throws Exception {
+    @Test public void controlsAlertsRefreshesTheOpenDoublesListAndOpensBothResults() throws Exception {
         // arrange
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         var application = (FixtureTestRunner.FixtureApplication) instrumentation.getTargetContext().getApplicationContext();
@@ -247,11 +249,9 @@ public class ResultsDeviceTest {
 
             // act
             androidx.test.espresso.Espresso.pressBackUnconditionally();
-            deliverAlert(doublesId, doubles, application.clock().millis());
 
-            // assert
-            Notification doublesAlert = awaitPostedAlert(notifications, doublesId);
-            assertEquals(doubles, doublesAlert.extras.getString(Notification.EXTRA_TITLE));
+            // act & assert
+            Notification doublesAlert = verifyForegroundDoublesAlert(application, website, notifications, doublesId, doubles);
 
             // act
             openPostedAlert(application, system, doublesAlert);
@@ -272,6 +272,70 @@ public class ResultsDeviceTest {
             application.fixtureAlertTopic = null;
             application.fixtureClient = null;
         }
+    }
+
+    private Notification verifyForegroundDoublesAlert(RankingsApplication application, MockWebServer website,
+                                                       NotificationManager notifications, long id, String announced)
+            throws Exception {
+        // arrange
+        String saved = "Bakı Qoşa Kuboku 2025";
+        String savedCard = doublesCatalogueCard(907, saved, "2025-11-12");
+        String updatedCatalogue = catalogue(savedCard, doublesCatalogueCard(id, announced, "2026-11-18"),
+                doublesCatalogueCard(908, "Gəncə Qoşa Sınaq Kuboku", "2026-11-19"));
+        new SavedDataStore<>(application, TournamentCatalogue.STORE_KEY, TournamentCatalogue.class)
+                .write(new SavedData<>(TournamentCatalogue.parse(catalogue(savedCard)), application.clock().millis()));
+        var requested = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var results = website.getDispatcher();
+        website.setDispatcher(new Dispatcher() {
+            @Override public MockResponse dispatch(RecordedRequest request) throws InterruptedException {
+                if (!"/tournaments-v1.json".equals(request.getPath())) return results.dispatch(request);
+                requested.countDown();
+                if (!release.await(15, TimeUnit.SECONDS)) return new MockResponse().setResponseCode(504);
+                return new MockResponse().setBody(updatedCatalogue);
+            }
+        });
+
+        try (var scenario = ActivityScenario.launch(RankingsActivity.class)) {
+            // act
+            onView(withId(R.id.open_menu)).perform(click());
+            onView(withId(R.id.destination_doubles_tournaments)).perform(scrollTo(), click());
+            onView(withId(R.id.search)).perform(replaceText("Bakı Qoşa"), closeSoftKeyboard());
+            deliverAlert(id, announced, application.clock().millis());
+
+            // assert
+            assertTrue("Foreground delivery did not request the recent catalogue", requested.await(10, TimeUnit.SECONDS));
+            Notification notification = awaitPostedAlert(notifications, id);
+            assertEquals(announced, notification.extras.getString(Notification.EXTRA_TITLE));
+            onView(withText(saved)).check(matches(isDisplayed()));
+            onView(withText(announced)).check(doesNotExist());
+            capture("foreground-alert-saved-doubles");
+
+            // act
+            release.countDown();
+
+            // assert
+            awaitDisplayed(withText(announced));
+            onView(withId(R.id.search)).check(matches(withText("Bakı Qoşa")));
+            onData(anything()).inAdapterView(withId(R.id.tournament_cards)).atPosition(0)
+                    .check(matches(hasDescendant(withText(announced))));
+            capture("foreground-alert-announced-doubles");
+            onData(anything()).inAdapterView(withId(R.id.tournament_cards)).atPosition(1)
+                    .check(matches(hasDescendant(withText(saved))));
+            return notification;
+        } finally {
+            release.countDown();
+        }
+    }
+
+    private String doublesCatalogueCard(long id, String name, String date) {
+        return """
+                {"id":%d,"name":"%s","format":"doubles","start":"%s","end":"%s"}
+                """.formatted(id, name, date, date);
+    }
+
+    private String catalogue(String... cards) {
+        return "{\"version\":1,\"tournaments\":[" + String.join(",", cards) + "]}";
     }
 
     private void openAlertsSetting() {

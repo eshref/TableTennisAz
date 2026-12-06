@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
@@ -59,6 +60,102 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     }
 
     @Test @Config(sdk = {26, 36}, application = AlertFixtureApplication.class)
+    public void foregroundAlertChecksTheRecentCatalogueFromRankingsAndUpdatesAVisibleListWithoutFocus() throws Exception {
+        // arrange
+        var application = (AlertFixtureApplication) RuntimeEnvironment.getApplication();
+        String saved = tournament(907, OLDER_DOUBLES, "doubles");
+        givenRecentCatalogue(application, "\"907\":100", saved);
+        openScreen();
+        givenAlertSubscription(application);
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(1));
+        var service = Robolectric.buildService(TournamentMessagingService.class).create();
+        publishCatalogue("\"907\":100,\"905\":200", saved, tournament(905, DOUBLES, "doubles"));
+        var release = new CountDownLatch(1);
+        responses.put(CATALOGUE, () -> afterRelease(release, new MockResponse().setBody(website.get(CATALOGUE))));
+
+        try {
+            // act
+            CompletableFuture.runAsync(() -> service.get().onMessageReceived(alert(905, DOUBLES)))
+                    .get(3, TimeUnit.SECONDS);
+            shadowOf(Looper.getMainLooper()).idle();
+
+            // assert
+            var notifications = application.getSystemService(NotificationManager.class);
+            assertThat(notifications.getActiveNotifications()).singleElement()
+                    .satisfies(alert -> assertThat(alert.getTag()).isEqualTo("905"));
+            assertCatalogueRequest();
+
+            // act
+            try (var list = Robolectric.buildActivity(DoublesTournamentsActivity.class).setup().visible()) {
+                // An unfocused split-screen activity can remain visible on Android 8 and 9.
+                list.pause();
+                View root = list.get().getWindow().getDecorView();
+                release.countDown();
+
+                // assert
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+                do {
+                    shadowOf(Looper.getMainLooper()).idle();
+                    layoutTournamentList(root);
+                    if (findText(root, DOUBLES) != null) break;
+                    Thread.sleep(20);
+                } while (System.nanoTime() < deadline);
+                assertThat(findText(root, DOUBLES)).isNotNull();
+            }
+        } finally {
+            release.countDown();
+            service.destroy();
+        }
+    }
+
+    @Test @Config(sdk = {26, 36}, application = AlertFixtureApplication.class)
+    public void foregroundAlertsSkipSavedTournamentsAndDeferRequestsWhileOffline() throws Exception {
+        // arrange
+        var application = (AlertFixtureApplication) RuntimeEnvironment.getApplication();
+        givenRecentCatalogue(application, "\"907\":100", tournament(907, OLDER_DOUBLES, "doubles"));
+        openScreen();
+        givenAlertSubscription(application);
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(1));
+        var service = Robolectric.buildService(TournamentMessagingService.class).create();
+        var notifications = application.getSystemService(NotificationManager.class);
+
+        try {
+            // act
+            service.get().onMessageReceived(alert(907, OLDER_DOUBLES));
+            shadowOf(Looper.getMainLooper()).idle();
+
+            // assert
+            assertThat(notifications.getActiveNotifications()).extracting(entry -> entry.getTag()).containsExactly("907");
+            assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
+
+            // act
+            FixtureApplication.online = false;
+            service.get().onMessageReceived(alert(905, DOUBLES));
+            shadowOf(Looper.getMainLooper()).idle();
+
+            // assert
+            assertThat(notifications.getActiveNotifications()).extracting(entry -> entry.getTag())
+                    .containsExactlyInAnyOrder("905", "907");
+            assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
+        } finally {
+            service.destroy();
+        }
+    }
+
+    private void givenRecentCatalogue(RankingsApplication application, String index, String... tournaments) throws Exception {
+        publishCatalogue(index, tournaments);
+        var recent = TournamentCatalogue.parse(website.get(CATALOGUE)).withDeviceHistory(null);
+        new SavedDataStore<>(application, TournamentCatalogue.STORE_KEY, TournamentCatalogue.class)
+                .write(new SavedData<>(recent, application.clock().millis()));
+    }
+
+    private void givenAlertSubscription(RankingsApplication application) {
+        var subscription = application.tournamentAlerts().enable();
+        shadowOf(Looper.getMainLooper()).idle();
+        if (!subscription.getResult()) throw new IllegalStateException("Alert subscription failed");
+    }
+
+    @Test @Config(sdk = {26, 36}, application = AlertFixtureApplication.class)
     public void backgroundAlertRefreshesRecentCatalogueOnReturnAndKeepsTheOpenListsSearch() throws Exception {
         // arrange
         var application = (AlertFixtureApplication) RuntimeEnvironment.getApplication();
@@ -72,9 +169,7 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         awaitText(NEWER);
         back();
         catalogueServer.takeRequest(3, TimeUnit.SECONDS);
-        var subscription = application.tournamentAlerts().enable();
-        shadowOf(Looper.getMainLooper()).idle();
-        if (!subscription.getResult()) throw new IllegalStateException("Alert subscription failed");
+        givenAlertSubscription(application);
         FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(1));
         var service = Robolectric.buildService(TournamentMessagingService.class).create();
         var release = new CountDownLatch(1);
@@ -1281,7 +1376,10 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
     }
 
     private void layoutTournamentList() {
-        android.view.View root = activity().getWindow().getDecorView();
+        layoutTournamentList(activity().getWindow().getDecorView());
+    }
+
+    private void layoutTournamentList(View root) {
         root.measure(android.view.View.MeasureSpec.makeMeasureSpec(411, android.view.View.MeasureSpec.EXACTLY),
                 android.view.View.MeasureSpec.makeMeasureSpec(891, android.view.View.MeasureSpec.EXACTLY));
         root.layout(0, 0, 411, 891);

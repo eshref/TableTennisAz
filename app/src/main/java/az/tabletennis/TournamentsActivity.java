@@ -69,18 +69,26 @@ abstract class TournamentsActivity extends SavedScreen<TournamentCatalogue> {
 
     @Override protected boolean usesScrollView() { return false; }
 
+    @Override protected void onStart() {
+        super.onStart();
+        application.tournamentCatalogues().observeRefreshes(catalogueRefresh);
+    }
+
     @Override protected void onResume() {
         viewingList = true;
         // A catalogue may have refreshed while this activity was behind a match screen.
         reloadSaved();
-        application.tournamentCatalogues().observeRefreshes(catalogueRefresh);
         super.onResume();
     }
 
     @Override protected void onPause() {
         viewingList = false;
-        application.tournamentCatalogues().stopObservingRefreshes(catalogueRefresh);
         super.onPause();
+    }
+
+    @Override protected void onStop() {
+        application.tournamentCatalogues().stopObservingRefreshes(catalogueRefresh);
+        super.onStop();
     }
 
     private void showRefreshedCatalogue(SavedData<TournamentCatalogue> fresh) {
