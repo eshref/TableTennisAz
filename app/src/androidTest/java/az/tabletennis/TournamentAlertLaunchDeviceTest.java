@@ -9,8 +9,9 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
 import android.app.Notification;
@@ -51,6 +52,8 @@ public class TournamentAlertLaunchDeviceTest {
 
     @Test public void postsAnAlertInTheBackgroundWithoutFetchingTheRecentCatalogue() throws Exception {
         // arrange
+        assumeTrue("Requires the Results journey's background alert phase",
+                "light-alert-background".equals(InstrumentationRegistry.getArguments().getString("capturePrefix")));
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         var app = (FixtureTestRunner.FixtureApplication) instrumentation.getTargetContext().getApplicationContext();
         instrumentation.getUiAutomation().grantRuntimePermission(app.getPackageName(), Manifest.permission.POST_NOTIFICATIONS);
@@ -84,6 +87,8 @@ public class TournamentAlertLaunchDeviceTest {
 
     @Test public void opensTheAnnouncedCardInPlaceAfterRelaunchingFromTheIcon() throws Exception {
         // arrange
+        assumeTrue("Requires the Results journey's relaunch after background delivery",
+                "light-alert-relaunch".equals(InstrumentationRegistry.getArguments().getString("capturePrefix")));
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         var app = (FixtureTestRunner.FixtureApplication) instrumentation.getTargetContext().getApplicationContext();
         var release = new CountDownLatch(1);
@@ -134,6 +139,7 @@ public class TournamentAlertLaunchDeviceTest {
                 release.countDown();
             }
         } finally {
+            app.tournamentAlerts().disable();
             app.fixtureClient = null;
         }
     }

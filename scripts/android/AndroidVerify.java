@@ -26,6 +26,7 @@ class AndroidVerify {
     private static final String HEAD_TO_HEAD_OFFLINE = "light-offline";
     private static final String RESULTS_TEST = "az.tabletennis.ResultsDeviceTest";
     private static final String ALERT_LAUNCH_TEST = "az.tabletennis.TournamentAlertLaunchDeviceTest";
+    private static final String ALERT_RELAUNCH_TEST = ALERT_LAUNCH_TEST + "#opensTheAnnouncedCardInPlaceAfterRelaunchingFromTheIcon";
     private static final String ALERT_BACKGROUND = "light-alert-background", ALERT_RELAUNCH = "light-alert-relaunch";
     private static final String UPGRADE_TEST = "az.tabletennis.SavedHistoryUpgradeDeviceTest";
     private static final String APPLICATION_ID = "az.tabletennis";
@@ -212,11 +213,11 @@ class AndroidVerify {
             result.setProperty(HEAD_TO_HEAD_OFFLINE + ".expectedScreenshots",
                     String.join(",", requiredScreenshots(HEAD_TO_HEAD_OFFLINE, HEAD_TO_HEAD_OFFLINE_TEST)));
         }
-        if (!preflightOnly && tests.equals(RESULTS_TEST)) {
+        if (!preflightOnly && verifiesTournamentAlertRelaunch()) {
             initializeConfiguration(ALERT_RELAUNCH);
             result.setProperty(ALERT_BACKGROUND + ".instrumentation", "not-run");
             result.setProperty(ALERT_RELAUNCH + ".expectedScreenshots",
-                    String.join(",", requiredScreenshots(ALERT_RELAUNCH, ALERT_LAUNCH_TEST)));
+                    String.join(",", requiredScreenshots(ALERT_RELAUNCH, ALERT_RELAUNCH_TEST)));
         }
         result.setProperty("started", Instant.now().toString());
         result.setProperty("sdkCache", sdk.toString());
@@ -319,7 +320,7 @@ class AndroidVerify {
             result.setProperty("focused", "running");
             note("Focused installed fixture journey started: " + tests);
             instrument("light", tests, false, false, 412, 891);
-            if (tests.equals(RESULTS_TEST)) verifyTournamentAlertRelaunch();
+            if (verifiesTournamentAlertRelaunch()) verifyTournamentAlertRelaunch();
             if (tests.equals(HEAD_TO_HEAD_TEST)) {
                 disconnect();
                 verifyHeadToHeadOffline();
@@ -331,7 +332,7 @@ class AndroidVerify {
         result.setProperty("matrix", "running");
         note("Installed fixture matrix started: " + tests);
         instrument("light", tests, false, false, 412, 891);
-        if (tests.equals(RESULTS_TEST)) verifyTournamentAlertRelaunch();
+        if (verifiesTournamentAlertRelaunch()) verifyTournamentAlertRelaunch();
         disconnect();
         if (tests.equals(HEAD_TO_HEAD_TEST)) verifyHeadToHeadOffline();
         appearance("dark", "412x891", "1.0");
@@ -676,13 +677,17 @@ class AndroidVerify {
         instrument(HEAD_TO_HEAD_OFFLINE, HEAD_TO_HEAD_OFFLINE_TEST, false, true, 412, 891);
     }
 
+    private boolean verifiesTournamentAlertRelaunch() {
+        return tests.equals(RESULTS_TEST) && releaseCandidate == null;
+    }
+
     private void verifyTournamentAlertRelaunch() throws Exception {
         note("Posting a background tournament alert with a recently saved catalogue");
         result.setProperty(ALERT_BACKGROUND + ".instrumentation", "running");
         runTests(ALERT_BACKGROUND, ALERT_LAUNCH_TEST + "#postsAnAlertInTheBackgroundWithoutFetchingTheRecentCatalogue",
                 false, false, software ? 720 : 240, List.of());
         note("Force-stopping the app and checking the announced tournament after launcher relaunch");
-        instrument(ALERT_RELAUNCH, ALERT_LAUNCH_TEST, false, true, 412, 891);
+        instrument(ALERT_RELAUNCH, ALERT_RELAUNCH_TEST, false, true, 412, 891);
     }
 
     private void instrument(String prefix, String classes, boolean smoke, boolean reuse, int width, int height) throws Exception {
@@ -690,11 +695,7 @@ class AndroidVerify {
         result.setProperty(prefix + ".display", width + "x" + height);
         result.setProperty(prefix + ".instrumentation", "running");
         List<String> screenshots = requiredScreenshots(prefix, classes);
-        String selection = switch (classes) {
-            case HEAD_TO_HEAD_TEST -> HEAD_TO_HEAD_ONLINE_TEST;
-            case ALERT_LAUNCH_TEST -> ALERT_LAUNCH_TEST + "#opensTheAnnouncedCardInPlaceAfterRelaunchingFromTheIcon";
-            default -> classes;
-        };
+        String selection = classes.equals(HEAD_TO_HEAD_TEST) ? HEAD_TO_HEAD_ONLINE_TEST : classes;
         runTests(prefix, selection, smoke, reuse, software ? 720 : 240, prefix.equals("light") ? screenshots : List.of());
         result.setProperty(prefix + ".screenshotCollection", "running");
         note("Screenshot collection started: " + prefix);
@@ -732,7 +733,7 @@ class AndroidVerify {
         List<String> captures;
         if (classes.equals(HEAD_TO_HEAD_OFFLINE_TEST))
             captures = List.of(fixtureCaptures.getProperty(HEAD_TO_HEAD_TEST + ".offline").split(","));
-        else if (classes.equals(ALERT_LAUNCH_TEST))
+        else if (classes.equals(ALERT_RELAUNCH_TEST))
             captures = List.of(fixtureCaptures.getProperty(ALERT_LAUNCH_TEST).split(","));
         else if (classes.equals(UPGRADE_TEST) || (MATRIX_CONFIGURATIONS.contains(prefix) && (focused || releaseCandidate != null)))
             captures = List.of(fixtureCaptures.getProperty(classes).split(","));

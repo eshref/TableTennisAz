@@ -34,7 +34,7 @@ final class TournamentCatalogueRepository {
     void refreshOnForeground() {
         if (!application.isOnline()) return;
         SavedData<TournamentCatalogue> cached = store.read();
-        boolean outstanding = application.tournamentAlertHistory().hasOutstanding(cached == null ? null : cached.value);
+        boolean outstanding = application.tournamentAlertHistory().reconcileCatalogue(cached == null ? null : cached.value);
         if (outstanding || cached == null || SavedData.needsRefresh(cached.updatedAt, application.clock().millis())) refresh();
     }
 
@@ -52,7 +52,7 @@ final class TournamentCatalogueRepository {
                 store.write(fresh);
                 main.post(() -> {
                     inFlight = null;
-                    application.tournamentAlertHistory().hasOutstanding(fresh.value);
+                    application.tournamentAlertHistory().reconcileCatalogue(fresh.value);
                     pending.complete(fresh);
                     for (var listener : refreshListeners) listener.accept(fresh);
                     publish(fresh);

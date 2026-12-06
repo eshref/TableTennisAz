@@ -25,7 +25,8 @@ final class TournamentAlertHistory {
         return preferences.edit().putBoolean(DELIVERED + id, true).putStringSet(OUTSTANDING, outstanding).commit();
     }
 
-    synchronized boolean hasOutstanding(TournamentCatalogue catalogue) {
+    /** Clears announcements found in the saved catalogue and reports whether any are still missing. */
+    synchronized boolean reconcileCatalogue(TournamentCatalogue catalogue) {
         Set<String> stored = preferences.getStringSet(OUTSTANDING, Collections.emptySet());
         if (catalogue == null || stored.isEmpty()) return !stored.isEmpty();
 
