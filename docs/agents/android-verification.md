@@ -157,6 +157,8 @@ with a recently saved catalogue, force-stops the app, and starts a second
 instrumentation run using the launcher intent. Its
 `captures/light-alert-relaunch/` directory shows the saved singles list while
 the fixture response is held and the same list when the announced card arrives.
+The verifier validates each PNG in `checkpoints/light-alert-relaunch/` as the
+test reaches it.
 The background delivery and relaunch results are recorded separately in
 `result.properties`.
 

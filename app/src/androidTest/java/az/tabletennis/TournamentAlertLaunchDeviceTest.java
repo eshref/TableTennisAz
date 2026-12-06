@@ -139,7 +139,7 @@ public class TournamentAlertLaunchDeviceTest {
                 release.countDown();
             }
         } finally {
-            app.tournamentAlerts().disable();
+            app.tournamentAlerts().clearEligibility();
             app.fixtureClient = null;
         }
     }
