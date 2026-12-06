@@ -211,7 +211,6 @@ public class HeadToHeadDeviceTest {
                 checkPairOrder(ALIKHAN_KHAYAL, ZAUR_KHAYAL);
                 if (exerciseRetry) onView(withText(KHAYAL_FIRDOVSI)).check(matches(isDisplayed()));
                 awaitView(portraitBeside(withText(ALIKHAN_KHAYAL), pairImages(true, true)));
-                // Capture the visible pair picker before selecting an opponent.
                 ScreenshotCheckpoint.captureDisplay(captureFile("head-to-head-doubles-suggestions"));
 
                 // act
