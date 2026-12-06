@@ -49,9 +49,9 @@ public class RankingsApplication extends Application {
         return tournamentCatalogues;
     }
 
-    void refreshTournamentCatalogueAfterAlert(long id) {
+    void refreshTournamentCatalogueAfterAlert(TournamentAlertHistory.Delivery delivery) {
         main.post(() -> {
-            if (!startedActivities.isEmpty()) tournamentCatalogues().refreshOnAlert(id);
+            if (!startedActivities.isEmpty()) tournamentCatalogues().refreshOnAlert(delivery);
         });
     }
 

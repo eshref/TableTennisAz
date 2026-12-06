@@ -142,10 +142,12 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
             assertThat(visibleText()).contains(OLDER_DOUBLES, OFFLINE_SAVED).doesNotContain(DOUBLES);
             assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
 
-            // act
-            back();
+            // arrange
             FixtureApplication.online = true;
             publishCatalogue("\"907\":100,\"905\":200", saved, tournament(905, DOUBLES, "doubles"));
+
+            // act
+            back();
             openTournamentList("Qoşa turnirlər");
 
             // assert
@@ -195,10 +197,13 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         var release = new CountDownLatch(1);
 
         try {
-            // act
             service.get().onMessageReceived(alert(901, NEWER));
             shadowOf(Looper.getMainLooper()).idle();
+
+            // arrange
             FixtureApplication.online = true;
+
+            // act
             openSingles();
 
             // assert
@@ -216,12 +221,14 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
             awaitText(failure);
             layoutTournamentList();
             assertThat(visibleText()).contains(OLDER).doesNotContain(NEWER);
+
+            // arrange
+            publishCatalogue("\"900\":100,\"901\":200", saved, tournament(901, NEWER, "singles"));
+            responses.put(CATALOGUE, () -> afterRelease(release, new MockResponse().setBody(website.get(CATALOGUE))));
 
             // act
             back();
             screen.pause().stop();
-            publishCatalogue("\"900\":100,\"901\":200", saved, tournament(901, NEWER, "singles"));
-            responses.put(CATALOGUE, () -> afterRelease(release, new MockResponse().setBody(website.get(CATALOGUE))));
             screen.start().resume().visible();
 
             // assert
@@ -255,11 +262,14 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         String second = tournament(902, OTHER, "singles");
         String observations = "\"900\":100,\"901\":200,\"902\":200";
         givenRecentCatalogue(application, "\"900\":100", saved);
+        FixtureApplication.online = false;
         openScreen();
         openSingles();
         givenAlertSubscription(application);
         FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(1));
+        FixtureApplication.online = true;
         var service = Robolectric.buildService(TournamentMessagingService.class).create();
+        var main = shadowOf(Looper.getMainLooper());
         var release = new CountDownLatch(1);
         publishCatalogue(observations, saved, first);
         responses.put(CATALOGUE, () -> afterRelease(release, new MockResponse().setBody(website.get(CATALOGUE))));
@@ -267,35 +277,39 @@ public class TournamentsWorkflowTest extends ProductUiScenario {
         try {
             // act
             service.get().onMessageReceived(alert(901, NEWER));
-            shadowOf(Looper.getMainLooper()).idle();
+            main.idle();
 
             // assert
             assertCatalogueRequest();
+            layoutTournamentList();
+            assertThat(visibleText()).contains(OLDER).doesNotContain(NEWER, OTHER);
+
+            // arrange
+            // Let the response queue its UI update before the second alert queues its refresh callback.
+            main.idle();
+            release.countDown();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (main.isIdle() && System.nanoTime() < deadline) Thread.sleep(20);
+            if (main.isIdle()) throw new IllegalStateException("The catalogue did not queue a UI update");
 
             // act
             service.get().onMessageReceived(alert(902, OTHER));
-            shadowOf(Looper.getMainLooper()).idle();
-            layoutTournamentList();
+            main.idle();
 
             // assert
             var notifications = application.getSystemService(NotificationManager.class);
             assertThat(notifications.getActiveNotifications()).extracting(entry -> entry.getTag())
                     .containsExactlyInAnyOrder("901", "902");
-            assertThat(visibleText()).contains(OLDER).doesNotContain(NEWER, OTHER);
-            assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
-
-            // act
-            release.countDown();
-
-            // assert
             awaitText(NEWER);
             assertThat(visibleText()).contains(OLDER).doesNotContain(OTHER);
             assertThat(catalogueServer.takeRequest(400, TimeUnit.MILLISECONDS)).isNull();
 
-            // act
-            back();
+            // arrange
             publishCatalogue(observations, saved, first, second);
             responses.remove(CATALOGUE);
+
+            // act
+            back();
             openSingles();
 
             // assert
