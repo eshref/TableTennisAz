@@ -350,9 +350,14 @@ public final class SinglesSeasonDeviceTest {
         new RankingsStore(application).write(new RankingSnapshot(List.of(
                 new RankingSnapshot.Player(ILQAR_ID, ILQAR, 891),
                 new RankingSnapshot.Player(ETIBAR_ID, ETIBAR, 850)), application.clock().millis()));
-        var profile = new PlayerProfile(ILQAR_ID, ILQAR, 891, List.of(),
-                List.of("/matches/results/player/13"), null, "/uploads/players-13-small.png", 1);
-        new SavedDataStore<>(application, "profile-13", PlayerProfile.class)
+        saveProfile(application, ILQAR_ID, ILQAR, 891, 1);
+        saveProfile(application, ETIBAR_ID, ETIBAR, 850, 2);
+    }
+
+    private void saveProfile(RankingsApplication application, long id, String name, int points, int position) throws Exception {
+        var profile = new PlayerProfile(id, name, points, List.of(), List.of("/matches/results/player/" + id),
+                null, "/uploads/players-" + id + "-small.png", position);
+        new SavedDataStore<>(application, "profile-" + id, PlayerProfile.class)
                 .write(new SavedData<>(profile, application.clock().millis()));
     }
 
