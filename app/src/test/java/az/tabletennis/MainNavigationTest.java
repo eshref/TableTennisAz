@@ -160,7 +160,8 @@ public class MainNavigationTest extends DoublesUiScenario {
         // assert
         assertThat(visibleText()).contains("TableTennisAz")
                 .containsSequence("Azərbaycan stolüstü tennis", "Reytinq", "Şəxsi turnirlər",
-                        "Qoşa turnirlər", "Liqalar", "Duellər", "Üz-üzə", "Turnir bildirişləri", "Məxfilik siyasəti")
+                        "Qoşa turnirlər", "Liqalar", "Duellər", "Üz-üzə", "Mövsümüm",
+                        "Turnir bildirişləri", "Məxfilik siyasəti")
                 .doesNotContain("Nəticələr");
 
         // act
