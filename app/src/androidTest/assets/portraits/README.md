@@ -5,6 +5,7 @@ fixtures, never packaged in the production APK:
 - `maryam.png`: player 74, Məryəm İmanova — https://tabletennis.az/uploads/22ab681c-8a62-485d-ad69-cce9f927fce6-small.png
 - `elixan.png`: player 7, Əlixan Əlizadə — https://tabletennis.az/uploads/players-7.png
 - `xeyal.png`: player 70, Xəyal Həşimli — https://tabletennis.az/uploads/players-70.png
+- `rahim.png`: player 25, Rəhim Hüseynov — https://tabletennis.az/uploads/players-25.png (captured 2026-12-07)
 
 The latter two portraits are copied from the
 [approved issue #23 prototype](../../../../../docs/prototypes/android-final-ui-prototype.html)

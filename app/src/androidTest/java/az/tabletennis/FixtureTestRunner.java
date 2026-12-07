@@ -7,6 +7,7 @@ import android.webkit.WebResourceResponse;
 import androidx.test.runner.AndroidJUnitRunner;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.time.Clock;
 import java.util.function.Function;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
@@ -22,6 +23,7 @@ public final class FixtureTestRunner extends AndroidJUnitRunner {
 
     public static final class FixtureApplication extends RankingsApplication {
         volatile WebsiteClient fixtureClient;
+        volatile Clock fixtureClock;
         volatile TournamentAlerts.Topic fixtureAlertTopic;
         volatile Function<Uri, WebResourceResponse> fixtureLeagueMedia;
 
@@ -69,6 +71,10 @@ public final class FixtureTestRunner extends AndroidJUnitRunner {
         @Override protected boolean isOnline() {
             // The loopback website remains reachable with the emulator's radios disabled.
             return fixtureClient != null || super.isOnline();
+        }
+
+        @Override protected Clock clock() {
+            return fixtureClock == null ? super.clock() : fixtureClock;
         }
     }
 }

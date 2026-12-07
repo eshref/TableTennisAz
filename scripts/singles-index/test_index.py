@@ -4,17 +4,19 @@ import sys
 import tempfile
 import unittest
 from contextlib import contextmanager
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from shutil import copytree, rmtree
 from threading import Thread
 from urllib.parse import urlsplit
 from urllib.request import urlopen
+from zoneinfo import ZoneInfo
 
 
 GENERATOR = Path(__file__).with_name("generate.py")
 PAGES = GENERATOR.parent.parent / "tournament-catalogue/publish_pages.py"
-DAY = "12 Nov. 2026"
+DAY = f"12 Nov. {datetime.now(ZoneInfo('Asia/Baku')).year}"
 
 
 def results(*rows, pages=""):
@@ -234,7 +236,7 @@ class DailySinglesIndexTest(unittest.TestCase):
             event + "?page=2": results('<div class="team-match-box"><div class="child-matches-group">'
                                         + row(33, team=True, doubles=True) + row(34, team=True, doubles=True)
                                         + '</div></div>'),
-            history: results(row(31, doubles=True)),
+            history: results(row(31, doubles=True), row(33, doubles=True)),
             older_player: results(row(31, doubles=True), pages=pagination(older_player, 2)),
             older_player + "?page=2": results(row(35, doubles=True)),
             "/matches/results/player/20": results(),
@@ -246,6 +248,8 @@ class DailySinglesIndexTest(unittest.TestCase):
             "/matches/33": doubles(left, right),
             "/matches/34": doubles([(15, "Əşrəf Səfərov"), (130, "Tarixi tərəfdaş")], right),
             "/matches/35": doubles(left, right),
+            "/players/duos": ranking((2, 101)),
+            "/api/getDuoInfo?id=101": ranked_pair(101, *reversed(left)),
         }
 
         with tempfile.TemporaryDirectory() as temporary, website(pages) as source:
@@ -279,6 +283,45 @@ class DailySinglesIndexTest(unittest.TestCase):
                 [{"id": 15, "name": "Əşrəf Səfərov"}, {"id": 130, "name": "Tarixi tərəfdaş"}],
                 [{"id": 20, "name": "Etibar Yunusov"}, {"id": 21, "name": "Digər tərəfdaş"}],
             ])
+
+            # arrange
+            staged = Path(temporary) / "site"
+            staged.mkdir()
+            metadata = staged / "publication.json"
+            subprocess.run([sys.executable, str(GENERATOR), "--source", source, "--ranking-only",
+                            str(output / "ranking.json")], capture_output=True, text=True, check=True)
+            live = {"/tournaments-v1.json": json.dumps({"version": 1, "tournaments": []})}
+            for index in (singles, output):
+                for bucket in range(256):
+                    live[f"/{index.name}/{bucket}.json"] = json.dumps({
+                        "schema": 1, "bucket": bucket, "refreshedAt": "2000-01-01T00:00:00Z", "matches": [],
+                    })
+
+            # act
+            with website(live) as pages:
+                deployment = subprocess.run([sys.executable, str(PAGES), "stage", "--pages", pages,
+                                             "--output", str(staged), "--metadata", str(metadata), "--wait", "0",
+                                             "--indexes", temporary], capture_output=True, text=True)
+
+            # assert
+            self.assertEqual(deployment.returncode, 0, deployment.stderr)
+            season = staged / "singles-season-v1"
+            coverage = json.loads((season / "index.json").read_text())
+            self.assertEqual(coverage["players"], {})
+            self.assertEqual(coverage["doublesPlayers"], {"15": 4, "20": 4, "21": 4, "30": 3, "130": 1})
+            player = json.loads((season / "15.json").read_text())
+            self.assertEqual((player["playerId"], player["refreshedAt"], player["matches"]),
+                             (15, published["refreshedAt"], []))
+            self.assertEqual([(match["id"], [p["id"] for p in match["left"]],
+                               [p["id"] for p in match["right"]], match["score"])
+                              for match in player["doublesMatches"]],
+                             [(32, [20, 21], [30, 15], "3-1"), (33, [15, 30], [20, 21], "3-1"),
+                              (34, [15, 130], [20, 21], "3-1"), (35, [15, 30], [20, 21], "3-1")])
+            self.assertEqual([match["id"] for match in json.loads((season / "30.json").read_text())["doublesMatches"]],
+                             [32, 33, 35])
+            self.assertEqual([match["id"] for match in json.loads((season / "130.json").read_text())["doublesMatches"]],
+                             [34])
+            self.assertEqual(json.loads((staged / "doubles-index-v1/pairs.json").read_text())["rankedPositions"], [2])
 
     def test_pages_keeps_publishing_matches_during_doubles_ranking_outages_and_recovers(self):
         # arrange

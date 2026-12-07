@@ -22,7 +22,7 @@ its own evidence.
 | --- | --- | --- |
 | Singles and doubles match details | `match` | `MatchDeviceTest` |
 | Player profile and links to history and matches | `profile` | `ProfileDeviceTest` |
-| Mövsümüm profile selection and change, public-profile Mövsüm, singles results, and return from match details | `singles-season` | `SinglesSeasonDeviceTest` |
+| Mövsümüm profile selection and change, public-profile Mövsüm, singles and doubles records, partner results, and return from match details | `singles-season` | `SinglesSeasonDeviceTest` |
 | Dedicated singles rating history | `rating-history` | `RatingHistoryDeviceTest` |
 | Şəxsi turnirlər, Qoşa turnirlər, tournament results, tournament alerts, and Duellər | `results` | `ResultsDeviceTest` |
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
@@ -36,15 +36,17 @@ before a second instrumentation run reopens the saved comparisons through
 the search form. The evidence contains this second run under
 `captures/light-offline/`.
 
-The `singles-season` journey selects and changes a public profile through
-**Mövsümüm** in the menu using loopback HTTPS. It opens **Mövsüm** on a different
-profile and returns to the chosen recap through the menu. It opens a league
-result and checks the list's scroll position on return. The verifier disables
-networking and force-stops the app for a second instrumentation run. That run
-reopens **Mövsümüm** and checks the saved poster, results, and original
-verification date. The `android-api36-singles-season` artifact includes the
-menu, picker, recap, and result captures under `captures/light/` and the saved
-screens under `captures/light-offline/`.
+The `singles-season` journey loads İlqar Həsənov’s real portrait in the
+**Mövsümüm** profile picker, checks his singles record, and switches the shortcut
+to Elçin Mustafayev. It opens İlqar’s public-profile **Mövsüm** and returns to
+Elçin’s recap through the menu. Both recaps use a captured set of 2026 matches
+and portraits served over loopback HTTPS. Elçin’s doubles record includes
+matches against Əlixan Əlizadə and Xəyal Həşimli, with Erhan Əliyev or Rəhim
+Hüseynov as his partner. The journey checks the filter and scroll position
+after returning from match details. A second run after an offline process
+restart reopens both saved recaps and their original verification date. Find
+the picker, poster, and result captures in `android-api36-singles-season`
+under `captures/light/` and `captures/light-offline/`.
 
 On the run page, open **Run installed preflight and saved-fixture journey** for
 live progress. Download `android-api36-<journey>` from **Artifacts** on the same
