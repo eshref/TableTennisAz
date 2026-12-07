@@ -1,5 +1,6 @@
 """Stage a Pages publication against the current live site and verify it after deployment."""
 import argparse
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from hashlib import sha256
@@ -7,6 +8,7 @@ import json
 from pathlib import Path
 import sys
 from unicodedata import normalize
+from zoneinfo import ZoneInfo
 
 from generate import catalogue_tournaments, publish, reconcile_catalogue
 from publish_alerts import PUBLICATIONS, publication_history, read_deployment, read_live_file
@@ -16,6 +18,8 @@ CATALOGUE = "tournaments-v1.json"
 INDEXES = ("singles-index-v1", "doubles-index-v1")
 PAIR_DIRECTORY = "doubles-index-v1/pairs.json"
 DOUBLES_RANKING = "doubles-index-v1/ranking.json"
+SINGLES_SEASON = "singles-season-v1"
+SEASON_INDEX = f"{SINGLES_SEASON}/index.json"
 BUCKETS = 256
 AZERBAIJANI_LETTERS = {letter: position for position, letter in
                       enumerate("abcçdeəfgğhxıijkqlmnoöprsştuüvwyz", 128)}
@@ -44,6 +48,9 @@ def index_metadata(read):
     pairs_digest = json.loads(doubles_body).get("pairsSha256")
     if pairs_digest is not None:
         metadata["pairsSha256"] = pairs_digest
+    season_digest = json.loads(singles_body).get("seasonSha256")
+    if season_digest is not None:
+        metadata["seasonSha256"] = season_digest
     return metadata
 
 
@@ -120,6 +127,36 @@ def stage_pair_directory(output, indexes, ranking, rebuild_history):
     indexes["pairsSha256"] = digest
 
 
+def stage_singles_season(output, indexes):
+    refreshed = indexes["indexesRefreshedAt"]
+    year = datetime.fromisoformat(refreshed).astimezone(ZoneInfo("Asia/Baku")).year
+    players = defaultdict(dict)
+    for bucket in range(BUCKETS):
+        path = output / index_path(INDEXES[0], bucket)
+        for match in json.loads(path.read_bytes())["matches"]:
+            if match["duel"] or datetime.strptime(match["date"].replace(".", ""), "%d %b %Y").year != year:
+                continue
+            left, right = map(int, match["score"].split("-"))
+            if left == right:
+                continue
+            for side in ("left", "right"):
+                players[match[side]["id"]][match["id"]] = match
+
+    (output / SINGLES_SEASON).mkdir()
+    snapshot = {"schema": 1, "year": year, "refreshedAt": refreshed}
+    for player, matches in sorted(players.items()):
+        publish(output / SINGLES_SEASON / f"{player}.json",
+                {**snapshot, "playerId": player, "matches": sorted(matches.values(), key=lambda match: match["id"])})
+    coverage = output / SEASON_INDEX
+    publish(coverage, {**snapshot, "players": {player: len(matches) for player, matches in sorted(players.items())}})
+    digest = sha256(coverage.read_bytes()).hexdigest()
+    # Keep the season provenance discoverable with the live index, including after failed deploys.
+    shard_path = output / index_path(INDEXES[0], 0)
+    shard = json.loads(shard_path.read_bytes())
+    publish(shard_path, {**shard, "seasonSha256": digest})
+    indexes["seasonSha256"] = digest
+
+
 def stage(args):
     def live_file(path):
         return read_live_file(f"{args.pages}/{path}", args.wait)[0]
@@ -174,6 +211,7 @@ def stage(args):
         catalogue = {**previous, PUBLICATIONS: publication_history(previous, modified)}
 
     stage_indexes(args.output, source, indexes)
+    stage_singles_season(args.output, indexes)
     if ranking_updated or (source is not live_file and "pairsSha256" in indexes):
         rebuild_history = source is live_file or "pairsSha256" not in indexes
         stage_pair_directory(args.output, indexes, ranking, rebuild_history)
@@ -195,15 +233,19 @@ def verify(args):
     digest = metadata["catalogueSha256"]
     refreshed = metadata["indexesRefreshedAt"]
     read_deployment(f"{args.pages}/{CATALOGUE}", digest, args.wait)
-    for index in INDEXES:
+    for index, digest_key in zip(INDEXES, ("seasonSha256", "pairsSha256")):
         read_live_file(f"{args.pages}/{index_path(index, 0)}", args.wait,
-                       lambda body: index_refresh(body, 0) == refreshed and (index == INDEXES[0]
-                           or json.loads(body).get("pairsSha256") == metadata.get("pairsSha256")))
+                       lambda body: index_refresh(body, 0) == refreshed
+                       and json.loads(body).get(digest_key) == metadata.get(digest_key))
     if "pairsSha256" in metadata:
         pairs_digest = metadata["pairsSha256"]
         read_live_file(f"{args.pages}/{PAIR_DIRECTORY}", args.wait,
                        lambda body: sha256(body).hexdigest() == pairs_digest)
         print(f"Verified live doubles pair directory SHA-256 `{pairs_digest}`.")
+    if "seasonSha256" in metadata:
+        season_digest = metadata["seasonSha256"]
+        read_deployment(f"{args.pages}/{SEASON_INDEX}", season_digest, args.wait)
+        print(f"Verified live singles season coverage SHA-256 `{season_digest}` from `{refreshed}`.")
     print(f"Verified live catalogue SHA-256 `{digest}` and both Üz-üzə indexes from `{refreshed}`.")
 
 

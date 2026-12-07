@@ -22,6 +22,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     private SavedDataStore<T> store;
     private TextView status;
     private TextView updated;
+    private TextView detailHeadingView;
     private Button refresh;
     private MainScreenChrome chrome;
     private ScrollView scroll;
@@ -60,14 +61,14 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
             if (detailTitle() != 0) {
                 LinearLayout bar = new LinearLayout(this);
                 bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                Button back = button("‹", () -> finish());
+                Button back = button("‹", this::onDetailBack);
                 back.setContentDescription(getString(R.string.back));
                 back.setTextSize(28);
                 back.setPadding(0, 0, 0, 0);
                 bar.addView(back, new LinearLayout.LayoutParams(dp(48), -2));
-                TextView title = label(detailHeading(), 22);
-                if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
-                bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+                detailHeadingView = label(detailHeading(), 22);
+                if (android.os.Build.VERSION.SDK_INT >= 28) detailHeadingView.setAccessibilityHeading(true);
+                bar.addView(detailHeadingView, new LinearLayout.LayoutParams(0, -2, 1));
                 refresh = button("↻", this::refreshFromAction);
                 refresh.setContentDescription(getString(R.string.refresh));
                 refresh.setTextSize(24);
@@ -198,12 +199,20 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     protected MainScreenChrome.Destination mainDestination() { return null; }
     protected int detailTitle() { return 0; }
     protected String detailHeading() { return getString(detailTitle()); }
+    protected void onDetailBack() { finish(); }
+    protected final void updateDetailHeading() { detailHeadingView.setText(detailHeading()); }
     protected boolean usesScrollView() { return true; }
 
     protected interface Fetch<V> { V load() throws IOException; }
     protected interface FetchFromSaved<V> { V load(V previous) throws IOException; }
     protected abstract CompletableFuture<SavedData<T>> request(T previous, boolean more);
     protected abstract void render(T value);
+    protected void renderUnavailable() {}
+
+    protected String updatedLabel(long timestamp) {
+        DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.forLanguageTag("az-AZ"));
+        return getString(R.string.updated_at, format.format(new Date(timestamp)));
+    }
 
     protected final CompletableFuture<SavedData<T>> fetch(Fetch<T> request, boolean more) {
         long previousUpdate = saved == null ? 0 : dataUpdatedAt();
@@ -264,11 +273,9 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
         retry.setEnabled(application.isOnline());
         status.setVisibility(status.getText().length() == 0 ? View.GONE : View.VISIBLE);
         refresh.setEnabled(!loading && application.isOnline());
-        if (timestamp != 0) {
-            DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.forLanguageTag("az-AZ"));
-            updated.setText(getString(R.string.updated_at, format.format(new Date(timestamp))));
-        }
+        if (timestamp != 0) updated.setText(updatedLabel(timestamp));
         if (saved != null) render(saved.value);
+        else renderUnavailable();
         if (scroll != null && (chrome != null || detailTitle() != 0)) {
             int position = scrollPositions.getInt(selectionKey, 0);
             int version = selectionVersion;

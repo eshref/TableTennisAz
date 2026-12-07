@@ -22,6 +22,7 @@ its own evidence.
 | --- | --- | --- |
 | Singles and doubles match details | `match` | `MatchDeviceTest` |
 | Player profile and links to history and matches | `profile` | `ProfileDeviceTest` |
+| Mövsüm poster, singles results, and return from match details | `singles-season` | `SinglesSeasonDeviceTest` |
 | Dedicated singles rating history | `rating-history` | `RatingHistoryDeviceTest` |
 | Şəxsi turnirlər, Qoşa turnirlər, tournament results, tournament alerts, and Duellər | `results` | `ResultsDeviceTest` |
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
@@ -34,6 +35,15 @@ index in standard light. It then disables networking and force-stops the app
 before a second instrumentation run reopens the saved comparisons through
 the search form. The evidence contains this second run under
 `captures/light-offline/`.
+
+The `singles-season` journey opens **Mövsüm** from a public profile and loads its
+record over loopback HTTPS. It opens a league result in match details and
+checks the list's scroll position on return. The verifier disables networking
+and force-stops the app for a second instrumentation run. That run reopens
+the saved poster and result list with their original verification date.
+The `android-api36-singles-season` artifact includes the poster, results,
+details, and return captures under `captures/light/` and the saved screens
+under `captures/light-offline/`.
 
 On the run page, open **Run installed preflight and saved-fixture journey** for
 live progress. Download `android-api36-<journey>` from **Artifacts** on the same
@@ -231,10 +241,11 @@ check with downloadable partial evidence. [Protect main ruleset](https://github.
 After the workflow is merged to `main`, dispatch **Publish Android release**
 from `main`. Leave **verify_only** enabled for a verification run. The
 protected `android-release` environment provides the production-signed
-candidate. Eight parallel jobs each download the
-same APK, check its SHA-256, and install it on a KVM-accelerated API 36 emulator.
-Each job runs preflight and one saved-fixture journey from the table above
-through all four configurations, with the same fixture and restart behavior.
+candidate. Eight parallel jobs each download the same APK, check its SHA-256,
+and install it on a KVM-accelerated API 36 emulator. Each job runs preflight
+and one journey in the signed release matrix through all four configurations,
+with the same fixture and restart behavior. The singles season runs in the
+Android pull request workflow.
 The instrumentation APK is built against the release variant with the debug
 signer. The disposable userdebug emulator allows root to start instrumentation
 with that signer. A verify-only run can use the latest published version number

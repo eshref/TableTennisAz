@@ -104,7 +104,7 @@ public final class HeadToHeadActivity extends Activity {
         super.onCreate(state);
         application = (RankingsApplication) getApplication();
         source = new HeadToHeadSearch(application.websiteClient());
-        WebsiteClient indexClient = application.headToHeadIndexClient();
+        WebsiteClient indexClient = application.verifiedMatchesClient();
         index = new HeadToHeadIndex(indexClient);
         pairDirectory = new HeadToHeadPairDirectory(indexClient);
         archive = new HeadToHeadArchive(application);
