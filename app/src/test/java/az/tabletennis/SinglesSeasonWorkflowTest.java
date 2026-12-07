@@ -1,5 +1,13 @@
 package az.tabletennis;
 
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_DOUBLES;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_DOUBLES_DUEL;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_DUELS;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_ID;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_RECAP;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_SINGLES;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_SINGLES_DUEL;
 import static az.tabletennis.SinglesSeasonFixtures.HISTORICAL_PARTNER_ROW;
 import static az.tabletennis.SinglesSeasonFixtures.LEAGUE;
 import static az.tabletennis.SinglesSeasonFixtures.OTHER_PARTNER_ROW;
@@ -28,6 +36,93 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
     private static final String RESULT = "01 Jan. 2027 · Liqa rəqibi — " + PLAYER + " · 3-2 · Komanda Liqası · Tək · Turnir";
     private static final String DOUBLES_LEAGUE = "02 Jan. 2027 · Liqa rəqibi / Rəqib tərəfdaşı — "
             + PARTNER + " / " + PLAYER + " · 3-2 · Komanda Liqası · Qoşalar · Turnir";
+
+    @Test public void opensBothDuelFormatsSeparatelyFromCompetitionResultsAndReopensThemOffline() throws Exception {
+        // arrange
+        FixtureApplication.time = SeasonProductionFixtures.CLOCK;
+        SeasonProductionFixtures.publish(website);
+        openScreen();
+
+        // act
+        openSeason(ETIBAR_ID, ETIBAR);
+
+        // assert
+        awaitText(SeasonProductionFixtures.VERIFIED_DATE);
+        assertThat(visibleText()).contains(ETIBAR_SINGLES, ETIBAR_DOUBLES, "Duellər", "1–1");
+
+        // act
+        clickText(ETIBAR_DUELS);
+
+        // assert
+        assertThat(visibleText()).contains(ETIBAR + " · 2026 mövsümü");
+        assertThat(visibleText()).filteredOn(label -> label.contains(" · Duello · "))
+                .containsExactly(ETIBAR_SINGLES_DUEL, ETIBAR_DOUBLES_DUEL);
+        assertThat(visibleText()).noneMatch(label -> label.contains(" · Turnir"));
+
+        // act
+        clickText(ETIBAR_DOUBLES_DUEL);
+        followNavigation();
+
+        // assert
+        awaitText("Duello");
+        assertThat(text(R.id.match_score_left)).isEqualTo("3");
+        assertThat(text(R.id.match_score_right)).isEqualTo("1");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains(ETIBAR + " · 2026 mövsümü", ETIBAR_SINGLES_DUEL, ETIBAR_DOUBLES_DUEL);
+
+        // arrange
+        var legacyIndex = new JSONObject(website.get(SinglesSeasonFixtures.INDEX));
+        legacyIndex.remove("duelPlayers");
+        var legacyRecap = new JSONObject(website.get(ETIBAR_RECAP));
+        legacyRecap.remove("duelMatches");
+        website.put(SinglesSeasonFixtures.INDEX, legacyIndex.toString());
+        website.put(ETIBAR_RECAP, legacyRecap.toString());
+
+        // act
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText(activity().getString(R.string.data_saved_failure));
+        assertThat(visibleText()).contains(ETIBAR_SINGLES_DUEL, ETIBAR_DOUBLES_DUEL);
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        restart();
+        openSeason(ETIBAR_ID, ETIBAR);
+        clickText(ETIBAR_DUELS);
+
+        // assert
+        assertThat(visibleText()).contains(SeasonProductionFixtures.VERIFIED_DATE, activity().getString(R.string.offline_saved),
+                ETIBAR_SINGLES_DUEL, ETIBAR_DOUBLES_DUEL);
+    }
+
+    @Test public void showsDuelActivityForAPlayerWithoutCompetitionResults() throws Exception {
+        // arrange
+        FixtureApplication.time = SeasonProductionFixtures.CLOCK;
+        SeasonProductionFixtures.publish(website);
+        var coverage = new JSONObject(website.get(SinglesSeasonFixtures.INDEX));
+        coverage.getJSONObject("players").remove("20");
+        coverage.getJSONObject("doublesPlayers").remove("20");
+        website.put(SinglesSeasonFixtures.INDEX, coverage.toString());
+        var recap = new JSONObject(website.get(ETIBAR_RECAP)).put("matches", new JSONArray());
+        recap.remove("doublesMatches");
+        website.put(ETIBAR_RECAP, recap.toString());
+        openScreen();
+
+        // act
+        openSeason(ETIBAR_ID, ETIBAR);
+
+        // assert
+        awaitText(SeasonProductionFixtures.VERIFIED_DATE);
+        assertThat(visibleText()).contains("Şəxsi\n0–0", "Qoşa\n0–0", "Duellər", "1–1")
+                .doesNotContain(activity().getString(R.string.season_all_empty));
+    }
 
     @Test public void opensThePublishedDoublesRecordAndFiltersBothProductionPartnerships() throws Exception {
         // arrange

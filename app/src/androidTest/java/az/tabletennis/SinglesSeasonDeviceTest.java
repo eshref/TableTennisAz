@@ -20,6 +20,13 @@ import static az.tabletennis.SeasonProductionFixtures.ELCIN;
 import static az.tabletennis.SeasonProductionFixtures.ELCIN_RECORD;
 import static az.tabletennis.SeasonProductionFixtures.ERHAN_RESULT;
 import static az.tabletennis.SeasonProductionFixtures.ERHAN_ROW;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_DOUBLES;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_DOUBLES_DUEL;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_DUELS;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_ID;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_SINGLES;
+import static az.tabletennis.SeasonProductionFixtures.ETIBAR_SINGLES_DUEL;
 import static az.tabletennis.SeasonProductionFixtures.ILQAR;
 import static az.tabletennis.SeasonProductionFixtures.ILQAR_ID;
 import static az.tabletennis.SeasonProductionFixtures.ILQAR_RECORD;
@@ -221,6 +228,46 @@ public final class SinglesSeasonDeviceTest {
 
                 // assert
                 onView(withId(R.id.search)).check(matches(withText(ILQAR)));
+
+                // act
+                openEtibarProfileSeason();
+
+                // assert
+                awaitView(withText(VERIFIED_DATE));
+                awaitView(allOf(loadedPortrait(), isDescendantOfA(withId(R.id.season_poster))));
+                onView(withId(R.id.season_record)).check(matches(withText(ETIBAR_SINGLES)));
+                onView(withId(R.id.season_doubles_record)).check(matches(withText(ETIBAR_DOUBLES)));
+                onView(withContentDescription(ETIBAR_DUELS)).perform(scrollTo()).check(matches(isDisplayed()));
+                capture("season-duels-record");
+
+                // act
+                onView(withContentDescription(ETIBAR_DUELS)).perform(click());
+
+                // assert
+                onView(withText(R.string.season_duel_results)).check(matches(isDisplayed()));
+                onView(withText(ETIBAR + " · 2026 mövsümü")).check(matches(isDisplayed()));
+                onView(withContentDescription(ETIBAR_SINGLES_DUEL)).check(matches(isDisplayed()));
+                onView(withContentDescription(ETIBAR_DOUBLES_DUEL)).check(matches(isDisplayed()));
+                onView(withText("League 2026")).check(doesNotExist());
+                capture("season-duel-results");
+
+                // act
+                onView(dateInResult("02 Dec. 2026", ETIBAR_DOUBLES_DUEL)).perform(scrollTo(), click());
+
+                // assert
+                awaitView(withId(R.id.match_score_right));
+                onView(withId(R.id.match_score_left)).check(matches(withText("3")));
+                onView(withId(R.id.match_score_right)).check(matches(withText("1")));
+                onView(withText("Duello")).check(matches(isDisplayed()));
+                capture("season-duel-match");
+
+                // act
+                pressBack();
+
+                // assert
+                onView(withText(R.string.season_duel_results)).check(matches(isDisplayed()));
+                onView(withContentDescription(ETIBAR_DOUBLES_DUEL)).check(matches(isDisplayed()));
+                capture("season-duel-return");
             }
         } finally {
             application.fixtureClient = null;
@@ -279,6 +326,20 @@ public final class SinglesSeasonDeviceTest {
             onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
             onView(singles).check(matches(isDisplayed()));
             capture("season-offline-results");
+
+            // act
+            pressBack();
+            pressBack();
+            pressBack();
+            openEtibarProfileSeason();
+            onView(withContentDescription(ETIBAR_DUELS)).perform(scrollTo(), click());
+
+            // assert
+            onView(withText(VERIFIED_DATE)).check(matches(isDisplayed()));
+            onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
+            onView(withContentDescription(ETIBAR_SINGLES_DUEL)).check(matches(isDisplayed()));
+            onView(withContentDescription(ETIBAR_DOUBLES_DUEL)).check(matches(isDisplayed()));
+            capture("season-offline-duels");
         } finally {
             application.fixtureClock = null;
         }
@@ -287,7 +348,8 @@ public final class SinglesSeasonDeviceTest {
     private void givenPublicProfiles(RankingsApplication application) throws Exception {
         application.deleteSharedPreferences("my-season-profile");
         new RankingsStore(application).write(new RankingSnapshot(List.of(
-                new RankingSnapshot.Player(ILQAR_ID, ILQAR, 891)), application.clock().millis()));
+                new RankingSnapshot.Player(ILQAR_ID, ILQAR, 891),
+                new RankingSnapshot.Player(ETIBAR_ID, ETIBAR, 850)), application.clock().millis()));
         var profile = new PlayerProfile(ILQAR_ID, ILQAR, 891, List.of(),
                 List.of("/matches/results/player/13"), null, "/uploads/players-13-small.png", 1);
         new SavedDataStore<>(application, "profile-13", PlayerProfile.class)
@@ -324,8 +386,16 @@ public final class SinglesSeasonDeviceTest {
     }
 
     private void openIlqarProfileSeason() {
-        onView(withId(R.id.search)).perform(replaceText(ILQAR), closeSoftKeyboard());
-        onData(equalTo("1. " + ILQAR + " — 891 xal")).inAdapterView(withId(android.R.id.list)).perform(click());
+        openProfileSeason(ILQAR, "1. " + ILQAR + " — 891 xal");
+    }
+
+    private void openEtibarProfileSeason() {
+        openProfileSeason(ETIBAR, "2. " + ETIBAR + " — 850 xal");
+    }
+
+    private void openProfileSeason(String player, String rankingRow) {
+        onView(withId(R.id.search)).perform(replaceText(player), closeSoftKeyboard());
+        onData(equalTo(rankingRow)).inAdapterView(withId(android.R.id.list)).perform(click());
         awaitView(withId(R.id.profile_season_action));
         onView(withId(R.id.profile_season_action)).perform(scrollTo(), click());
     }

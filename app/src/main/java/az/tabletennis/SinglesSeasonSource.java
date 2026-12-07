@@ -30,7 +30,7 @@ final class SinglesSeasonSource {
     }
 
     record Recap(Instant refreshedAt, int wins, ArrayList<MatchSummary> matches,
-                 ArrayList<DoublesResult> doubles) implements Serializable {
+                 ArrayList<DoublesResult> doubles, ArrayList<MatchSummary> duels, int duelWins) implements Serializable {
         private static final long serialVersionUID = 1L;
 
         int losses() { return matches.size() - wins; }
@@ -67,38 +67,57 @@ final class SinglesSeasonSource {
             int singlesCount = count(index.getJSONObject("players"), playerId);
             boolean coversDoubles = index.has("doublesPlayers");
             int doublesCount = coversDoubles ? count(index.getJSONObject("doublesPlayers"), playerId) : 0;
+            boolean coversDuels = index.has("duelPlayers");
+            int duelCount = coversDuels ? count(index.getJSONObject("duelPlayers"), playerId) : 0;
             ArrayList<MatchSummary> matches = new ArrayList<>();
-            // Older publications and saved recaps have no verified doubles coverage.
+            // Null coverage distinguishes older publications and saved recaps from verified zero results.
             ArrayList<DoublesResult> doubles = coversDoubles ? new ArrayList<>() : null;
-            if (singlesCount == 0 && doublesCount == 0) return new Recap(refreshedAt, 0, matches, doubles);
+            ArrayList<MatchSummary> duels = coversDuels ? new ArrayList<>() : null;
+            if (singlesCount == 0 && doublesCount == 0 && duelCount == 0)
+                return new Recap(refreshedAt, 0, matches, doubles, duels, 0);
 
             JSONObject document = new JSONObject(client.get(DIRECTORY + playerId + ".json"));
             JSONArray rows = document.getJSONArray("matches");
-            JSONArray doublesRows = document.has("doublesMatches")
-                    ? document.getJSONArray("doublesMatches") : new JSONArray();
+            JSONArray doublesRows = optionalRows(document, "doublesMatches");
+            JSONArray duelRows = optionalRows(document, "duelMatches");
             if (!refreshedAt.equals(refreshDate(document, year)) || document.getLong("playerId") != playerId
-                    || rows.length() != singlesCount || doublesRows.length() != doublesCount)
+                    || rows.length() != singlesCount || doublesRows.length() != doublesCount || duelRows.length() != duelCount)
                 throw new IOException("Unexpected season record");
             Set<Long> ids = new HashSet<>();
             int wins = 0;
             for (int i = 0; i < rows.length(); i++) {
-                Result result = readResult(rows.getJSONObject(i), playerId, year, false, ids);
+                Result result = readResult(rows.getJSONObject(i), playerId, year, false, false, ids);
                 if (result.won()) wins++;
                 matches.add(result.match());
             }
             matches.sort(NEWEST_FIRST);
             if (doubles != null) {
                 for (int i = 0; i < doublesRows.length(); i++) {
-                    Result result = readResult(doublesRows.getJSONObject(i), playerId, year, true, ids);
+                    Result result = readResult(doublesRows.getJSONObject(i), playerId, year, true, false, ids);
                     doubles.add(new DoublesResult(result.partner().id(), result.partner().name(),
                             result.won(), result.match()));
                 }
                 doubles.sort(Comparator.comparing(DoublesResult::match, NEWEST_FIRST));
             }
-            return new Recap(refreshedAt, wins, matches, doubles);
+            int duelWins = 0;
+            if (duels != null) {
+                for (int i = 0; i < duelRows.length(); i++) {
+                    JSONObject row = duelRows.getJSONObject(i);
+                    boolean isDoubles = row.optJSONArray("left") != null;
+                    Result result = readResult(row, playerId, year, isDoubles, true, ids);
+                    if (result.won()) duelWins++;
+                    duels.add(result.match());
+                }
+                duels.sort(NEWEST_FIRST);
+            }
+            return new Recap(refreshedAt, wins, matches, doubles, duels, duelWins);
         } catch (JSONException | DateTimeParseException invalid) {
             throw new IOException("Unusable season publication", invalid);
         }
+    }
+
+    private JSONArray optionalRows(JSONObject document, String key) throws JSONException {
+        return document.has(key) ? document.getJSONArray(key) : new JSONArray();
     }
 
     private int count(JSONObject coverage, long playerId) throws JSONException, IOException {
@@ -110,7 +129,7 @@ final class SinglesSeasonSource {
         return coverage.optInt(Long.toString(playerId));
     }
 
-    private Result readResult(JSONObject row, long playerId, int year, boolean doubles, Set<Long> ids)
+    private Result readResult(JSONObject row, long playerId, int year, boolean doubles, boolean duel, Set<Long> ids)
             throws JSONException, IOException {
         long id = row.getLong("id");
         Set<Long> participants = new HashSet<>();
@@ -120,8 +139,8 @@ final class SinglesSeasonSource {
         String date = row.getString("date"), score = row.getString("score"), event = row.getString("event");
         long eventId = row.getLong("eventId");
         if (id <= 0 || !ids.add(id) || !participants.contains(playerId)
-                || row.getBoolean("duel") || eventId < 0 || event.trim().isEmpty()
-                || MatchSummary.isDuelEventName(event) || MatchSummary.sourceDay(date).getYear() != year
+                || row.getBoolean("duel") != duel || eventId < 0 || event.trim().isEmpty()
+                || (!duel && MatchSummary.isDuelEventName(event)) || MatchSummary.sourceDay(date).getYear() != year
                 || !score.matches("[0-9]+-[0-9]+"))
             throw new IOException("Invalid season match");
         HeadToHeadSearch.Winner winner = HeadToHeadSearch.winner(score, onLeft);
@@ -130,7 +149,7 @@ final class SinglesSeasonSource {
         HeadToHeadSearch.Player partner = doubles ? ownSide.get(ownSide.get(0).id() == playerId ? 1 : 0) : null;
         var match = new MatchSummary(id, left.stream().map(HeadToHeadSearch.Player::name).collect(Collectors.toList()),
                 right.stream().map(HeadToHeadSearch.Player::name).collect(Collectors.toList()), date, score, eventId, event,
-                false, false, TournamentStage.fromSource(row.optString("stage")));
+                duel, false, TournamentStage.fromSource(row.optString("stage")));
         return new Result(match, winner == HeadToHeadSearch.Winner.FIRST, partner);
     }
 

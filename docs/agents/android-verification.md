@@ -22,7 +22,7 @@ its own evidence.
 | --- | --- | --- |
 | Singles and doubles match details | `match` | `MatchDeviceTest` |
 | Player profile and links to history and matches | `profile` | `ProfileDeviceTest` |
-| Mövsümüm profile selection and change, public-profile Mövsüm, singles and doubles records, partner results, and return from match details | `singles-season` | `SinglesSeasonDeviceTest` |
+| Mövsümüm profile selection and change, public-profile Mövsüm, singles and doubles records, partner results, duels, and return from match details | `singles-season` | `SinglesSeasonDeviceTest` |
 | Dedicated singles rating history | `rating-history` | `RatingHistoryDeviceTest` |
 | Şəxsi turnirlər, Qoşa turnirlər, tournament results, tournament alerts, and Duellər | `results` | `ResultsDeviceTest` |
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
@@ -44,9 +44,12 @@ and portraits served over loopback HTTPS. Elçin’s doubles record includes
 matches against Əlixan Əlizadə and Xəyal Həşimli, with Erhan Əliyev or Rəhim
 Hüseynov as his partner. The journey checks the filter and scroll position
 after returning from match details. A second run after an offline process
-restart reopens both saved recaps and their original verification date. Find
-the picker, poster, and result captures in `android-api36-singles-season`
-under `captures/light/` and `captures/light-offline/`.
+restart reopens the saved recaps and their original verification date. The
+journey opens Etibar Yunusov’s **Duellər** from his public-profile recap, checks
+both formats, opens doubles match details, returns to the list, and reopens it
+offline. Find `season-duels-record`, `season-duel-results`, `season-duel-match`,
+and `season-duel-return` in `android-api36-singles-season` under `captures/light/`.
+The `season-offline-duels` capture is under `captures/light-offline/`.
 
 On the run page, open **Run installed preflight and saved-fixture journey** for
 live progress. Download `android-api36-<journey>` from **Artifacts** on the same
