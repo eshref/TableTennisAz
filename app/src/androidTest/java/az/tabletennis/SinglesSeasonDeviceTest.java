@@ -324,7 +324,7 @@ public final class SinglesSeasonDeviceTest {
     private Matcher<View> doublesLeaguePlayer(int year) {
         String left = "Liqa rəqibi / Rəqib tərəfdaşı";
         String right = PARTNER + " / " + PLAYER;
-        String match = "02 Jan. " + year + " · " + left + " — " + right + " · 3-2 · " + LEAGUE + " · Qoşa · Turnir";
+        String match = "02 Jan. " + year + " · " + left + " — " + right + " · 3-2 · " + LEAGUE + " · Qoşalar · Turnir";
         return allOf(withText(left.replace(" / ", "\n")), isDescendantOfA(withContentDescription(match)));
     }
 

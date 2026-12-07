@@ -27,7 +27,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
     private static final String VERIFIED = "Mənbənin yenilənmə tarixi: 01.01.2027";
     private static final String RESULT = "01 Jan. 2027 · Liqa rəqibi — " + PLAYER + " · 3-2 · Komanda Liqası · Tək · Turnir";
     private static final String DOUBLES_LEAGUE = "02 Jan. 2027 · Liqa rəqibi / Rəqib tərəfdaşı — "
-            + PARTNER + " / " + PLAYER + " · 3-2 · Komanda Liqası · Qoşa · Turnir";
+            + PARTNER + " / " + PLAYER + " · 3-2 · Komanda Liqası · Qoşalar · Turnir";
 
     @Test public void opensTheFullDoublesRecordAndEachDistinctPartnershipFromTheSavedRecap() throws Exception {
         // arrange
@@ -45,7 +45,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         clickText("Qoşa\n10–2");
 
         // assert
-        assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşa · Turnir")).hasSize(12);
+        assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşalar · Turnir")).hasSize(12);
         assertThat(visibleText()).contains(DOUBLES_LEAGUE).anyMatch(text -> text.contains(SECOND_PAIR_EVENT));
 
         // act
@@ -53,7 +53,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         clickText(HISTORICAL_PARTNER_ROW);
 
         // assert
-        assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşa · Turnir")).hasSize(6);
+        assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşalar · Turnir")).hasSize(6);
         assertThat(visibleText()).contains(DOUBLES_LEAGUE).noneMatch(text -> text.contains(SECOND_PAIR_EVENT));
 
         // act
@@ -85,7 +85,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
         // assert
         assertThat(visibleText()).contains(VERIFIED, activity().getString(R.string.offline_saved));
-        assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşa · Turnir"))
+        assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşalar · Turnir"))
                 .hasSize(6).anyMatch(text -> text.contains(SECOND_PAIR_EVENT)).doesNotContain(DOUBLES_LEAGUE);
     }
 
