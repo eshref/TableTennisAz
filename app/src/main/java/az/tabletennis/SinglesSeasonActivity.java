@@ -39,16 +39,18 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
                 .putExtra("playerName", profile.name).putExtra("photoUrl", profile.photoUrl);
     }
 
-    @Override protected int detailTitle() { return R.string.season; }
+    @Override protected int detailTitle() {
+        return showingResults ? R.string.season_singles_results : R.string.season;
+    }
 
     @Override public void onCreate(Bundle state) {
+        showingResults = state != null && state.getBoolean("showingResults");
         super.onCreate(state);
         playerId = getIntent().getLongExtra("playerId", 0);
         playerName = getIntent().getStringExtra("playerName");
         photoUrl = getIntent().getStringExtra("photoUrl");
         if (playerId <= 0 || playerName == null) { finish(); return; }
         year = state == null ? Year.now(application.clock().withZone(SinglesSeasonSource.BAKU)).getValue() : state.getInt("year");
-        showingResults = state != null && state.getBoolean("showingResults");
         updateResultsBack();
         int side = Math.max(0, (getResources().getDisplayMetrics().widthPixels - dp(32) - dp(640)) / 2);
         content.setPadding(side, 0, side, 0);
@@ -88,9 +90,6 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     @Override protected void render(SinglesSeasonSource.Recap recap) {
         if (showingResults) {
-            TextView title = label(getString(R.string.season_singles_results), 20);
-            ViewCompat.setAccessibilityHeading(title, true);
-            content.addView(title);
             content.addView(label(playerName + " · " + getString(R.string.season_year, year), 14));
             for (MatchSummary match : recap.matches()) {
                 content.addView(new MatchCard(this, match, () -> startActivity(new Intent(this, MatchActivity.class)
@@ -113,6 +112,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     private void switchView(boolean results) {
         showingResults = results;
+        updateDetailHeading();
         updateResultsBack();
         resetScroll();
         showSaved();

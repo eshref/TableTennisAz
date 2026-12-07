@@ -65,7 +65,7 @@ public final class SinglesSeasonDeviceTest {
                 // act
                 onView(withId(R.id.season_record)).perform(scrollTo(), click());
                 Matcher<View> leaguePlayer = leaguePlayer(year);
-                onView(leaguePlayer).perform(scrollTo());
+                revealLeagueResult(year);
                 int position = scrollPosition();
 
                 // assert
@@ -121,7 +121,7 @@ public final class SinglesSeasonDeviceTest {
 
             // act
             onView(withId(R.id.season_record)).perform(scrollTo(), click());
-            onView(leaguePlayer(year)).perform(scrollTo());
+            revealLeagueResult(year);
 
             // assert
             onView(withText(verificationDate(year))).check(matches(isDisplayed()));
@@ -166,8 +166,17 @@ public final class SinglesSeasonDeviceTest {
     }
 
     private Matcher<View> leaguePlayer(int year) {
+        return allOf(withText("Liqa rəqibi"), isDescendantOfA(leagueResult(year)));
+    }
+
+    private Matcher<View> leagueResult(int year) {
         String match = "01 Jan. " + year + " · Liqa rəqibi — " + PLAYER + " · 3-2 · " + LEAGUE + " · Tək · Turnir";
-        return allOf(withText("Liqa rəqibi"), isDescendantOfA(withContentDescription(match)));
+        return withContentDescription(match);
+    }
+
+    private void revealLeagueResult(int year) {
+        boolean fullCardFits = context().getResources().getConfiguration().screenHeightDp >= 600;
+        onView(fullCardFits ? leagueResult(year) : leaguePlayer(year)).perform(scrollTo());
     }
 
     private String verificationDate(int year) { return "Mənbənin yenilənmə tarixi: 18.01." + year; }

@@ -22,6 +22,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     private SavedDataStore<T> store;
     private TextView status;
     private TextView updated;
+    private TextView detailHeadingView;
     private Button refresh;
     private MainScreenChrome chrome;
     private ScrollView scroll;
@@ -65,9 +66,9 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
                 back.setTextSize(28);
                 back.setPadding(0, 0, 0, 0);
                 bar.addView(back, new LinearLayout.LayoutParams(dp(48), -2));
-                TextView title = label(detailHeading(), 22);
-                if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
-                bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+                detailHeadingView = label(detailHeading(), 22);
+                if (android.os.Build.VERSION.SDK_INT >= 28) detailHeadingView.setAccessibilityHeading(true);
+                bar.addView(detailHeadingView, new LinearLayout.LayoutParams(0, -2, 1));
                 refresh = button("↻", this::refreshFromAction);
                 refresh.setContentDescription(getString(R.string.refresh));
                 refresh.setTextSize(24);
@@ -199,6 +200,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     protected int detailTitle() { return 0; }
     protected String detailHeading() { return getString(detailTitle()); }
     protected void onDetailBack() { finish(); }
+    protected final void updateDetailHeading() { detailHeadingView.setText(detailHeading()); }
     protected boolean usesScrollView() { return true; }
 
     protected interface Fetch<V> { V load() throws IOException; }
