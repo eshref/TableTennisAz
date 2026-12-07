@@ -230,9 +230,9 @@ class DailySinglesIndexTest(unittest.TestCase):
             "/players?level=pro": directory,
             "/matches/results": f'<main id="center"><div class="tournament-list">'
                                 f'<a href="{event}"><span class="tournament-title">Liqa</span></a></div></main>',
-            duels: results(row(11), pages=pagination(duels, 2)),
+            duels: results(row(11), row(12), row(13), pages=pagination(duels, 2)),
             duels + "?page=2": results(row(31, doubles=True)),
-            event: results(row(32, doubles=True), pages=pagination(event, 2)),
+            event: results(row(14), row(32, doubles=True), pages=pagination(event, 2)),
             event + "?page=2": results('<div class="team-match-box"><div class="child-matches-group">'
                                         + row(33, team=True, doubles=True) + row(34, team=True, doubles=True)
                                         + '</div></div>'),
@@ -242,7 +242,12 @@ class DailySinglesIndexTest(unittest.TestCase):
             "/matches/results/player/20": results(),
             "/matches/results/player/21": results(),
             "/matches/results/player/130": results(),
-            "/matches/11": details(event="Duello"),
+            "/matches/11": details(score=(1, 4), event="Duello"),
+            "/matches/12": details(event="Duello").replace(DAY, f"31 Dec. {int(DAY[-4:]) - 1}"),
+            "/matches/13": details(left=115, right=121, score=(4, 2), event="Duello"),
+            "/matches/14": details(),
+            "/matches/results/player/115": results(),
+            "/matches/results/player/121": results(),
             "/matches/31": doubles(left, right, "Duello"),
             "/matches/32": doubles(right, left[::-1]),
             "/matches/33": doubles(left, right),
@@ -274,7 +279,7 @@ class DailySinglesIndexTest(unittest.TestCase):
             self.assertEqual(json.loads((output / "0.json").read_text())["matches"], [])
             self.assertEqual(len(list(output.glob('[0-9]*.json'))), 256)
             singles_shard = json.loads((singles / "15.json").read_text())
-            self.assertEqual([match["id"] for match in singles_shard["matches"]], [11])
+            self.assertEqual([match["id"] for match in singles_shard["matches"]], [11, 12, 14])
             self.assertEqual(singles_shard["refreshedAt"], published["refreshedAt"])
             directory = json.loads((output / "pairs.json").read_text())
             self.assertEqual((directory["schema"], directory["refreshedAt"]), (1, published["refreshedAt"]))
@@ -307,11 +312,23 @@ class DailySinglesIndexTest(unittest.TestCase):
             self.assertEqual(deployment.returncode, 0, deployment.stderr)
             season = staged / "singles-season-v1"
             coverage = json.loads((season / "index.json").read_text())
-            self.assertEqual(coverage["players"], {})
+            self.assertEqual(coverage["players"], {"15": 1, "20": 1})
             self.assertEqual(coverage["doublesPlayers"], {"15": 4, "20": 4, "21": 4, "30": 3, "130": 1})
+            self.assertEqual(coverage["duelPlayers"], {"15": 2, "20": 2, "21": 1, "30": 1, "115": 1, "121": 1})
+            etibar = json.loads((season / "20.json").read_text())
+            self.assertEqual([match["id"] for match in etibar["matches"]], [14])
+            self.assertEqual([match["id"] for match in etibar["doublesMatches"]], [32, 33, 34, 35])
+            self.assertEqual([(match["id"], match["duel"], match["right"], match["score"])
+                              for match in etibar["duelMatches"]],
+                             [(11, True, {"id": 20, "name": "Etibar Yunusov"}, "1-4"),
+                              (31, True, [{"id": 20, "name": "Etibar Yunusov"},
+                                          {"id": 21, "name": "Digər tərəfdaş"}], "3-1")])
+            duel_only = json.loads((season / "115.json").read_text())
+            self.assertEqual(duel_only["matches"], [])
+            self.assertEqual([match["id"] for match in duel_only["duelMatches"]], [13])
             player = json.loads((season / "15.json").read_text())
-            self.assertEqual((player["playerId"], player["refreshedAt"], player["matches"]),
-                             (15, published["refreshedAt"], []))
+            self.assertEqual((player["playerId"], player["refreshedAt"], [match["id"] for match in player["matches"]]),
+                             (15, published["refreshedAt"], [14]))
             self.assertEqual([(match["id"], [p["id"] for p in match["left"]],
                                [p["id"] for p in match["right"]], match["score"])
                               for match in player["doublesMatches"]],

@@ -32,7 +32,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource.Recap> {
-    private enum Screen { POSTER, SINGLES, DOUBLES, PARTNER }
+    private enum Screen { POSTER, SINGLES, DOUBLES, PARTNER, DUELS }
 
     private static final DateTimeFormatter SOURCE_DAY = DateTimeFormatter.ofPattern("dd.MM.uuuu", Locale.ROOT)
             .withZone(SinglesSeasonSource.BAKU);
@@ -59,6 +59,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
             case POSTER -> fromShortcut ? R.string.my_season : R.string.season;
             case SINGLES -> R.string.season_singles_results;
             case DOUBLES, PARTNER -> R.string.season_doubles_results;
+            case DUELS -> R.string.season_duel_results;
         };
     }
 
@@ -103,7 +104,8 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         return fetchFromLatest(latest -> {
             var recap = new SinglesSeasonSource(application.verifiedMatchesClient()).load(playerId, year);
             if (latest != null && (recap.refreshedAt().isBefore(latest.refreshedAt())
-                    || (latest.doubles() != null && recap.doubles() == null)))
+                    || (latest.doubles() != null && recap.doubles() == null)
+                    || (latest.duels() != null && recap.duels() == null)))
                 throw new IOException("Older or incomplete season publication");
             return recap;
         }, more);
@@ -118,6 +120,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
             case POSTER -> renderPoster(recap);
             case SINGLES -> renderMatches(recap.matches(), null, R.string.season_empty);
             case DOUBLES, PARTNER -> renderDoublesMatches(recap);
+            case DUELS -> renderMatches(recap.duels() == null ? List.of() : recap.duels(), null, R.string.season_duel_empty);
         }
         addChangeProfileAction();
     }
@@ -144,10 +147,18 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         poster.addView(key);
 
         if (doubles != null && !doubles.isEmpty()) addPartners(recap.partnerships().values());
-        if (recap.matches().isEmpty() && (doubles == null || doubles.isEmpty())) {
+        boolean hasCompetition = !recap.matches().isEmpty() || (doubles != null && !doubles.isEmpty());
+        if (hasCompetition) content.addView(label(getString(R.string.season_coverage), 14));
+
+        boolean hasDuels = recap.duels() != null && !recap.duels().isEmpty();
+        if (hasDuels) {
+            int wins = recap.duelWins();
+            int losses = recap.duels().size() - wins;
+            LinearLayout panel = addRecordPanel(dp(12));
+            panel.addView(recordRow(getString(R.string.duel_results), wins, losses,
+                    getString(R.string.season_duel_action, wins, losses), () -> switchView(Screen.DUELS, 0)));
+        } else if (!hasCompetition) {
             content.addView(label(getString(doubles == null ? R.string.season_empty : R.string.season_all_empty), 16));
-        } else {
-            content.addView(label(getString(R.string.season_coverage), 14));
         }
     }
 
@@ -158,14 +169,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         ViewCompat.setAccessibilityHeading(heading, true);
         content.addView(heading);
 
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        var shape = Presentation.shape(this, R.color.surface);
-        shape.setCornerRadius(dp(11));
-        shape.setStroke(dp(1), getColor(R.color.line));
-        panel.setBackground(shape);
-        panel.setClipToOutline(true);
-        content.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout panel = addRecordPanel(0);
         boolean first = true;
         for (var partner : partnerships) {
             String name = partnerLabel(partner, partnerships);
@@ -177,7 +181,33 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         }
     }
 
+    private LinearLayout addRecordPanel(int topMargin) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        var shape = Presentation.shape(this, R.color.surface);
+        shape.setCornerRadius(dp(11));
+        shape.setStroke(dp(1), getColor(R.color.line));
+        panel.setBackground(shape);
+        panel.setClipToOutline(true);
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
+        size.topMargin = topMargin;
+        content.addView(panel, size);
+        return panel;
+    }
+
     private View partnerRow(long id, String name, int wins, int losses) {
+        LinearLayout row = recordRow(name, wins, losses, getString(R.string.season_partner_action, name, wins, losses),
+                () -> switchView(Screen.PARTNER, id));
+        PlayerPortraitView portrait = new PlayerPortraitView(this);
+        portrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        var size = new LinearLayout.LayoutParams(dp(36), dp(36));
+        size.setMarginEnd(dp(9));
+        row.addView(portrait, 0, size);
+        application.photos().bindProfile(portrait, id, null, application.isOnline());
+        return row;
+    }
+
+    private LinearLayout recordRow(String name, int wins, int losses, String description, Runnable action) {
         LinearLayout row = new LinearLayout(this) {
             @Override public CharSequence getAccessibilityClassName() { return Button.class.getName(); }
         };
@@ -187,14 +217,9 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         row.setFocusable(true);
         row.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.soft)), null,
                 Presentation.shape(this, R.color.surface)));
-        row.setContentDescription(getString(R.string.season_partner_action, name, wins, losses));
-        row.setOnClickListener(view -> switchView(Screen.PARTNER, id));
+        row.setContentDescription(description);
+        row.setOnClickListener(view -> action.run());
 
-        PlayerPortraitView portrait = new PlayerPortraitView(this);
-        var size = new LinearLayout.LayoutParams(dp(36), dp(36));
-        size.setMarginEnd(dp(9));
-        row.addView(portrait, size);
-        application.photos().bindProfile(portrait, id, null, application.isOnline());
         TextView player = label(name, 15);
         player.setTypeface(null, Typeface.BOLD);
         row.addView(player, new LinearLayout.LayoutParams(0, -2, 1));
@@ -205,7 +230,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         ImageView arrow = new ImageView(this);
         arrow.setImageResource(R.drawable.ic_chevron);
         row.addView(arrow, new LinearLayout.LayoutParams(dp(20), dp(20)));
-        for (View part : List.of(portrait, player, score, arrow))
+        for (View part : List.of(player, score, arrow))
             part.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return row;
     }

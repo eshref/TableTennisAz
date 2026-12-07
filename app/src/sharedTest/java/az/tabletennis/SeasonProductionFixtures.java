@@ -16,10 +16,19 @@ final class SeasonProductionFixtures {
     static final String VERIFIED_DATE = "Mənbənin yenilənmə tarixi: 07.12.2026";
     static final String ILQAR = "İlqar Həsənov";
     static final String ELCIN = "Elçin Mustafayev";
+    static final String ETIBAR = "Etibar Yunusov";
     static final String ERHAN = "Erhan Əliyev";
     static final String RAHIM = "Rəhim Hüseynov";
     static final long ILQAR_ID = 13;
     static final long ELCIN_ID = 22;
+    static final long ETIBAR_ID = 20;
+    static final String ETIBAR_RECAP = "/singles-season-v1/20.json";
+    static final String ETIBAR_SINGLES = "Şəxsi\n1–1";
+    static final String ETIBAR_DOUBLES = "Qoşa\n1–0";
+    static final String ETIBAR_DUELS = "Duellər. 1 qələbə, 1 məğlubiyyət.";
+    static final String ETIBAR_SINGLES_DUEL = "04 Dec. 2026 · " + ETIBAR + " — Xəqani Abbasov · 4-0 · Duello · Tək · Duel";
+    static final String ETIBAR_DOUBLES_DUEL = "02 Dec. 2026 · Əlixan Əlizadə / Xəyal Həşimli — Məryəm İmanova / "
+            + ETIBAR + " · 3-1 · Duello · Qoşalar · Duel";
     static final String ILQAR_RECORD = "Şəxsi\n7–1";
     static final String ELCIN_RECORD = "Şəxsi\n2–1";
     static final String DOUBLES_RECORD = "Qoşa\n3–4";
@@ -32,6 +41,7 @@ final class SeasonProductionFixtures {
             + " · 1-3 · Ping Pong Club Qoşa Reytinq Turniri · Qoşalar · Turnir · Qrup oyunu";
     static final Map<String, String> PORTRAITS = Map.of(
             "/uploads/players-13-small.png", "portraits/ilqar.png",
+            "/uploads/players-20-small.png", "portraits/etibar.png",
             "/uploads/players-22.png", "acceptance/portraits/22.png",
             "/uploads/players-25.png", "portraits/rahim.png",
             "/uploads/players-7.png", "portraits/elixan.png",
@@ -68,6 +78,22 @@ final class SeasonProductionFixtures {
             {"id":29681,"left":[{"id":7,"name":"Əlixan Əlizadə"},{"id":70,"name":"Xəyal Həşimli"}],"right":[{"id":22,"name":"Elçin Mustafayev"},{"id":14,"name":"Erhan Əliyev"}],"date":"19 Oct. 2026","score":"1-3","event":"Ping Pong Club Qoşa Reytinq Turniri","eventId":905,"duel":false,"stage":"Play-in"}
             ]
             """;
+    private static final String ETIBAR_MATCHES = """
+            [
+            {"id":23150,"left":{"id":49,"name":"Zabit Bağırov"},"right":{"id":20,"name":"Etibar Yunusov"},"date":"10 Feb. 2026","score":"2-3","event":"League 2026","eventId":677,"duel":false},
+            {"id":31311,"left":{"id":669,"name":"Nihad Quluzadə"},"right":{"id":20,"name":"Etibar Yunusov"},"date":"27 Nov. 2026","score":"3-1","event":"SpinZone by BTTC Şəxsi Reytinq Turniri #93 [Liqa B-C-D]","eventId":951,"duel":false,"stage":"Final"}
+            ]
+            """;
+    private static final String ETIBAR_DOUBLES_MATCHES = """
+            [{"id":31656,"left":[{"id":74,"name":"Məryəm İmanova"},{"id":20,"name":"Etibar Yunusov"}],"right":[{"id":15,"name":"Əşrəf Səfərov"},{"id":19,"name":"Mahir Cəbiyev"}],"date":"04 Dec. 2026","score":"3-0","event":"Təhsil Qoşa Reytinq Turniri","eventId":961,"duel":false,"stage":"Final"}]
+            """;
+    // The singles duel is published. The doubles duel is a fixture for the same profile.
+    private static final String ETIBAR_DUEL_MATCHES = """
+            [
+            {"id":32005,"left":[{"id":7,"name":"Əlixan Əlizadə"},{"id":70,"name":"Xəyal Həşimli"}],"right":[{"id":74,"name":"Məryəm İmanova"},{"id":20,"name":"Etibar Yunusov"}],"date":"02 Dec. 2026","score":"3-1","event":"Duello","eventId":0,"duel":true},
+            {"id":31658,"left":{"id":20,"name":"Etibar Yunusov"},"right":{"id":66,"name":"Xəqani Abbasov"},"date":"04 Dec. 2026","score":"4-0","event":"Duello","eventId":0,"duel":true}
+            ]
+            """;
 
     private SeasonProductionFixtures() {}
 
@@ -75,18 +101,26 @@ final class SeasonProductionFixtures {
         var ilqar = new JSONArray(ILQAR_MATCHES);
         var elcin = new JSONArray(ELCIN_MATCHES);
         var doubles = new JSONArray(DOUBLES_MATCHES);
+        var etibar = new JSONArray(ETIBAR_MATCHES);
+        var etibarDoubles = new JSONArray(ETIBAR_DOUBLES_MATCHES);
+        var etibarDuels = new JSONArray(ETIBAR_DUEL_MATCHES);
         pages.put(SinglesSeasonFixtures.INDEX, snapshot()
-                .put("players", new JSONObject().put("13", ilqar.length()).put("22", elcin.length()))
-                .put("doublesPlayers", new JSONObject().put("22", doubles.length())).toString());
+                .put("players", new JSONObject().put("13", ilqar.length()).put("22", elcin.length()).put("20", etibar.length()))
+                .put("doublesPlayers", new JSONObject().put("22", doubles.length()).put("20", etibarDoubles.length()))
+                .put("duelPlayers", new JSONObject().put("20", etibarDuels.length())).toString());
         pages.put("/singles-season-v1/13.json", snapshot().put("playerId", ILQAR_ID).put("matches", ilqar).toString());
         pages.put("/singles-season-v1/22.json", snapshot().put("playerId", ELCIN_ID).put("matches", elcin)
                 .put("doublesMatches", doubles).toString());
+        pages.put(ETIBAR_RECAP, snapshot().put("playerId", ETIBAR_ID).put("matches", etibar)
+                .put("doublesMatches", etibarDoubles).put("duelMatches", etibarDuels).toString());
         publishMatchDetails(pages, ilqar);
         publishMatchDetails(pages, doubles);
+        publishMatchDetails(pages, etibarDuels);
         pages.put("/search?query=ilq", search(ILQAR_ID, ILQAR, "/uploads/players-13-small.png"));
         pages.put("/search?query=el%C3%A7", search(ELCIN_ID, ELCIN, "/uploads/players-22.png"));
         profile(pages, ILQAR_ID, ILQAR, "/uploads/players-13-small.png");
         profile(pages, ELCIN_ID, ELCIN, "/uploads/players-22.png");
+        profile(pages, ETIBAR_ID, ETIBAR, "/uploads/players-20-small.png");
         profile(pages, 14, ERHAN, null);
         profile(pages, 25, RAHIM, "/uploads/players-25.png");
         profile(pages, 7, "Əlixan Əlizadə", "/uploads/players-7.png");
@@ -136,6 +170,7 @@ final class SeasonProductionFixtures {
         String photo = switch ((int) id) {
             case 7, 22, 25, 70 -> "<img src='/uploads/players-" + id + ".png'>";
             case 13 -> "<img src='/uploads/players-13-small.png'>";
+            case 20 -> "<img src='/uploads/players-20-small.png'>";
             default -> "";
         };
         return "<a href='/players/" + id + "'>" + photo + "<span class='match-player-name'>"
