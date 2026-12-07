@@ -116,7 +116,7 @@ class DailySinglesIndexTest(unittest.TestCase):
             event + "?page=2": results('<div class="team-match-box"><div class="child-matches-group">'
                                       + row(15, team=True) + row(16, team=True) + '</div></div>'),
             event + "?page=3": results('<div class="team-match-box"><div class="child-matches-group"></div></div>'),
-            history: results(row(11), pages=pagination(history, 2)),
+            history: results(row(11), row(14), row(15), pages=pagination(history, 2)),
             history + "?page=2": results(row(17)),
             "/matches/results/player/20": results(row(19)),
             "/matches/results/player/115": not_found,

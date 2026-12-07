@@ -35,6 +35,7 @@ on:
           - none
           - match
           - profile
+          - singles-season
           - rating-history
           - results
           - doubles-profile
@@ -131,6 +132,7 @@ jobs:
           case "$JOURNEY" in
             match) test=MatchDeviceTest ;;
             profile) test=ProfileDeviceTest ;;
+            singles-season) test=SinglesSeasonDeviceTest ;;
             rating-history) test=RatingHistoryDeviceTest ;;
             results) test=ResultsDeviceTest ;;
             doubles-profile) test=DoublesProfileDeviceTest ;;

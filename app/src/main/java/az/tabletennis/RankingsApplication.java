@@ -120,7 +120,7 @@ public class RankingsApplication extends Application {
 
     protected WebsiteClient tournamentCatalogueClient(HttpUrl url) { return new WebsiteClient(url); }
 
-    protected WebsiteClient headToHeadIndexClient() {
+    protected WebsiteClient verifiedMatchesClient() {
         return new WebsiteClient(HttpUrl.get("https://eshref.github.io/TableTennisAz/"));
     }
 

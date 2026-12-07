@@ -51,9 +51,9 @@ public final class FixtureTestRunner extends AndroidJUnitRunner {
             return fixture == null ? super.websiteClient() : fixture;
         }
 
-        @Override protected WebsiteClient headToHeadIndexClient() {
+        @Override protected WebsiteClient verifiedMatchesClient() {
             WebsiteClient fixture = fixtureClient;
-            return fixture == null ? super.headToHeadIndexClient() : fixture;
+            return fixture == null ? super.verifiedMatchesClient() : fixture;
         }
 
         @Override protected HttpUrl tournamentCatalogueUrl() {

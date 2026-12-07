@@ -23,7 +23,10 @@ class AndroidVerify {
     private static final String HEAD_TO_HEAD_TEST = "az.tabletennis.HeadToHeadDeviceTest";
     private static final String HEAD_TO_HEAD_ONLINE_TEST = HEAD_TO_HEAD_TEST + "#menuSearchAndDetailsReturnWorkWithTheInstalledApp";
     private static final String HEAD_TO_HEAD_OFFLINE_TEST = HEAD_TO_HEAD_TEST + "#reopensSavedComparisonsAfterAnOfflineRestart";
-    private static final String HEAD_TO_HEAD_OFFLINE = "light-offline";
+    private static final String SINGLES_SEASON_TEST = "az.tabletennis.SinglesSeasonDeviceTest";
+    private static final String SINGLES_SEASON_ONLINE_TEST = SINGLES_SEASON_TEST + "#opensThePosterAndReturnsToTheSameSeasonResult";
+    private static final String SINGLES_SEASON_OFFLINE_TEST = SINGLES_SEASON_TEST + "#reopensTheVerifiedRecordAndListAfterAnOfflineRestart";
+    private static final String LIGHT_OFFLINE = "light-offline";
     private static final String RESULTS_TEST = "az.tabletennis.ResultsDeviceTest";
     private static final String ALERT_LAUNCH_TEST = "az.tabletennis.TournamentAlertLaunchDeviceTest";
     private static final String ALERT_RELAUNCH_TEST = ALERT_LAUNCH_TEST + "#opensTheAnnouncedCardInPlaceAfterRelaunchingFromTheIcon";
@@ -217,10 +220,10 @@ class AndroidVerify {
                 result.setProperty("light.historyCheckpoint", "not-run");
             }
         }
-        if (!preflightOnly && tests.equals(HEAD_TO_HEAD_TEST)) {
-            initializeConfiguration(HEAD_TO_HEAD_OFFLINE);
-            result.setProperty(HEAD_TO_HEAD_OFFLINE + ".expectedScreenshots",
-                    String.join(",", requiredScreenshots(HEAD_TO_HEAD_OFFLINE, HEAD_TO_HEAD_OFFLINE_TEST)));
+        if (!preflightOnly && verifiesOfflineRestart()) {
+            initializeConfiguration(LIGHT_OFFLINE);
+            result.setProperty(LIGHT_OFFLINE + ".expectedScreenshots",
+                    String.join(",", requiredScreenshots(LIGHT_OFFLINE, offlineTest())));
         }
         if (!preflightOnly && verifiesTournamentAlertRelaunch()) {
             initializeConfiguration(ALERT_RELAUNCH);
@@ -335,8 +338,8 @@ class AndroidVerify {
             note("Focused installed fixture journey started: " + tests);
             instrument("light", tests, false, false, 412, 891);
             if (verifiesTournamentAlertRelaunch()) verifyTournamentAlertRelaunch();
-            if (focusedLandscape || tests.equals(HEAD_TO_HEAD_TEST)) disconnect();
-            if (tests.equals(HEAD_TO_HEAD_TEST)) verifyHeadToHeadOffline();
+            if (focusedLandscape || verifiesOfflineRestart()) disconnect();
+            if (verifiesOfflineRestart()) verifyOfflineRestart();
             if (focusedLandscape) verifyLandscape();
             result.setProperty("focused", "passed");
             note("Focused installed fixture journey passed");
@@ -347,7 +350,7 @@ class AndroidVerify {
         instrument("light", tests, false, false, 412, 891);
         if (verifiesTournamentAlertRelaunch()) verifyTournamentAlertRelaunch();
         disconnect();
-        if (tests.equals(HEAD_TO_HEAD_TEST)) verifyHeadToHeadOffline();
+        if (verifiesOfflineRestart()) verifyOfflineRestart();
         appearance("dark", "412x891", "1.0");
         instrument("dark-offline", tests, false, true, 412, 891);
         appearance("light", "320x568", "1.5");
@@ -684,9 +687,17 @@ class AndroidVerify {
                 + "; settings put system accelerometer_rotation 0; settings put system user_rotation 0; cmd uimode night " + (theme.equals("dark") ? "yes" : "no"));
     }
 
-    private void verifyHeadToHeadOffline() throws Exception {
-        result.setProperty(HEAD_TO_HEAD_OFFLINE + ".offline", "confirmed");
-        instrument(HEAD_TO_HEAD_OFFLINE, HEAD_TO_HEAD_OFFLINE_TEST, false, true, 412, 891);
+    private boolean verifiesOfflineRestart() {
+        return tests.equals(HEAD_TO_HEAD_TEST) || tests.equals(SINGLES_SEASON_TEST);
+    }
+
+    private String offlineTest() {
+        return tests.equals(SINGLES_SEASON_TEST) ? SINGLES_SEASON_OFFLINE_TEST : HEAD_TO_HEAD_OFFLINE_TEST;
+    }
+
+    private void verifyOfflineRestart() throws Exception {
+        result.setProperty(LIGHT_OFFLINE + ".offline", "confirmed");
+        instrument(LIGHT_OFFLINE, offlineTest(), false, true, 412, 891);
     }
 
     private void verifyLandscape() throws Exception {
@@ -712,7 +723,11 @@ class AndroidVerify {
         result.setProperty(prefix + ".display", width + "x" + height);
         result.setProperty(prefix + ".instrumentation", "running");
         List<String> screenshots = requiredScreenshots(prefix, classes);
-        String selection = classes.equals(HEAD_TO_HEAD_TEST) ? HEAD_TO_HEAD_ONLINE_TEST : classes;
+        String selection = switch (classes) {
+            case HEAD_TO_HEAD_TEST -> HEAD_TO_HEAD_ONLINE_TEST;
+            case SINGLES_SEASON_TEST -> SINGLES_SEASON_ONLINE_TEST;
+            default -> classes;
+        };
         boolean checkLightCaptures = prefix.equals("light") || prefix.equals(ALERT_RELAUNCH);
         runTests(prefix, selection, smoke, reuse, software ? 720 : 240, checkLightCaptures ? screenshots : List.of());
         result.setProperty(prefix + ".screenshotCollection", "running");
@@ -749,8 +764,8 @@ class AndroidVerify {
 
     private List<String> requiredScreenshots(String prefix, String classes) {
         List<String> captures;
-        if (classes.equals(HEAD_TO_HEAD_OFFLINE_TEST))
-            captures = List.of(fixtureCaptures.getProperty(HEAD_TO_HEAD_TEST + ".offline").split(","));
+        if (prefix.equals(LIGHT_OFFLINE))
+            captures = List.of(fixtureCaptures.getProperty(tests + ".offline").split(","));
         else if (classes.equals(ALERT_RELAUNCH_TEST))
             captures = List.of(fixtureCaptures.getProperty(ALERT_LAUNCH_TEST).split(","));
         else if (classes.equals(UPGRADE_TEST) || (MATRIX_CONFIGURATIONS.contains(prefix) && requiresNamedFixtureScreenshots()))

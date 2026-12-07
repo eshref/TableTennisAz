@@ -204,6 +204,12 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     protected interface FetchFromSaved<V> { V load(V previous) throws IOException; }
     protected abstract CompletableFuture<SavedData<T>> request(T previous, boolean more);
     protected abstract void render(T value);
+    protected void renderUnavailable() {}
+
+    protected String updatedLabel(long timestamp) {
+        DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.forLanguageTag("az-AZ"));
+        return getString(R.string.updated_at, format.format(new Date(timestamp)));
+    }
 
     protected final CompletableFuture<SavedData<T>> fetch(Fetch<T> request, boolean more) {
         long previousUpdate = saved == null ? 0 : dataUpdatedAt();
@@ -264,11 +270,9 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
         retry.setEnabled(application.isOnline());
         status.setVisibility(status.getText().length() == 0 ? View.GONE : View.VISIBLE);
         refresh.setEnabled(!loading && application.isOnline());
-        if (timestamp != 0) {
-            DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.forLanguageTag("az-AZ"));
-            updated.setText(getString(R.string.updated_at, format.format(new Date(timestamp))));
-        }
+        if (timestamp != 0) updated.setText(updatedLabel(timestamp));
         if (saved != null) render(saved.value);
+        else renderUnavailable();
         if (scroll != null && (chrome != null || detailTitle() != 0)) {
             int position = scrollPositions.getInt(selectionKey, 0);
             int version = selectionVersion;

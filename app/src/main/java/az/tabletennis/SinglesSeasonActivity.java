@@ -1,0 +1,159 @@
+package az.tabletennis;
+
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.core.view.ViewCompat;
+import java.io.IOException;
+import java.time.Year;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+
+public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource.Recap> {
+    private static final DateTimeFormatter SOURCE_DAY = DateTimeFormatter.ofPattern("dd.MM.uuuu", Locale.ROOT)
+            .withZone(SinglesSeasonSource.BAKU);
+    private long playerId;
+    private String playerName;
+    private String photoUrl;
+    private int year;
+
+    static Intent open(ProfileActivity activity, PlayerProfile profile) {
+        return new Intent(activity, SinglesSeasonActivity.class).putExtra("playerId", profile.id)
+                .putExtra("playerName", profile.name).putExtra("photoUrl", profile.photoUrl);
+    }
+
+    @Override protected int detailTitle() {
+        return showsResults() ? R.string.season_singles_results : R.string.season;
+    }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        playerId = getIntent().getLongExtra("playerId", 0);
+        playerName = getIntent().getStringExtra("playerName");
+        photoUrl = getIntent().getStringExtra("photoUrl");
+        if (playerId <= 0 || playerName == null) { finish(); return; }
+        int currentYear = Year.now(application.clock().withZone(SinglesSeasonSource.BAKU)).getValue();
+        year = state == null ? getIntent().getIntExtra("year", currentYear) : state.getInt("year", currentYear);
+        int side = Math.max(0, (getResources().getDisplayMetrics().widthPixels - dp(32) - dp(640)) / 2);
+        content.setPadding(side, 0, side, 0);
+        select("singles-season-" + playerId + "-" + year, SinglesSeasonSource.Recap.class);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putInt("year", year);
+        super.onSaveInstanceState(state);
+    }
+
+    @Override protected boolean needsRefresh() {
+        return showsResults() ? saved == null : super.needsRefresh();
+    }
+
+    @Override protected CompletableFuture<SavedData<SinglesSeasonSource.Recap>> request(
+            SinglesSeasonSource.Recap previous, boolean more) {
+        return fetchFromLatest(latest -> {
+            var recap = new SinglesSeasonSource(application.verifiedMatchesClient()).load(playerId, year);
+            if (latest != null && recap.refreshedAt().isBefore(latest.refreshedAt()))
+                throw new IOException("Older singles season publication");
+            return recap;
+        }, more);
+    }
+
+    @Override protected String updatedLabel(long timestamp) {
+        return getString(R.string.head_to_head_source_refresh, SOURCE_DAY.format(saved.value.refreshedAt()));
+    }
+
+    @Override protected void render(SinglesSeasonSource.Recap recap) {
+        if (showsResults()) {
+            TextView player = label(playerName, 20);
+            ViewCompat.setAccessibilityHeading(player, true);
+            content.addView(player);
+            content.addView(label(getString(R.string.season_year, year), 14));
+            for (MatchSummary match : recap.matches()) {
+                content.addView(new MatchCard(this, match, () -> startActivity(new Intent(this, MatchActivity.class)
+                        .putExtra("matchId", match.id))));
+            }
+        } else {
+            LinearLayout poster = poster();
+            poster.addView(recordButton(recap), new LinearLayout.LayoutParams(-1, -2));
+            TextView key = label(getString(R.string.season_record_key), 14);
+            key.setTextColor(getColor(R.color.season_on_poster_muted));
+            poster.addView(key);
+        }
+        if (recap.matches().isEmpty()) content.addView(label(getString(R.string.season_empty), 16));
+        else if (!showsResults()) content.addView(label(getString(R.string.season_coverage), 14));
+    }
+
+    @Override protected void renderUnavailable() {
+        if (!showsResults()) poster();
+    }
+
+    private boolean showsResults() { return getIntent().getBooleanExtra("results", false); }
+
+    private LinearLayout poster() {
+        LinearLayout poster = new LinearLayout(this);
+        poster.setId(R.id.season_poster);
+        poster.setOrientation(LinearLayout.VERTICAL);
+        poster.setPadding(dp(18), dp(18), dp(18), dp(12));
+        var surface = Presentation.shape(this, R.color.season_poster);
+        surface.setCornerRadius(dp(16));
+        poster.setBackground(surface);
+        content.addView(poster, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout identity = new LinearLayout(this);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        identity.setPadding(0, 0, 0, dp(16));
+        poster.addView(identity, new LinearLayout.LayoutParams(-1, -2));
+        PlayerPortraitView portrait = new PlayerPortraitView(this);
+        portrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams portraitSize = new LinearLayout.LayoutParams(dp(64), dp(64));
+        portraitSize.setMarginEnd(dp(14));
+        identity.addView(portrait, portraitSize);
+        application.photos().bind(portrait, playerId, photoUrl, application.isOnline());
+
+        LinearLayout names = new LinearLayout(this);
+        names.setOrientation(LinearLayout.VERTICAL);
+        identity.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView season = label(getString(R.string.season_year, year), 14);
+        season.setTextColor(getColor(R.color.season_accent));
+        names.addView(season);
+        TextView name = label(playerName, 24);
+        name.setTextColor(getColor(R.color.season_on_poster));
+        name.setTypeface(null, Typeface.BOLD);
+        ViewCompat.setAccessibilityHeading(name, true);
+        names.addView(name);
+        return poster;
+    }
+
+    private Button recordButton(SinglesSeasonSource.Recap recap) {
+        String record = getString(R.string.season_record, recap.wins(), recap.losses());
+        Button button = button(record, () -> startActivity(new Intent(getIntent())
+                .putExtra("year", year).putExtra("results", true)));
+        button.setId(R.id.season_record);
+        button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        button.setPadding(dp(14), dp(10), dp(14), dp(10));
+        button.setTextColor(getColor(R.color.season_on_poster));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.season_ripple)),
+                Presentation.shape(this, R.color.season_record_surface), null));
+        button.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0);
+        button.setCompoundDrawableTintList(ColorStateList.valueOf(getColor(R.color.season_accent)));
+        button.setContentDescription(getString(R.string.season_record_action, recap.wins(), recap.losses()));
+        SpannableString styled = new SpannableString(record);
+        int scoreStart = record.indexOf('\n') + 1;
+        styled.setSpan(new RelativeSizeSpan(2), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new StyleSpan(Typeface.BOLD), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        button.setText(styled);
+        return button;
+    }
+}

@@ -19,6 +19,12 @@ from bs4 import BeautifulSoup
 from test_catalogue import ROOT, generate, podium_ids
 
 
+def verified_singles(identity, date="05 Jan. 2026", score="3-1", **fields):
+    return {"id": identity, "left": {"id": 255, "name": "Eyni Ad"},
+            "right": {"id": 256, "name": "Rəqib"}, "date": date, "score": score,
+            "eventId": 7, "event": "Kubok", "duel": False, **fields}
+
+
 class BatchAlertPublisher(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
@@ -110,7 +116,8 @@ class BatchAlertPublisher(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 payload = {
                     "schema": 1, "bucket": bucket, "refreshedAt": refreshed_at,
-                    "matches": [{"id": match_id}] if bucket == 255 else [],
+                    "matches": ([verified_singles(match_id)] if directory == "singles-index-v1"
+                                else [{"id": match_id}]) if bucket == 255 else [],
                 }
                 if directory == "doubles-index-v1" and bucket == 0 and pairs is not None:
                     body = json.dumps(pairs, ensure_ascii=False).encode()
@@ -151,7 +158,7 @@ class BatchAlertPublisher(unittest.TestCase):
     def deploy_staged(self, modified):
         source = self.directory / "pages-source"
         self.catalogue.write_bytes((source / "tournaments-v1.json").read_bytes())
-        for directory in ("singles-index-v1", "doubles-index-v1"):
+        for directory in ("singles-index-v1", "doubles-index-v1", "singles-season-v1"):
             target = self.live_indexes / directory
             rmtree(target, ignore_errors=True)
             copytree(source / directory, target)
@@ -169,6 +176,59 @@ class BatchAlertPublisher(unittest.TestCase):
     def pages_json(self, path):
         with urlopen(f"{self.endpoint}/{path}", timeout=5) as response:
             return json.load(response)
+
+    def test_publishes_current_player_records_and_keeps_the_snapshot_through_catalogue_and_older_updates(self):
+        # arrange
+        self.set_index(944)
+        self.build(track_alerts=False)
+        self.deploy(self.modified)
+        self.index_set(self.live_indexes, "2026-12-31T18:00:00Z", (81, 82))
+        candidate = self.directory / "daily"
+        refreshed = "2026-12-31T23:20:00Z"  # January 1 in Baku
+        self.index_set(candidate, refreshed, (91, 92))
+        path = candidate / "singles-index-v1/255.json"
+        shard = json.loads(path.read_bytes())
+        shard["matches"] = [
+            verified_singles(91, "31 Dec. 2026"),
+            verified_singles(92, "01 Jan. 2027", "3-1"),
+            verified_singles(93, "01 Jan. 2027", "2-3", event="Komanda Liqası"),
+            verified_singles(94, "01 Jan. 2027", duel=True),
+            verified_singles(95, "01 Jan. 2027", "2-2"),
+            verified_singles(96, "01 Jan. 2027", left={"id": 511, "name": "Eyni Ad"},
+                             right={"id": 512, "name": "Sara"}),
+        ]
+        path.write_text(json.dumps(shard), encoding="utf-8")
+        scan = self.scan("season-catalogue.json", previous=self.live)
+
+        # act
+        self.stage(indexes=candidate)
+        first = self.deploy_staged(self.modified)
+
+        # assert
+        self.assertEqual(first.returncode, 0, first.stderr)
+        manifest = "singles-season-v1/index.json"
+        profile = "singles-season-v1/255.json"
+        self.assertEqual(self.pages_json(manifest), {
+            "schema": 1, "year": 2027, "refreshedAt": refreshed, "players": {"255": 2, "256": 2, "511": 1, "512": 1},
+        })
+        self.assertEqual(self.pages_json(profile), {
+            "schema": 1, "year": 2027, "refreshedAt": refreshed, "playerId": 255,
+            "matches": [shard["matches"][1], shard["matches"][2]],
+        })
+        self.assertEqual(self.pages_json("singles-index-v1/255.json"), shard)
+
+        # act
+        self.stage(scan)
+        catalogue_only = self.deploy_staged(self.modified)
+        self.index_set(candidate, "2026-12-31T19:00:00Z", (71, 72))
+        self.stage(scan, candidate)
+        older = self.deploy_staged(self.modified)
+
+        # assert
+        for publication in (catalogue_only, older):
+            self.assertEqual(publication.returncode, 0, publication.stderr)
+        self.assertEqual(self.pages_json(profile)["refreshedAt"], refreshed)
+        self.assertEqual(self.pages_json(profile)["matches"], [shard["matches"][1], shard["matches"][2]])
 
     def test_manual_scan_publishes_from_legacy_pages_and_sends_after_live_verification(self):
         # arrange
@@ -199,7 +259,8 @@ class BatchAlertPublisher(unittest.TestCase):
                          baseline["firstListed"])
         for directory, match_id in (("singles-index-v1", 81), ("doubles-index-v1", 82)):
             bucket = self.pages_json(f"{directory}/255.json")
-            self.assertEqual((bucket["refreshedAt"], bucket["matches"]), (original_refresh, [{"id": match_id}]))
+            self.assertEqual((bucket["refreshedAt"], [row["id"] for row in bucket["matches"]]),
+                             (original_refresh, [match_id]))
         self.assertEqual([message["data"] for message in self.requests], [{
             "eventId": "944", "name": "BTTC Şəxsi Reytinq Turniri",
             "publishedAt": str(int(self.modified.timestamp()) * 1000),
@@ -253,7 +314,8 @@ class BatchAlertPublisher(unittest.TestCase):
                                       ["941", "944"] if scheduled_first else ["944"])
                 for directory, match_id in (("singles-index-v1", 91), ("doubles-index-v1", 92)):
                     bucket = self.pages_json(f"{directory}/255.json")
-                    self.assertEqual((bucket["refreshedAt"], bucket["matches"]), (updated_refresh, [{"id": match_id}]))
+                    self.assertEqual((bucket["refreshedAt"], [row["id"] for row in bucket["matches"]]),
+                                     (updated_refresh, [match_id]))
                 self.assertEqual(self.pages_json("doubles-index-v1/pairs.json"), pair_directory)
 
     def test_independent_publications_keep_the_latest_catalogue_and_both_indexes_in_either_order(self):
@@ -298,7 +360,8 @@ class BatchAlertPublisher(unittest.TestCase):
                                  baseline["firstListed"])
                 for directory, match_id in (("singles-index-v1", 91), ("doubles-index-v1", 92)):
                     bucket = self.pages_json(f"{directory}/255.json")
-                    self.assertEqual((bucket["refreshedAt"], bucket["matches"]), (updated_refresh, [{"id": match_id}]))
+                    self.assertEqual((bucket["refreshedAt"], [row["id"] for row in bucket["matches"]]),
+                                     (updated_refresh, [match_id]))
 
     def test_failed_daily_refresh_leaves_both_live_indexes_when_tournaments_change(self):
         # arrange
@@ -330,7 +393,10 @@ class BatchAlertPublisher(unittest.TestCase):
         self.assertIn(944, {entry["id"] for entry in catalogue["tournaments"]})
         for directory, match_id in (("singles-index-v1", 81), ("doubles-index-v1", 82)):
             bucket = self.pages_json(f"{directory}/255.json")
-            self.assertEqual((bucket["refreshedAt"], bucket["matches"]), (original_refresh, [{"id": match_id}]))
+            self.assertEqual((bucket["refreshedAt"], [row["id"] for row in bucket["matches"]]),
+                             (original_refresh, [match_id]))
+        season = self.pages_json("singles-season-v1/255.json")
+        self.assertEqual((season["refreshedAt"], season["matches"]), (original_refresh, [verified_singles(81)]))
 
     def test_index_only_publication_preserves_pending_alert_time_and_expiry(self):
         for age, eligible in ((timedelta(hours=1), True), (timedelta(hours=25), False)):

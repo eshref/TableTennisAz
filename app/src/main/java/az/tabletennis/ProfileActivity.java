@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.view.Gravity;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -107,14 +108,11 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
         LinearLayout.LayoutParams statsSpacing = new LinearLayout.LayoutParams(-1, -2);
         statsSpacing.bottomMargin = dp(8);
         content.addView(stats, statsSpacing);
-        android.widget.Button chart = button(getString(R.string.rating_history), () -> startActivity(new Intent(this, ChartActivity.class)
-                .putExtra("playerId", profile.id).putExtra("playerName", profile.name)));
-        chart.setId(R.id.profile_history_action);
-        chart.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        chart.setPadding(dp(14), dp(10), dp(14), dp(10));
-        chart.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_chart, 0, R.drawable.ic_chevron, 0);
-        chart.setCompoundDrawablePadding(dp(10));
-        content.addView(chart, new LinearLayout.LayoutParams(-1, -2));
+        profileAction(R.id.profile_history_action, R.string.rating_history, R.drawable.ic_chart,
+                () -> startActivity(new Intent(this, ChartActivity.class)
+                        .putExtra("playerId", profile.id).putExtra("playerName", profile.name)));
+        profileAction(R.id.profile_season_action, R.string.season, R.drawable.ic_calendar,
+                () -> startActivity(SinglesSeasonActivity.open(this, profile)));
         android.view.View divider = new android.view.View(this);
         divider.setBackgroundColor(getColor(R.color.line));
         content.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
@@ -141,6 +139,16 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
 
     private void bindAchievements(PlayerProfile profile) {
         achievements.bind(profile.achievements == null ? null : profile.achievements.withSinglesDates(catalogue));
+    }
+
+    private void profileAction(int id, int title, int icon, Runnable open) {
+        Button action = button(getString(title), open);
+        action.setId(id);
+        action.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        action.setPadding(dp(14), dp(10), dp(14), dp(10));
+        action.setCompoundDrawablesWithIntrinsicBounds(icon, 0, R.drawable.ic_chevron, 0);
+        action.setCompoundDrawablePadding(dp(10));
+        content.addView(action, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private LinearLayout stat(TextView value, String caption) {

@@ -72,7 +72,7 @@ public class HeadToHeadWorkflowTest extends ProductUiScenario {
     private static final String MISSING_PORTRAIT = "/portraits/player-115.png";
 
     public static class IndexFixtureApplication extends RankingsUiScenario.FixtureApplication {
-        @Override protected WebsiteClient headToHeadIndexClient() {
+        @Override protected WebsiteClient verifiedMatchesClient() {
             return new WebsiteClient(websiteUrl());
         }
     }

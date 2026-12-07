@@ -99,7 +99,7 @@ jobs:
         if: steps.stage.outputs.deploy == 'true'
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-      - name: Verify the live catalogue and both index refresh dates
+      - name: Verify the live catalogue, matchup indexes, and singles season
         id: verify
         if: ${{ !cancelled() }}
         env:
