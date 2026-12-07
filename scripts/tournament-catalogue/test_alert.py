@@ -215,11 +215,12 @@ class BatchAlertPublisher(unittest.TestCase):
         profile = "singles-season-v1/255.json"
         self.assertEqual(self.pages_json(manifest), {
             "schema": 1, "year": 2027, "refreshedAt": refreshed, "players": {"255": 2, "256": 2, "511": 1, "512": 1},
-            "doublesPlayers": {},
+            "doublesPlayers": {}, "duelPlayers": {"255": 1, "256": 1},
         })
         record = {
             "schema": 1, "year": 2027, "refreshedAt": refreshed, "playerId": 255,
             "matches": [shard["matches"][1], shard["matches"][2]],
+            "duelMatches": [shard["matches"][3]],
         }
         self.assertEqual(self.pages_json(profile), record)
         self.assertEqual(self.pages_json("singles-index-v1/255.json"), shard)
