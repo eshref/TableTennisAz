@@ -10,6 +10,8 @@ final class SinglesSeasonFixtures {
     static final String LEAGUE = "Komanda Liqası";
     static final String TOURNAMENT = "Yanvar turniri";
     static final String PARTNER = "Eyni adlı tərəfdaş";
+    static final String HISTORICAL_PARTNER_ROW = PARTNER + " · Profil 31\n5–1";
+    static final String OTHER_PARTNER_ROW = PARTNER + " · Profil 32\n5–1";
     static final String SECOND_PAIR_EVENT = "İkinci cütün turniri";
 
     private SinglesSeasonFixtures() {}
@@ -54,9 +56,13 @@ final class SinglesSeasonFixtures {
         }
         rows.append(doublesRow(718, right, "[" + historical + "," + player + "]", "3-2",
                 "02 Jan. " + year, LEAGUE)).append(',');
-        rows.append(doublesRow(719, "[" + player + "," + player(32, PARTNER) + "]", right,
-                "3-1", "17 Jan. " + year, SECOND_PAIR_EVENT));
-        pages.computeIfPresent(INDEX, (path, body) -> body.substring(0, body.length() - 1) + ",\"doublesPlayers\":{\"12\":7}}");
+        String otherPair = "[" + player + "," + player(32, PARTNER) + "]";
+        rows.append(doublesRow(719, otherPair, right, "3-1", "17 Jan. " + year, SECOND_PAIR_EVENT));
+        for (int day = 20; day <= 24; day++) {
+            rows.append(',').append(doublesRow(700 + day, otherPair, right, day == 20 ? "1-3" : "3-1",
+                    day + " Jan. " + year, TOURNAMENT));
+        }
+        pages.computeIfPresent(INDEX, (path, body) -> body.substring(0, body.length() - 1) + ",\"doublesPlayers\":{\"12\":12}}");
         pages.computeIfPresent(RECAP, (path, body) -> body.substring(0, body.length() - 1) + ",\"doublesMatches\":[" + rows + "]}");
         pages.put("/matches/718", pages.get("/matches/608")
                 .replace("<span class='match-player-score'>3</span>",

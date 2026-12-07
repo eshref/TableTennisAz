@@ -22,7 +22,7 @@ import androidx.core.view.ViewCompat;
 import java.io.IOException;
 import java.time.Year;
 import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -114,7 +114,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         switch (screen) {
             case POSTER -> renderPoster(recap);
             case SINGLES -> renderMatches(recap.matches(), null, R.string.season_empty);
-            case DOUBLES, PARTNER -> renderDoublesMatches(recap.doubles());
+            case DOUBLES, PARTNER -> renderDoublesMatches(recap);
         }
         addChangeProfileAction();
     }
@@ -126,7 +126,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         records.addView(recordButton(Screen.SINGLES, recap.wins(), recap.losses()), new LinearLayout.LayoutParams(0, -1, 1));
         var doubles = recap.doubles();
         if (doubles != null) {
-            int wins = doublesWins(doubles);
+            int wins = recap.doublesWins();
             var size = new LinearLayout.LayoutParams(0, -1, 1);
             size.setMarginStart(dp(8));
             records.addView(recordButton(Screen.DOUBLES, wins, doubles.size() - wins), size);
@@ -135,7 +135,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         key.setTextColor(getColor(R.color.season_on_poster_muted));
         poster.addView(key);
 
-        if (doubles != null && !doubles.isEmpty()) addPartners(doubles);
+        if (doubles != null && !doubles.isEmpty()) addPartners(recap.partnerships().values());
         if (recap.matches().isEmpty() && (doubles == null || doubles.isEmpty())) {
             content.addView(label(getString(doubles == null ? R.string.season_empty : R.string.season_all_empty), 16));
         } else {
@@ -143,35 +143,40 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         }
     }
 
-    private void addPartners(List<SinglesSeasonSource.DoublesResult> doubles) {
+    private void addPartners(Collection<SinglesSeasonSource.Partnership> partnerships) {
         TextView heading = label(getString(R.string.season_partners), 18);
         heading.setPadding(0, dp(12), 0, 0);
         ViewCompat.setAccessibilityHeading(heading, true);
         content.addView(heading);
-        // This recap already fixes one profile ID. The other profile ID identifies the partnership.
-        var partners = doubles.stream().collect(Collectors.groupingBy(SinglesSeasonSource.DoublesResult::partnerId,
-                LinkedHashMap::new, Collectors.toList()));
-        for (var matches : partners.values()) {
-            var partner = matches.get(0);
-            int wins = doublesWins(matches);
-            int losses = matches.size() - wins;
-            Button row = button(getString(R.string.season_partner_record, partner.partnerName(), wins, losses),
+        for (var partner : partnerships) {
+            String name = partnerLabel(partner, partnerships);
+            int wins = partner.wins();
+            int losses = partner.results().size() - wins;
+            Button row = button(getString(R.string.season_partner_record, name, wins, losses),
                     () -> switchView(Screen.PARTNER, partner.partnerId()));
             row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            row.setContentDescription(getString(R.string.season_partner_action, partner.partnerName(), wins, losses));
+            row.setContentDescription(getString(R.string.season_partner_action, name, wins, losses));
             content.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
     }
 
-    private int doublesWins(List<SinglesSeasonSource.DoublesResult> matches) {
-        return (int) matches.stream().filter(SinglesSeasonSource.DoublesResult::won).count();
+    private String partnerLabel(SinglesSeasonSource.Partnership partner, Collection<SinglesSeasonSource.Partnership> partnerships) {
+        boolean namesake = partnerships.stream().anyMatch(other -> other.partnerId() != partner.partnerId()
+                && other.partnerName().equals(partner.partnerName()));
+        return namesake ? getString(R.string.head_to_head_named_profile, partner.partnerName(), partner.partnerId())
+                : partner.partnerName();
     }
 
-    private void renderDoublesMatches(List<SinglesSeasonSource.DoublesResult> doubles) {
-        if (doubles == null) return;
-        var matches = doubles.stream().filter(result -> screen == Screen.DOUBLES || result.partnerId() == partnerId)
-                .collect(Collectors.toList());
-        String name = screen == Screen.PARTNER && !matches.isEmpty() ? matches.get(0).partnerName() : null;
+    private void renderDoublesMatches(SinglesSeasonSource.Recap recap) {
+        if (recap.doubles() == null) return;
+        List<SinglesSeasonSource.DoublesResult> matches = recap.doubles();
+        String name = null;
+        if (screen == Screen.PARTNER) {
+            var partnerships = recap.partnerships();
+            var partner = partnerships.get(partnerId);
+            matches = partner == null ? List.of() : partner.results();
+            if (partner != null) name = partnerLabel(partner, partnerships.values());
+        }
         renderMatches(matches.stream().map(SinglesSeasonSource.DoublesResult::match).collect(Collectors.toList()),
                 name, R.string.season_doubles_empty);
     }

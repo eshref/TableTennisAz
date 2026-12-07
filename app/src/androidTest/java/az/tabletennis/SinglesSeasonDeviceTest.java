@@ -14,7 +14,9 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static az.tabletennis.SinglesSeasonFixtures.HISTORICAL_PARTNER_ROW;
 import static az.tabletennis.SinglesSeasonFixtures.LEAGUE;
+import static az.tabletennis.SinglesSeasonFixtures.OTHER_PARTNER_ROW;
 import static az.tabletennis.SinglesSeasonFixtures.OTHER_PLAYER;
 import static az.tabletennis.SinglesSeasonFixtures.PARTNER;
 import static az.tabletennis.SinglesSeasonFixtures.PLAYER;
@@ -116,7 +118,7 @@ public final class SinglesSeasonDeviceTest {
                 onView(withText(PLAYER)).check(matches(isDisplayed()));
                 onView(withText(year + " mövsümü")).check(matches(isDisplayed()));
                 onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n7–1")));
-                onView(withId(R.id.season_doubles_record)).check(matches(withText("Qoşa\n6–1")));
+                onView(withId(R.id.season_doubles_record)).check(matches(withText("Qoşa\n10–2")));
                 capture("season-poster");
 
                 // act
@@ -160,15 +162,15 @@ public final class SinglesSeasonDeviceTest {
 
                 // act
                 pressBack();
-                onView(withText(PARTNER + "\n5–1")).perform(scrollTo());
+                onView(withText(HISTORICAL_PARTNER_ROW)).perform(scrollTo());
 
                 // assert
                 onView(withText(R.string.season_partners)).check(matches(isDisplayed()));
-                onView(withText(PARTNER + "\n5–1")).check(matches(isDisplayed()));
+                onView(withText(HISTORICAL_PARTNER_ROW)).check(matches(isDisplayed()));
                 capture("season-doubles-partners");
 
                 // act
-                onView(withText(PARTNER + "\n5–1")).perform(click());
+                onView(withText(HISTORICAL_PARTNER_ROW)).perform(click());
                 Matcher<View> doublesLeaguePlayer = doublesLeaguePlayer(year);
                 onView(doublesLeaguePlayer).perform(scrollTo());
                 int doublesPosition = scrollPosition();
@@ -196,7 +198,7 @@ public final class SinglesSeasonDeviceTest {
 
                 // act
                 pressBack();
-                onView(withText(PARTNER + "\n1–0")).perform(scrollTo(), click());
+                onView(withText(OTHER_PARTNER_ROW)).perform(scrollTo(), click());
 
                 // assert
                 onView(withText(SECOND_PAIR_EVENT)).perform(scrollTo()).check(matches(isDisplayed()));
@@ -230,7 +232,7 @@ public final class SinglesSeasonDeviceTest {
             onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
             onView(withText(PLAYER)).check(matches(isDisplayed()));
             onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n7–1")));
-            onView(withId(R.id.season_doubles_record)).check(matches(withText("Qoşa\n6–1")));
+            onView(withId(R.id.season_doubles_record)).check(matches(withText("Qoşa\n10–2")));
             capture("season-offline-poster");
 
             // act
@@ -254,7 +256,7 @@ public final class SinglesSeasonDeviceTest {
 
             // act
             pressBack();
-            onView(withText(PARTNER + "\n5–1")).perform(scrollTo(), click());
+            onView(withText(HISTORICAL_PARTNER_ROW)).perform(scrollTo(), click());
             onView(doublesLeaguePlayer(year)).perform(scrollTo());
 
             // assert

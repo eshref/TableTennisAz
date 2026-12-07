@@ -1,6 +1,8 @@
 package az.tabletennis;
 
+import static az.tabletennis.SinglesSeasonFixtures.HISTORICAL_PARTNER_ROW;
 import static az.tabletennis.SinglesSeasonFixtures.LEAGUE;
+import static az.tabletennis.SinglesSeasonFixtures.OTHER_PARTNER_ROW;
 import static az.tabletennis.SinglesSeasonFixtures.PARTNER;
 import static az.tabletennis.SinglesSeasonFixtures.PLAYER;
 import static az.tabletennis.SinglesSeasonFixtures.RECAP;
@@ -37,18 +39,18 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
         // assert
         awaitText(VERIFIED);
-        assertThat(visibleText()).contains("Şəxsi\n7–1", "Qoşa\n6–1", "Qoşa tərəfdaşları", PARTNER + "\n5–1", PARTNER + "\n1–0");
+        assertThat(visibleText()).contains("Şəxsi\n7–1", "Qoşa\n10–2", "Qoşa tərəfdaşları", HISTORICAL_PARTNER_ROW, OTHER_PARTNER_ROW);
 
         // act
-        clickText("Qoşa\n6–1");
+        clickText("Qoşa\n10–2");
 
         // assert
-        assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşa · Turnir")).hasSize(7);
+        assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşa · Turnir")).hasSize(12);
         assertThat(visibleText()).contains(DOUBLES_LEAGUE).anyMatch(text -> text.contains(SECOND_PAIR_EVENT));
 
         // act
         activity().onBackPressed();
-        clickText(PARTNER + "\n5–1");
+        clickText(HISTORICAL_PARTNER_ROW);
 
         // assert
         assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşa · Turnir")).hasSize(6);
@@ -63,17 +65,28 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         assertThat(text(R.id.match_score_right)).isEqualTo("2");
 
         // arrange
+        SinglesSeasonFixtures.publish(website, 2027, "2027-01-02T05:00:00Z");
+
+        // act
+        back();
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText(activity().getString(R.string.data_saved_failure));
+        assertThat(visibleText()).contains(VERIFIED, DOUBLES_LEAGUE);
+
+        // arrange
         FixtureApplication.online = false;
 
         // act
         restart();
         openSeason(12);
-        clickText(PARTNER + "\n1–0");
+        clickText(OTHER_PARTNER_ROW);
 
         // assert
         assertThat(visibleText()).contains(VERIFIED, activity().getString(R.string.offline_saved));
         assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşa · Turnir"))
-                .singleElement().asString().contains(SECOND_PAIR_EVENT);
+                .hasSize(6).anyMatch(text -> text.contains(SECOND_PAIR_EVENT)).doesNotContain(DOUBLES_LEAGUE);
     }
 
     @Test public void opensTheBakuSeasonAndReopensItsResultsFromDiskOffline() throws Exception {

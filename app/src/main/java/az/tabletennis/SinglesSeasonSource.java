@@ -8,7 +8,9 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.json.JSONArray;
@@ -32,10 +34,28 @@ final class SinglesSeasonSource {
         private static final long serialVersionUID = 1L;
 
         int losses() { return matches.size() - wins; }
+
+        int doublesWins() { return countWins(doubles); }
+
+        Map<Long, Partnership> partnerships() {
+            var byPartner = doubles.stream().collect(Collectors.groupingBy(DoublesResult::partnerId,
+                    LinkedHashMap::new, Collectors.toList()));
+            var partnerships = new LinkedHashMap<Long, Partnership>();
+            byPartner.forEach((id, results) -> partnerships.put(id, new Partnership(id, results.get(0).partnerName(), results)));
+            return partnerships;
+        }
     }
 
     record DoublesResult(long partnerId, String partnerName, boolean won, MatchSummary match) implements Serializable {
         private static final long serialVersionUID = 1L;
+    }
+
+    record Partnership(long partnerId, String partnerName, List<DoublesResult> results) {
+        int wins() { return countWins(results); }
+    }
+
+    private static int countWins(List<DoublesResult> results) {
+        return (int) results.stream().filter(DoublesResult::won).count();
     }
 
     private record Result(MatchSummary match, boolean won, HeadToHeadSearch.Player partner) {}
