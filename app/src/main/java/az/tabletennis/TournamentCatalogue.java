@@ -45,15 +45,17 @@ final class TournamentCatalogue implements Serializable {
     private final List<Tournament> singles;
     private final List<Tournament> doubles;
     private final Map<Long, Long> firstListed;
+    final long sourceObservedAt;
     private final long baseline;
     private final Map<Format, Set<String>> newSinceBaseline;
 
     private TournamentCatalogue(List<Tournament> singles, List<Tournament> doubles,
-                                Map<Long, Long> firstListed, long baseline,
+                                Map<Long, Long> firstListed, long sourceObservedAt, long baseline,
                                 Map<Format, Set<String>> newSinceBaseline) {
         this.singles = singles;
         this.doubles = doubles;
         this.firstListed = firstListed;
+        this.sourceObservedAt = sourceObservedAt;
         this.baseline = baseline;
         this.newSinceBaseline = newSinceBaseline;
     }
@@ -66,6 +68,8 @@ final class TournamentCatalogue implements Serializable {
                     || integer(catalogue, "version") != 1) throw new IOException("Unsupported tournament catalogue");
             Map<Long, Long> firstListed = catalogue.has("firstListed")
                     ? firstObservations(catalogue.getJSONObject("firstListed")) : null;
+            long sourceObservedAt = catalogue.has("sourceObservedAt") ? integer(catalogue, "sourceObservedAt") : 0;
+            if (sourceObservedAt < 0) throw new IOException("Invalid tournament catalogue source date");
             JSONArray rows = catalogue.getJSONArray("tournaments");
             List<Tournament> singles = new ArrayList<>();
             List<Tournament> doubles = new ArrayList<>();
@@ -86,13 +90,15 @@ final class TournamentCatalogue implements Serializable {
             Comparator<Tournament> newestFirst = Comparator.comparing((Tournament tournament) -> tournament.end).reversed();
             singles.sort(newestFirst);
             doubles.sort(newestFirst);
-            return new TournamentCatalogue(singles, doubles, firstListed, 0, null);
+            return new TournamentCatalogue(singles, doubles, firstListed, sourceObservedAt, 0, null);
         } catch (JSONException | DateTimeParseException failure) {
             throw new IOException("Invalid tournament catalogue", failure);
         }
     }
 
     TournamentCatalogue withDeviceHistory(TournamentCatalogue previous) throws IOException {
+        if (previous != null && sourceObservedAt < previous.sourceObservedAt)
+            throw new IOException("Older tournament catalogue");
         if (previous != null && previous.firstListed != null
                 && (firstListed == null || !firstListed.entrySet().containsAll(previous.firstListed.entrySet())))
             throw new IOException("Tournament catalogue lost Results index history");
@@ -113,7 +119,7 @@ final class TournamentCatalogue implements Serializable {
                 candidates.get(other).remove(id);
             }
         }
-        return new TournamentCatalogue(singles, doubles, firstListed, cutoff, candidates);
+        return new TournamentCatalogue(singles, doubles, firstListed, sourceObservedAt, cutoff, candidates);
     }
 
     Set<String> newIds(Format format) {

@@ -26,7 +26,7 @@ import java.util.function.Consumer;
 final class TournamentAchievementsView extends LinearLayout {
     private static final int FIRST_PAGE_SIZE = 4;
     private static final int NEXT_PAGE_SIZE = 5;
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.forLanguageTag("az"));
+    static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.forLanguageTag("az"));
 
     private final Consumer<TournamentAchievements.Entry> open;
     private final TextView count;
@@ -113,9 +113,9 @@ final class TournamentAchievementsView extends LinearLayout {
 
     void allowUpdates() { browsing = false; }
 
-    void bind(TournamentAchievements achievements) {
+    TournamentAchievements bind(TournamentAchievements achievements) {
         // Keep the browsed rows in place if the catalogue changes before Back.
-        if (browsing) return;
+        if (browsing) return displayed;
         displayed = achievements;
         boolean unavailable = achievements == null;
         boolean incomplete = !unavailable && achievements.incomplete;
@@ -128,6 +128,7 @@ final class TournamentAchievementsView extends LinearLayout {
             rows.removeAllViews();
         }
         appendRows();
+        return displayed;
     }
 
     private void appendRows() {
@@ -150,22 +151,18 @@ final class TournamentAchievementsView extends LinearLayout {
         row.setBackground(new RippleDrawable(ColorStateList.valueOf(context.getColor(R.color.soft)),
                 null, new ColorDrawable(android.graphics.Color.WHITE)));
 
-        int placementResource;
         int fill;
         int ink;
         switch (entry.medal()) {
             case GOLD -> {
-                placementResource = R.string.achievement_first_place;
                 fill = R.color.achievement_gold;
                 ink = R.color.achievement_on_gold;
             }
             case SILVER -> {
-                placementResource = R.string.achievement_second_place;
                 fill = R.color.achievement_silver;
                 ink = R.color.achievement_on_silver;
             }
             default -> {
-                placementResource = R.string.achievement_third_place;
                 fill = R.color.achievement_bronze;
                 ink = R.color.achievement_on_bronze;
             }
@@ -178,7 +175,14 @@ final class TournamentAchievementsView extends LinearLayout {
         name.setTypeface(null, Typeface.BOLD);
         name.setPadding(0, 0, 0, 0);
         info.addView(name);
-        String announcement = context.getString(placementResource) + ", " + entry.name();
+        String announcement = context.getString(placementLabel(entry.medal())) + ", " + entry.name();
+        if (entry.pair() != null) {
+            String pair = context.getString(R.string.season_pair, entry.pair().get(0), entry.pair().get(1));
+            TextView partners = Presentation.label(context, pair, 13);
+            partners.setPadding(0, dp(2), 0, 0);
+            info.addView(partners);
+            announcement += ", " + pair;
+        }
         if (entry.date() != null) {
             String date = DATE.format(entry.date());
             TextView when = Presentation.label(context, date, 12);
@@ -198,6 +202,14 @@ final class TournamentAchievementsView extends LinearLayout {
             open.accept(entry);
         });
         return row;
+    }
+
+    static int placementLabel(TournamentCatalogue.Medal medal) {
+        return switch (medal) {
+            case GOLD -> R.string.achievement_first_place;
+            case SILVER -> R.string.achievement_second_place;
+            case BRONZE -> R.string.achievement_third_place;
+        };
     }
 
     private LinearLayout numberedMedal(int place, int fill, int ink) {

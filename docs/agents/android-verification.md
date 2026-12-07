@@ -22,7 +22,7 @@ its own evidence.
 | --- | --- | --- |
 | Singles and doubles match details | `match` | `MatchDeviceTest` |
 | Player profile and links to history and matches | `profile` | `ProfileDeviceTest` |
-| Mövsümüm profile selection and change, public-profile Mövsüm, singles and doubles records, partner results, duels, and return from match details | `singles-season` | `SinglesSeasonDeviceTest` |
+| Mövsümüm profile selection and change, public-profile Mövsüm, singles and doubles records, partner results, duels, season achievements, and poster highlight navigation | `singles-season` | `SinglesSeasonDeviceTest` |
 | Dedicated singles rating history | `rating-history` | `RatingHistoryDeviceTest` |
 | Şəxsi turnirlər, Qoşa turnirlər, tournament results, tournament alerts, and Duellər | `results` | `ResultsDeviceTest` |
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
@@ -45,7 +45,11 @@ matches against Əlixan Əlizadə and Xəyal Həşimli, with Erhan Əliyev or R�
 Hüseynov as his partner. The journey checks the filter and scroll position
 after returning from match details. A second run after an offline process
 restart reopens the saved recaps and their original verification date. The
-journey opens Etibar Yunusov’s **Duellər** from his public-profile recap, checks
+journey opens the tournament results from Elçin’s featured first place with
+Erhan Əliyev and finds his third place with Rəhim Hüseynov. Find
+`season-medal-highlight`, `season-medal-tournament`, and `season-achievements`
+in `captures/light/` and `season-offline-achievements` in `captures/light-offline/`.
+The journey opens Etibar Yunusov’s **Duellər** from his public-profile recap, checks
 both formats, opens doubles match details, returns to the list, and reopens it
 offline. Find `season-duels-record`, `season-duel-results`, `season-duel-match`,
 and `season-duel-return` in `android-api36-singles-season` under `captures/light/`.

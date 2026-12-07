@@ -11,16 +11,50 @@ import java.util.List;
 final class TournamentAchievements implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    record Entry(long eventId, String name, TournamentCatalogue.Medal medal, LocalDate date) implements Serializable {
+    record Entry(long eventId, String name, TournamentCatalogue.Medal medal, LocalDate date,
+                 List<String> pair) implements Serializable {
         private static final long serialVersionUID = 1L;
+
+        Entry(long eventId, String name, TournamentCatalogue.Medal medal, LocalDate date) {
+            this(eventId, name, medal, date, null);
+        }
+    }
+
+    static TournamentAchievements forSeason(TournamentCatalogue catalogue, long playerId, int year) {
+        if (catalogue == null) return null;
+        var entries = new ArrayList<Entry>();
+        for (var format : TournamentCatalogue.Format.values()) {
+            for (var tournament : catalogue.entries(format)) {
+                if (tournament.end == null || tournament.end.getYear() != year) continue;
+                for (var placement : tournament.podium().entrySet()) {
+                    var medalists = placement.getValue();
+                    if (medalists.stream().noneMatch(player -> player.id == playerId)) continue;
+                    List<String> pair = null;
+                    if (format == TournamentCatalogue.Format.DOUBLES) {
+                        pair = new ArrayList<>(2);
+                        for (var medalist : medalists) pair.add(medalist.name);
+                    }
+                    entries.add(new Entry(tournament.id, tournament.name, placement.getKey(), tournament.end, pair));
+                }
+            }
+        }
+        entries.sort(Comparator.comparingInt((Entry entry) -> entry.medal().place)
+                .thenComparing(Entry::date, Comparator.reverseOrder()).thenComparingLong(Entry::eventId));
+        return new TournamentAchievements(entries, false, catalogue.sourceObservedAt);
     }
 
     final List<Entry> entries;
     final boolean incomplete;
+    final long sourceObservedAt;
 
     TournamentAchievements(List<Entry> entries, boolean incomplete) {
+        this(entries, incomplete, 0);
+    }
+
+    private TournamentAchievements(List<Entry> entries, boolean incomplete, long sourceObservedAt) {
         this.entries = new ArrayList<>(entries);
         this.incomplete = incomplete;
+        this.sourceObservedAt = sourceObservedAt;
     }
 
     static TournamentAchievements forPair(DoublesPair pair, PairMedals published, TournamentCatalogue catalogue) {

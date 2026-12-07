@@ -39,6 +39,11 @@ final class SeasonProductionFixtures {
     static final String SINGLES_RESULT = "15 Nov. 2026 · " + ILQAR + " — " + ERHAN + " · 3-2 · " + SINGLES_EVENT + " · Tək · Turnir · Final";
     static final String ERHAN_RESULT = "19 Oct. 2026 · Əlixan Əlizadə / Xəyal Həşimli — " + ELCIN + " / " + ERHAN
             + " · 1-3 · Ping Pong Club Qoşa Reytinq Turniri · Qoşalar · Turnir · Qrup oyunu";
+    static final String MEDAL_EVENT = "Ping Pong Club Qoşa Reytinq Turniri";
+    static final String MEDAL_HIGHLIGHT = "1-ci yer\n" + MEDAL_EVENT + "\n" + ERHAN + " / " + ELCIN;
+    static final String OTHER_MEDAL_ROW = "3-cü yer, " + MEDAL_EVENT + ", " + RAHIM + " / " + ELCIN + ", 30 noyabr 2026";
+    static final String MEDAL_RESULT = "09 Nov. 2026 · " + ERHAN + " / " + ELCIN
+            + " — Xəyal Həşimli / Əlixan Əlizadə · 3-2 · " + MEDAL_EVENT + " · Qoşalar · Turnir · 1/2";
     static final Map<String, String> PORTRAITS = Map.of(
             "/uploads/players-13-small.png", "portraits/ilqar.png",
             "/uploads/players-20-small.png", "portraits/etibar.png",
@@ -115,6 +120,7 @@ final class SeasonProductionFixtures {
                 .put("doublesMatches", etibarDoubles).put("duelMatches", etibarDuels).toString());
         publishMatchDetails(pages, ilqar);
         publishMatchDetails(pages, doubles);
+        publishMatchDetails(pages, etibarDoubles);
         publishMatchDetails(pages, etibarDuels);
         pages.put("/search?query=ilq", search(ILQAR_ID, ILQAR, "/uploads/players-13-small.png"));
         pages.put("/search?query=el%C3%A7", search(ELCIN_ID, ELCIN, "/uploads/players-22.png"));
@@ -125,6 +131,27 @@ final class SeasonProductionFixtures {
         profile(pages, 25, RAHIM, "/uploads/players-25.png");
         profile(pages, 7, "Əlixan Əlizadə", "/uploads/players-7.png");
         profile(pages, 70, "Xəyal Həşimli", "/uploads/players-70.png");
+    }
+
+    static void publishPodiums(Map<String, String> pages) {
+        pages.put("/tournaments-v1.json", """
+                {"version":1,"sourceObservedAt":1796617201931,"tournaments":[
+                  {"id":957,"name":"Ping Pong Club Qoşa Reytinq Turniri","format":"doubles","start":"2026-11-30","end":"2026-11-30",
+                   "podium":{"bronze":[{"id":25,"name":"Rəhim Hüseynov"},{"id":22,"name":"Elçin Mustafayev"}]}},
+                  {"id":938,"name":"Ping Pong Club Şəxsi Reytinq Turniri","format":"singles","start":"2026-11-15","end":"2026-11-15",
+                   "podium":{"gold":[{"id":13,"name":"İlqar Həsənov"}]}},
+                  {"id":931,"name":"Ping Pong Club Qoşa Reytinq Turniri","format":"doubles","start":"2026-11-09","end":"2026-11-09",
+                   "podium":{"gold":[{"id":14,"name":"Erhan Əliyev"},{"id":22,"name":"Elçin Mustafayev"}]}}
+                ]}
+                """);
+        pages.put("/matches/results/event/931", """
+                <main id="center"><div class="matches-box"><div><div class="divs-header">09 Nov. 2026</div>
+                <div><a href="/matches/30583"><div class="match-box">
+                <div class="col-3"><div>Erhan Əliyev</div><div>Elçin Mustafayev</div></div>
+                <div class="col-2"><div class="center">3-2</div></div>
+                <div class="col-3"><div>Xəyal Həşimli</div><div>Əlixan Əlizadə</div></div>
+                <div class="match-box-stage">1/2</div></div></a></div></div></div></main>
+                """);
     }
 
     private static JSONObject snapshot() throws JSONException {
