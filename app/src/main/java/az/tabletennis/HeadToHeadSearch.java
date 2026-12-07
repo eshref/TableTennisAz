@@ -28,7 +28,12 @@ final class HeadToHeadSearch {
         private static final long serialVersionUID = 1L;
     }
 
-    record Suggestion(Player player, String photoUrl) {}
+    record Suggestion(Player player, String photoUrl) {
+        boolean hasNamesake(List<Suggestion> suggestions) {
+            return suggestions.stream().map(Suggestion::player)
+                    .anyMatch(other -> other.id() != player.id() && other.name().equals(player.name()));
+        }
+    }
 
     enum Winner { FIRST, SECOND, NONE }
 

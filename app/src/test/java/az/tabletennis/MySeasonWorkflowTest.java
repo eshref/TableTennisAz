@@ -53,7 +53,7 @@ public class MySeasonWorkflowTest extends ProductUiScenario {
         // act
         clickText("Profili dəyiş");
         followNavigation();
-        findAndSelect("eli", OTHER_PLAYER);
+        findAndSelect("Əli", OTHER_PLAYER);
 
         // assert
         awaitText(VERIFIED);

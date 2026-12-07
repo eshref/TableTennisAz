@@ -383,9 +383,8 @@ public final class HeadToHeadActivity extends Activity {
 
             Button name = new Button(this);
             Presentation.action(name);
-            boolean duplicateName = suggestions.stream().map(Suggestion::player).anyMatch(other ->
-                    other.id() != player.id() && other.name().equals(player.name()));
-            name.setText(duplicateName ? getString(R.string.head_to_head_named_profile, player.name(), player.id()) : player.name());
+            name.setText(suggestion.hasNamesake(suggestions)
+                    ? getString(R.string.head_to_head_named_profile, player.name(), player.id()) : player.name());
             name.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             name.setPaddingRelative(0, dp(6), dp(12), dp(6));
             View.OnClickListener select = view -> {

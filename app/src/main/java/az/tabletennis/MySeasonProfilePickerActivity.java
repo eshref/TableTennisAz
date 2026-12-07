@@ -129,10 +129,9 @@ public final class MySeasonProfilePickerActivity extends Activity {
         status.setVisibility(View.GONE);
         for (var profile : profiles) {
             var player = profile.player();
-            boolean namesake = profiles.stream().anyMatch(other -> other.player().id() != player.id()
-                    && other.player().name().equals(player.name()));
             Button choice = new Button(this);
-            choice.setText(namesake ? getString(R.string.head_to_head_named_profile, player.name(), player.id()) : player.name());
+            choice.setText(profile.hasNamesake(profiles)
+                    ? getString(R.string.head_to_head_named_profile, player.name(), player.id()) : player.name());
             choice.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             Presentation.action(choice);
             choice.setOnClickListener(view -> chooseProfile(profile));

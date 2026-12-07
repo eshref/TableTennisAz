@@ -65,9 +65,10 @@ public final class SinglesSeasonDeviceTest {
 
                 // act
                 onView(withId(R.id.my_season)).perform(click());
-                searchFor("eli", OTHER_PLAYER);
+                searchFor("Əli");
 
                 // assert
+                awaitView(withText(OTHER_PLAYER));
                 capture("my-season-profile-picker");
 
                 // act
@@ -80,7 +81,8 @@ public final class SinglesSeasonDeviceTest {
 
                 // act
                 onView(withText(R.string.my_season_change_profile)).perform(scrollTo(), click());
-                searchFor("ilq", PLAYER);
+                searchFor("ilq");
+                awaitView(withText(PLAYER));
                 onView(withText(PLAYER)).perform(click());
 
                 // assert
@@ -218,10 +220,9 @@ public final class SinglesSeasonDeviceTest {
         onView(withId(R.id.my_season)).perform(scrollTo(), click());
     }
 
-    private void searchFor(String query, String player) {
+    private void searchFor(String query) {
         onView(withId(R.id.search)).perform(replaceText(query), closeSoftKeyboard());
         onView(withText(R.string.head_to_head_search)).perform(click());
-        awaitView(withText(player));
     }
 
     private int currentYear(RankingsApplication application) {

@@ -14,7 +14,7 @@ final class SinglesSeasonFixtures {
 
     static void publishProfileSearch(Map<String, String> pages) {
         pages.put("/search?query=ilq", directory(12, PLAYER));
-        pages.put("/search?query=eli", directory(14, OTHER_PLAYER));
+        pages.put("/search?query=%C9%99li", directory(14, OTHER_PLAYER));
     }
 
     private static String directory(long id, String name) {
