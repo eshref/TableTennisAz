@@ -21,10 +21,12 @@
     <string name="season_empty">Bu mövsüm üçün dərc edilmiş şəxsi nəticə yoxdur.</string>
     <string name="season_doubles_empty">Bu mövsüm üçün dərc edilmiş qoşa nəticə yoxdur.</string>
     <string name="season_duel_empty">Bu mövsüm üçün dərc edilmiş duel yoxdur.</string>
-    <string name="season_all_empty">Bu mövsüm üçün dərc edilmiş nəticə yoxdur.</string>
+    <string name="season_no_matches">Bu mövsüm üçün dərc edilmiş matç yoxdur.</string>
     <string name="season_coverage">Dərc edilmiş turnir və liqa matçları</string>
     <string name="season_win">Qələbə · %1$s–%2$s</string>
     <string name="season_catalogue_refresh">Turnir kataloqunun yenilənmə tarixi: %1$s</string>
+    <string name="season_catalogue_loading">Nailiyyətlər yüklənir…</string>
+    <string name="season_catalogue_saved">Turnir kataloqu yenilənmədi. Saxlanmış məlumat göstərilir.</string>
     <color name="season_poster">#092D24</color>
     <color name="season_poster_light">#0D6249</color>
     <color name="season_outline">#7765AB8C</color>

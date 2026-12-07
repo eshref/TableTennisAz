@@ -113,9 +113,9 @@ final class TournamentAchievementsView extends LinearLayout {
 
     void allowUpdates() { browsing = false; }
 
-    void bind(TournamentAchievements achievements) {
+    TournamentAchievements bind(TournamentAchievements achievements) {
         // Keep the browsed rows in place if the catalogue changes before Back.
-        if (browsing) return;
+        if (browsing) return displayed;
         displayed = achievements;
         boolean unavailable = achievements == null;
         boolean incomplete = !unavailable && achievements.incomplete;
@@ -128,6 +128,7 @@ final class TournamentAchievementsView extends LinearLayout {
             rows.removeAllViews();
         }
         appendRows();
+        return displayed;
     }
 
     private void appendRows() {

@@ -36,12 +36,14 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
     private static final String RESULT = "01 Jan. 2027 · Liqa rəqibi — " + PLAYER + " · 3-2 · Komanda Liqası · Tək · Turnir";
     private static final String DOUBLES_LEAGUE = "02 Jan. 2027 · Liqa rəqibi / Rəqib tərəfdaşı — "
             + PARTNER + " / " + PLAYER + " · 3-2 · Komanda Liqası · Qoşalar · Turnir";
+    private static final String CATALOGUE = "/tournaments-v1.json";
+    private static final String EMPTY_CATALOGUE = "{\"version\":1,\"tournaments\":[]}";
 
     @Test public void featuresTheMostRecentCompetitionWinAndOpensItsMatch() throws Exception {
         // arrange
         FixtureApplication.time = SeasonProductionFixtures.CLOCK;
         SeasonProductionFixtures.publish(website);
-        website.put("/tournaments-v1.json", "{\"version\":1,\"tournaments\":[]}");
+        website.put(CATALOGUE, EMPTY_CATALOGUE);
         openScreen();
         String highlight = "Qələbə · 3–0\nTəhsil Qoşa Reytinq Turniri\nMəryəm İmanova / Etibar Yunusov";
 
@@ -82,6 +84,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         // arrange
         FixtureApplication.time = SeasonProductionFixtures.CLOCK;
         SeasonProductionFixtures.publish(website);
+        website.put(CATALOGUE, EMPTY_CATALOGUE);
         website.compute(ETIBAR_RECAP, (path, body) -> body.replace("10 Feb. 2026", "04 Dec. 2026"));
         openScreen();
 
@@ -96,6 +99,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         // arrange
         FixtureApplication.time = SeasonProductionFixtures.CLOCK;
         SeasonProductionFixtures.publish(website);
+        website.put(CATALOGUE, EMPTY_CATALOGUE);
         var recap = new JSONObject(website.get(ETIBAR_RECAP));
         recap.getJSONArray("matches").getJSONObject(0).put("score", "3-2");
         recap.getJSONArray("doublesMatches").getJSONObject(0).put("score", "0-3");
@@ -115,7 +119,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         // arrange
         prepareResults();
         long catalogueDate = Instant.parse("2027-01-02T07:00:00Z").toEpochMilli();
-        website.put("/tournaments-v1.json", """
+        website.put(CATALOGUE, """
                 {"version":1,"sourceObservedAt":%d,"tournaments":[
                   {"id":905,"name":"Eyni gün kuboku","format":"singles","start":"2027-01-02","end":"2027-01-02",
                    "podium":{"gold":[{"id":13,"name":"İlqar Həsənov"}]}},
@@ -174,14 +178,14 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
     @Test public void aCatalogueRefreshCanAddActivityWithoutReplacingTheVerifiedMatchDate() throws Exception {
         // arrange
-        website.put("/tournaments-v1.json", "{\"version\":1,\"sourceObservedAt\":1798759200000,\"tournaments\":[]}");
+        website.put(CATALOGUE, EMPTY_CATALOGUE);
         givenPublishedSeason();
         openSeason(8014);
         awaitText("Bu mövsüm üçün dərc edilmiş şəxsi nəticə yoxdur.");
         awaitText(VERIFIED);
         website.remove(SinglesSeasonFixtures.INDEX);
         long catalogueDate = Instant.parse("2027-01-03T07:00:00Z").toEpochMilli();
-        website.put("/tournaments-v1.json", """
+        website.put(CATALOGUE, """
                 {"version":1,"sourceObservedAt":%d,"tournaments":[
                   {"id":901,"name":"Yeni il kuboku","format":"singles","start":"2026-12-31","end":"2027-01-02",
                    "podium":{"silver":[{"id":8014,"name":"İlqar Həsənov"}]}}
@@ -196,6 +200,43 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         awaitText(activity().getString(R.string.data_saved_failure));
         assertThat(visibleText()).contains(VERIFIED, "Turnir kataloqunun yenilənmə tarixi: 03.01.2027", "Şəxsi\n0–0")
                 .doesNotContain("Bu mövsüm üçün dərc edilmiş şəxsi nəticə yoxdur.");
+
+        // arrange
+        long olderDate = Instant.parse("2027-01-02T07:00:00Z").toEpochMilli();
+        website.put(CATALOGUE, "{\"version\":1,\"sourceObservedAt\":%d,\"tournaments\":[]}".formatted(olderDate));
+
+        // act
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText("Turnir kataloqu yenilənmədi. Saxlanmış məlumat göstərilir.");
+        assertThat(visibleText()).contains(VERIFIED, "Turnir kataloqunun yenilənmə tarixi: 03.01.2027",
+                "2-ci yer\nYeni il kuboku\n2 yanvar 2027");
+    }
+
+    @Test public void confirmsTheCatalogueBeforeUsingAMatchWinAsTheHighlight() throws Exception {
+        // arrange
+        FixtureApplication.time = SeasonProductionFixtures.CLOCK;
+        SeasonProductionFixtures.publish(website);
+        openScreen();
+
+        // act
+        openSeason(ETIBAR_ID, ETIBAR);
+
+        // assert
+        awaitText(SeasonProductionFixtures.VERIFIED_DATE);
+        awaitText("Nailiyyət məlumatı mövcud deyil.");
+        assertThat(activity().<View>findViewById(R.id.season_highlight)).isNull();
+
+        // arrange
+        website.put(CATALOGUE, EMPTY_CATALOGUE);
+
+        // act
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText("Qələbə · 3–0\nTəhsil Qoşa Reytinq Turniri\nMəryəm İmanova / Etibar Yunusov");
+        assertThat(visibleText()).doesNotContain("Nailiyyət məlumatı mövcud deyil.");
     }
 
     @Test public void opensBothDuelFormatsSeparatelyFromCompetitionResultsAndReopensThemOffline() throws Exception {
@@ -296,7 +337,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         // assert
         awaitText(SeasonProductionFixtures.VERIFIED_DATE);
         assertThat(visibleText()).contains("Şəxsi\n0–0", "Qoşa\n0–0", "Duellər", "1–1")
-                .doesNotContain(activity().getString(R.string.season_all_empty));
+                .doesNotContain(activity().getString(R.string.season_no_matches));
     }
 
     @Test public void opensThePublishedDoublesRecordAndFiltersBothProductionPartnerships() throws Exception {

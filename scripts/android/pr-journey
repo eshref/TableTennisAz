@@ -21,12 +21,14 @@ while IFS= read -r -d '' path; do
             screens=(singles-season) ;;
         app/src/main/java/az/tabletennis/TournamentAchievements*.java|\
         app/src/main/res/drawable/ic_achievement_ribbon.xml|app/src/main/res/values/profile_achievements.xml)
-            screens=(profile doubles-profile) ;;
+            screens=(profile doubles-profile singles-season) ;;
+        app/src/main/java/az/tabletennis/TournamentCatalogue*.java)
+            screens=(results profile doubles-profile singles-season) ;;
         app/src/main/java/az/tabletennis/ChartActivity.java|app/src/main/java/az/tabletennis/RatingChartView.java|app/src/androidTest/java/az/tabletennis/RatingHistoryDeviceTest.java)
             screens=(rating-history) ;;
         app/src/main/java/az/tabletennis/ResultsActivity.java|app/src/main/java/az/tabletennis/ResultsSelection.java|\
         app/src/main/java/az/tabletennis/DuelsActivity.java|app/src/main/java/az/tabletennis/MatchFeedActivity.java|\
-        app/src/main/java/az/tabletennis/SinglesTournamentsActivity.java|app/src/main/java/az/tabletennis/TournamentCatalogue*.java|\
+        app/src/main/java/az/tabletennis/SinglesTournamentsActivity.java|\
         app/src/main/java/az/tabletennis/DoublesTournamentsActivity.java|app/src/main/java/az/tabletennis/TournamentsActivity.java|\
         app/src/main/java/az/tabletennis/TournamentResultsActivity.java|app/src/main/java/az/tabletennis/TournamentPodiumView.java|\
         app/src/main/java/az/tabletennis/TournamentGroups.java|app/src/main/res/values/tournament_results_strings.xml|\

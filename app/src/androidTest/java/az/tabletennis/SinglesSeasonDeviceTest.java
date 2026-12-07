@@ -52,6 +52,7 @@ import android.view.View;
 import android.widget.ScrollView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.NoMatchingViewException;
+import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -171,7 +172,7 @@ public final class SinglesSeasonDeviceTest {
                 capture("season-poster");
 
                 // act
-                onView(withId(R.id.season_highlight)).perform(scrollTo());
+                awaitView(allOf(withId(R.id.season_highlight), withText(MEDAL_HIGHLIGHT)), scrollTo());
 
                 // assert
                 onView(withId(R.id.season_highlight)).check(matches(withText(MEDAL_HIGHLIGHT)));
@@ -473,11 +474,13 @@ public final class SinglesSeasonDeviceTest {
         return position[0];
     }
 
-    private void awaitView(Matcher<View> matcher) {
+    private void awaitView(Matcher<View> matcher, ViewAction... reveal) {
         long deadline = SystemClock.elapsedRealtime() + 15_000;
         while (true) {
             try {
-                onView(matcher).check(matches(isDisplayed()));
+                var view = onView(matcher);
+                if (reveal.length > 0) view.perform(reveal);
+                view.check(matches(isDisplayed()));
                 return;
             } catch (NoMatchingViewException missing) {
                 if (SystemClock.elapsedRealtime() >= deadline) throw missing;

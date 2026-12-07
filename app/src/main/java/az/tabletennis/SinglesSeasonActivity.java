@@ -50,9 +50,13 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private TournamentAchievementsView achievements;
     private LinearLayout highlightArea;
     private TextView catalogueDate;
+    private TextView catalogueStatus;
     private TextView emptyRecord;
+    private boolean catalogueLoading;
+    private boolean catalogueRefreshFailed;
     private final Consumer<SavedData<TournamentCatalogue>> catalogueObserver = snapshot -> {
         catalogue = snapshot == null ? null : snapshot.value;
+        if (catalogue != null) catalogueRefreshFailed = false;
         if (screen == Screen.POSTER) renderHighlights();
     };
 
@@ -96,7 +100,9 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     @Override protected void onStart() {
         super.onStart();
-        if (achievements != null) application.tournamentCatalogues().observe(catalogueObserver);
+        if (achievements == null) return;
+        application.tournamentCatalogues().observe(catalogueObserver);
+        if (catalogue == null && application.isOnline()) refreshCatalogue();
     }
 
     @Override protected void onStop() {
@@ -113,8 +119,25 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     @Override protected void refreshFromAction() {
-        if (application.isOnline()) application.tournamentCatalogues().refresh();
+        if (application.isOnline()) {
+            achievements.allowUpdates();
+            refreshCatalogue();
+        }
         super.refreshFromAction();
+    }
+
+    private void refreshCatalogue() {
+        if (catalogueLoading) return;
+        catalogueLoading = true;
+        catalogueRefreshFailed = false;
+        if (screen == Screen.POSTER) renderHighlights();
+        application.tournamentCatalogues().refresh().whenComplete((next, failure) -> {
+            if (isDestroyed()) return;
+            catalogueLoading = false;
+            catalogueRefreshFailed = failure != null;
+            // The catalogue observer receives the saved snapshot on success.
+            if (catalogueRefreshFailed && screen == Screen.POSTER) renderHighlights();
+        });
     }
 
     @Override protected boolean needsRefresh() {
@@ -195,7 +218,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
             panel.addView(recordRow(getString(R.string.duel_results), wins, losses,
                     getString(R.string.season_duel_action, wins, losses), () -> switchView(Screen.DUELS, 0)));
         } else if (!hasCompetition) {
-            emptyRecord = label(getString(doubles == null ? R.string.season_empty : R.string.season_all_empty), 16);
+            emptyRecord = label(getString(doubles == null ? R.string.season_empty : R.string.season_no_matches), 16);
             content.addView(emptyRecord);
         }
         addHighlights(poster);
@@ -209,15 +232,16 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         catalogueDate = label("", 13);
         catalogueDate.setTextColor(getColor(R.color.secondary));
         content.addView(catalogueDate);
+        catalogueStatus = label("", 14);
+        catalogueStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        content.addView(catalogueStatus);
         renderHighlights();
     }
 
     private void renderHighlights() {
         if (highlightArea == null) return;
-        var season = TournamentAchievements.forSeason(catalogue, playerId, year);
-        boolean hasMedals = !season.entries.isEmpty();
-        achievements.allowUpdates();
-        achievements.bind(season);
+        var season = achievements.bind(TournamentAchievements.forSeason(catalogue, playerId, year));
+        boolean hasMedals = season != null && !season.entries.isEmpty();
         if (emptyRecord != null) emptyRecord.setVisibility(hasMedals ? View.GONE : View.VISIBLE);
 
         highlightArea.removeAllViews();
@@ -228,15 +252,21 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
                     : getString(R.string.season_pair, best.pair().get(0), best.pair().get(1)));
             String title = getString(TournamentAchievementsView.placementLabel(best.medal()));
             highlightArea.addView(highlightButton(title, details, () -> openTournament(best)));
-        } else if (recap != null && recap.recentWin() != null) {
+        } else if (season != null && recap != null && recap.recentWin() != null) {
             highlightArea.addView(winHighlight(recap.recentWin()));
         }
 
-        String date = hasMedals && catalogue.sourceObservedAt > 0
-                ? SOURCE_DAY.format(Instant.ofEpochMilli(catalogue.sourceObservedAt)) : "";
+        String date = season != null && season.sourceObservedAt > 0
+                ? SOURCE_DAY.format(Instant.ofEpochMilli(season.sourceObservedAt)) : "";
         boolean showDate = !date.isEmpty() && (recap == null || !date.equals(SOURCE_DAY.format(recap.refreshedAt())));
         catalogueDate.setText(showDate ? getString(R.string.season_catalogue_refresh, date) : "");
         catalogueDate.setVisibility(showDate ? View.VISIBLE : View.GONE);
+        boolean waitingForCatalogue = season == null && catalogueLoading;
+        if (waitingForCatalogue) achievements.setVisibility(View.GONE);
+        String status = waitingForCatalogue ? getString(R.string.season_catalogue_loading) : "";
+        if (catalogueRefreshFailed && season != null) status = getString(R.string.season_catalogue_saved);
+        catalogueStatus.setText(status);
+        catalogueStatus.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private Button winHighlight(MatchSummary match) {
