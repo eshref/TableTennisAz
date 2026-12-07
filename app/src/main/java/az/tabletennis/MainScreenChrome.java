@@ -215,6 +215,12 @@ final class MainScreenChrome {
             destinationSize.bottomMargin = dp(6);
             panel.addView(destinationRow(target), destinationSize);
         }
+        Button mySeason = drawerAction(R.id.my_season, R.string.my_season, R.drawable.ic_calendar);
+        mySeason.setOnClickListener(view -> {
+            closeDrawer();
+            activity.startActivity(MySeasonProfilePickerActivity.openShortcut(activity));
+        });
+        panel.addView(mySeason);
         panel.addView(tournamentAlertsLink());
         panel.addView(privacyPolicyLink());
         panel.addView(new View(activity), new LinearLayout.LayoutParams(1, 0, 1));

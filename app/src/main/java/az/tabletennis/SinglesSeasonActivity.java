@@ -1,5 +1,6 @@
 package az.tabletennis;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -31,19 +32,26 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private String playerName;
     private String photoUrl;
     private int year;
+    private boolean fromShortcut;
     private boolean showingResults;
     private OnBackInvokedCallback resultsBack;
 
     static Intent open(ProfileActivity activity, PlayerProfile profile) {
-        return new Intent(activity, SinglesSeasonActivity.class).putExtra("playerId", profile.id)
-                .putExtra("playerName", profile.name).putExtra("photoUrl", profile.photoUrl);
+        return open(activity, profile.id, profile.name, profile.photoUrl, false);
+    }
+
+    static Intent open(Context context, long id, String name, String photoUrl, boolean fromShortcut) {
+        return new Intent(context, SinglesSeasonActivity.class).putExtra("playerId", id)
+                .putExtra("playerName", name).putExtra("photoUrl", photoUrl).putExtra("fromShortcut", fromShortcut);
     }
 
     @Override protected int detailTitle() {
-        return showingResults ? R.string.season_singles_results : R.string.season;
+        if (showingResults) return R.string.season_singles_results;
+        return fromShortcut ? R.string.my_season : R.string.season;
     }
 
     @Override public void onCreate(Bundle state) {
+        fromShortcut = getIntent().getBooleanExtra("fromShortcut", false);
         showingResults = state != null && state.getBoolean("showingResults");
         super.onCreate(state);
         playerId = getIntent().getLongExtra("playerId", 0);
@@ -104,10 +112,19 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         }
         if (recap.matches().isEmpty()) content.addView(label(getString(R.string.season_empty), 16));
         else if (!showingResults) content.addView(label(getString(R.string.season_coverage), 14));
+        addChangeProfileAction();
     }
 
     @Override protected void renderUnavailable() {
         poster();
+        addChangeProfileAction();
+    }
+
+    private void addChangeProfileAction() {
+        if (fromShortcut && !showingResults) {
+            content.addView(button(getString(R.string.my_season_change_profile),
+                    () -> startActivity(MySeasonProfilePickerActivity.openPicker(this))));
+        }
     }
 
     private void switchView(boolean results) {

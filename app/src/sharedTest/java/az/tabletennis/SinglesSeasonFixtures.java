@@ -6,10 +6,21 @@ final class SinglesSeasonFixtures {
     static final String INDEX = "/singles-season-v1/index.json";
     static final String RECAP = "/singles-season-v1/12.json";
     static final String PLAYER = "İlqar Həsənov";
+    static final String OTHER_PLAYER = "Işıl Əliyeva";
     static final String LEAGUE = "Komanda Liqası";
     static final String TOURNAMENT = "Yanvar turniri";
 
     private SinglesSeasonFixtures() {}
+
+    static void publishProfileSearch(Map<String, String> pages) {
+        pages.put("/search?query=ilq", directory(12, PLAYER));
+        pages.put("/search?query=%C9%99li", directory(14, OTHER_PLAYER));
+    }
+
+    private static String directory(long id, String name) {
+        return "<main id='center'><div class='ranking-page-list'><a href='/players/" + id
+                + "'><span class='rank-name'>" + name + "</span></a></div></main>";
+    }
 
     static void publish(Map<String, String> pages, int year, String refreshedAt) {
         String header = "\"schema\":1,\"year\":" + year + ",\"refreshedAt\":\"" + refreshedAt + "\"";

@@ -14,7 +14,8 @@ while IFS= read -r -d '' path; do
             screens=(profile singles-season) ;;
         app/src/androidTest/java/az/tabletennis/ProfileDeviceTest.java)
             screens=(profile) ;;
-        app/src/main/java/az/tabletennis/SinglesSeason*.java|app/src/main/res/values/singles_season.xml|\
+        app/src/main/java/az/tabletennis/SinglesSeason*.java|app/src/main/java/az/tabletennis/MySeason*.java|\
+        app/src/main/res/values/singles_season.xml|\
         app/src/androidTest/java/az/tabletennis/SinglesSeasonDeviceTest.java|app/src/sharedTest/java/az/tabletennis/SinglesSeasonFixtures.java)
             screens=(singles-season) ;;
         app/src/main/java/az/tabletennis/TournamentAchievements*.java|\
@@ -37,8 +38,10 @@ while IFS= read -r -d '' path; do
             screens=(doubles-profile) ;;
         app/src/main/java/az/tabletennis/ChartObservationRow.java)
             screens=(rating-history doubles-profile) ;;
+        app/src/main/java/az/tabletennis/HeadToHeadSearch.java|app/src/main/res/values/head_to_head_strings.xml)
+            screens=(head-to-head singles-season) ;;
         app/src/main/java/az/tabletennis/HeadToHead*.java|app/src/main/res/drawable/ic_head_to_head.xml|\
-        app/src/main/res/values/head_to_head_strings.xml|app/src/androidTest/java/az/tabletennis/HeadToHeadDeviceTest.java|\
+        app/src/androidTest/java/az/tabletennis/HeadToHeadDeviceTest.java|\
         app/src/sharedTest/java/az/tabletennis/HeadToHeadFixtures.java)
             screens=(head-to-head) ;;
         app/src/main/java/az/tabletennis/League*.java|app/src/main/res/drawable/ic_league_standings.xml|\
