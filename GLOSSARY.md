@@ -46,6 +46,18 @@ A tournament in which doubles pairs compete for the tournament standings.
 **Team tournament**:
 A tournament in which team lineups compete for the tournament standings.
 
+**Playing season**:
+The calendar year from January 1 through December 31 used by My Season. A **Match result** belongs to the year the match was played, and a **Tournament achievement** belongs to the year the tournament ended.
+
+**Season record**:
+A **Player**’s wins and losses in published tournament matches and individual matches within **Team fixtures** in a **League season**, shown separately for singles and doubles within a **Playing season**. The doubles record includes every **Doubles pair** the player competed with in those matches.
+
+**Season recap**:
+A summary of a **Player**’s **Season record**, **Tournament achievements**, and separate **Duel** results for a **Playing season**. Each doubles achievement names the **Doubles pair** that earned it.
+
+**Season highlight**:
+A published **Tournament achievement** or match win featured in a **Season recap**. A doubles highlight names both players in the **Doubles pair**.
+
 **League season**:
 A team competition listed in the website’s Liqalar section, with its own standings, team rosters, and fixtures.
 
