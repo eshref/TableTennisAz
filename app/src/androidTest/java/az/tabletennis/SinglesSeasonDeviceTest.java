@@ -1,8 +1,11 @@
 package az.tabletennis;
 
+import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
+import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
@@ -11,15 +14,16 @@ import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static az.tabletennis.SinglesSeasonFixtures.LEAGUE;
+import static az.tabletennis.SinglesSeasonFixtures.OTHER_PLAYER;
 import static az.tabletennis.SinglesSeasonFixtures.PLAYER;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
-import android.content.Intent;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.ScrollView;
@@ -48,12 +52,59 @@ public final class SinglesSeasonDeviceTest {
         // arrange
         var application = (FixtureTestRunner.FixtureApplication) context().getApplicationContext();
         int year = currentYear(application);
-        givenPublicProfile(application);
+        givenPublicProfiles(application);
         try (MockWebServer server = new MockWebServer()) {
             givenPublishedResults(server, application, year);
-            try (ActivityScenario<ProfileActivity> profile = openProfile()) {
+            try (ActivityScenario<RankingsActivity> rankings = ActivityScenario.launch(RankingsActivity.class)) {
                 // act
+                onView(withId(R.id.open_menu)).perform(click());
+
+                // assert
+                onView(withId(R.id.my_season)).perform(scrollTo()).check(matches(withText("Mövsümüm")));
+                capture("my-season-menu");
+
+                // act
+                onView(withId(R.id.my_season)).perform(click());
+                searchFor("eli", OTHER_PLAYER);
+
+                // assert
+                capture("my-season-profile-picker");
+
+                // act
+                onView(withText(OTHER_PLAYER)).perform(click());
+
+                // assert
+                awaitView(withText(verificationDate(year)));
+                onView(withText(OTHER_PLAYER)).check(matches(isDisplayed()));
+                onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n0–0")));
+
+                // act
+                onView(withText(R.string.my_season_change_profile)).perform(scrollTo(), click());
+                searchFor("ilq", PLAYER);
+                onView(withText(PLAYER)).perform(click());
+
+                // assert
+                awaitView(withText(verificationDate(year)));
+                onView(withText(PLAYER)).check(matches(isDisplayed()));
+                onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n7–1")));
+                capture("my-season-changed-profile");
+
+                // act
+                pressBack();
+                onView(withId(R.id.search)).perform(replaceText(OTHER_PLAYER), closeSoftKeyboard());
+                onData(equalTo("1. " + OTHER_PLAYER + " — 800 xal")).inAdapterView(withId(android.R.id.list)).perform(click());
                 onView(withId(R.id.profile_season_action)).perform(scrollTo(), click());
+
+                // assert
+                awaitView(withText(verificationDate(year)));
+                onView(withText(R.string.season)).check(matches(isDisplayed()));
+                onView(withText(OTHER_PLAYER)).check(matches(isDisplayed()));
+                capture("season-other-profile");
+
+                // act
+                pressBack();
+                pressBack();
+                openMySeason();
 
                 // assert
                 awaitView(withText(verificationDate(year)));
@@ -96,7 +147,7 @@ public final class SinglesSeasonDeviceTest {
                 pressBack();
 
                 // assert
-                onView(withId(R.id.profile_name)).check(matches(withText(PLAYER)));
+                onView(withId(R.id.search)).check(matches(withText(OTHER_PLAYER)));
             } finally {
                 application.fixtureClient = null;
             }
@@ -109,13 +160,14 @@ public final class SinglesSeasonDeviceTest {
                 "light-offline".equals(InstrumentationRegistry.getArguments().getString("capturePrefix")));
         var application = (RankingsApplication) context().getApplicationContext();
         int year = currentYear(application);
-        try (ActivityScenario<ProfileActivity> profile = openProfile()) {
+        try (ActivityScenario<RankingsActivity> rankings = ActivityScenario.launch(RankingsActivity.class)) {
             // act
-            onView(withId(R.id.profile_season_action)).perform(scrollTo(), click());
+            openMySeason();
 
             // assert
             onView(withText(verificationDate(year))).check(matches(isDisplayed()));
             onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
+            onView(withText(PLAYER)).check(matches(isDisplayed()));
             onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n7–1")));
             capture("season-offline-poster");
 
@@ -131,9 +183,12 @@ public final class SinglesSeasonDeviceTest {
         }
     }
 
-    private void givenPublicProfile(RankingsApplication application) throws Exception {
-        var profile = new PlayerProfile(12, PLAYER, 800, List.of(), List.of("/matches/results/player/12"), null);
-        new SavedDataStore<>(application, "profile-12", PlayerProfile.class)
+    private void givenPublicProfiles(RankingsApplication application) throws Exception {
+        application.deleteSharedPreferences("my-season-profile");
+        new RankingsStore(application).write(new RankingSnapshot(List.of(
+                new RankingSnapshot.Player(14, OTHER_PLAYER, 800)), application.clock().millis()));
+        var profile = new PlayerProfile(14, OTHER_PLAYER, 800, List.of(), List.of("/matches/results/player/14"), null);
+        new SavedDataStore<>(application, "profile-14", PlayerProfile.class)
                 .write(new SavedData<>(profile, application.clock().millis()));
         var portraits = new File(application.getFilesDir(), "player-portraits").toPath();
         Files.createDirectories(portraits);
@@ -147,6 +202,7 @@ public final class SinglesSeasonDeviceTest {
         var pages = new HashMap<String, String>();
         String verified = LocalDate.of(year, 1, 18).atStartOfDay(SinglesSeasonSource.BAKU).toInstant().toString();
         SinglesSeasonFixtures.publish(pages, year, verified);
+        SinglesSeasonFixtures.publishProfileSearch(pages);
         server.setDispatcher(new Dispatcher() {
             @Override public MockResponse dispatch(RecordedRequest request) {
                 String body = pages.get(request.getPath());
@@ -157,8 +213,15 @@ public final class SinglesSeasonDeviceTest {
         application.hostWebsiteFixtures(server);
     }
 
-    private ActivityScenario<ProfileActivity> openProfile() {
-        return ActivityScenario.launch(new Intent(context(), ProfileActivity.class).putExtra("playerId", 12L));
+    private void openMySeason() {
+        onView(withId(R.id.open_menu)).perform(click());
+        onView(withId(R.id.my_season)).perform(scrollTo(), click());
+    }
+
+    private void searchFor(String query, String player) {
+        onView(withId(R.id.search)).perform(replaceText(query), closeSoftKeyboard());
+        onView(withText(R.string.head_to_head_search)).perform(click());
+        awaitView(withText(player));
     }
 
     private int currentYear(RankingsApplication application) {

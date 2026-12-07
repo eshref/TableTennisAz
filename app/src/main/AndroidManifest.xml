@@ -14,6 +14,8 @@
         </service>
         <activity android:name=".ProfileActivity" android:exported="false" />
         <activity android:name=".SinglesSeasonActivity" android:exported="false" />
+        <activity android:name=".MySeasonProfilePickerActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".MatchActivity" android:exported="false" />
         <activity android:name=".ChartActivity" android:exported="false" />
         <activity android:name=".ResultsActivity" android:exported="false" />
