@@ -29,46 +29,80 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
     private static final String DOUBLES_LEAGUE = "02 Jan. 2027 · Liqa rəqibi / Rəqib tərəfdaşı — "
             + PARTNER + " / " + PLAYER + " · 3-2 · Komanda Liqası · Qoşalar · Turnir";
 
-    @Test public void opensTheFullDoublesRecordAndEachDistinctPartnershipFromTheSavedRecap() throws Exception {
+    @Test public void opensThePublishedDoublesRecordAndFiltersBothProductionPartnerships() throws Exception {
+        // arrange
+        FixtureApplication.time = SeasonProductionFixtures.CLOCK;
+        SeasonProductionFixtures.publish(website);
+        openScreen();
+
+        // act
+        openSeason(SeasonProductionFixtures.ELCIN_ID, SeasonProductionFixtures.ELCIN);
+
+        // assert
+        awaitText(SeasonProductionFixtures.VERIFIED_DATE);
+        assertThat(visibleText()).contains(SeasonProductionFixtures.ELCIN_RECORD, SeasonProductionFixtures.DOUBLES_RECORD,
+                "Qoşa tərəfdaşları", SeasonProductionFixtures.ERHAN, SeasonProductionFixtures.RAHIM, "3–3", "0–1");
+
+        // act
+        clickText(SeasonProductionFixtures.DOUBLES_RECORD);
+
+        // assert
+        assertThat(visibleText()).filteredOn(text -> text.contains(" · Qoşalar · Turnir")).hasSize(7);
+        assertThat(visibleText()).contains(SeasonProductionFixtures.ERHAN_RESULT, SeasonProductionFixtures.RAHIM_EVENT);
+
+        // act
+        activity().onBackPressed();
+        clickText(SeasonProductionFixtures.ERHAN_ROW);
+
+        // assert
+        assertThat(visibleText()).filteredOn(text -> text.contains(" · Qoşalar · Turnir")).hasSize(6);
+        assertThat(visibleText()).contains(SeasonProductionFixtures.ERHAN_RESULT).doesNotContain(SeasonProductionFixtures.RAHIM_EVENT);
+
+        // act
+        clickText(SeasonProductionFixtures.ERHAN_RESULT);
+        followNavigation();
+
+        // assert
+        awaitText("Ping Pong Club Qoşa Reytinq Turniri");
+        assertThat(text(R.id.match_score_right)).isEqualTo("3");
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        restart();
+        openSeason(SeasonProductionFixtures.ELCIN_ID, SeasonProductionFixtures.ELCIN);
+        clickText(SeasonProductionFixtures.RAHIM_ROW);
+
+        // assert
+        assertThat(visibleText()).contains(SeasonProductionFixtures.VERIFIED_DATE, activity().getString(R.string.offline_saved));
+        assertThat(visibleText()).filteredOn(text -> text.contains(" · Qoşalar · Turnir"))
+                .singleElement().asString().contains(SeasonProductionFixtures.RAHIM_EVENT);
+    }
+
+    @Test public void distinguishesSameNamePartnersAndPreservesTheirSavedResultsAfterARefreshWithoutDoubles() throws Exception {
         // arrange
         givenPublishedSeason();
         SinglesSeasonFixtures.publishDoubles(website, 2027);
 
         // act
-        openSeason(12);
+        openSeason(13);
 
         // assert
         awaitText(VERIFIED);
-        assertThat(visibleText()).contains("Şəxsi\n7–1", "Qoşa\n10–2", "Qoşa tərəfdaşları", HISTORICAL_PARTNER_ROW, OTHER_PARTNER_ROW);
+        assertThat(visibleText()).contains("Qoşa\n10–2", HISTORICAL_PARTNER_ROW, OTHER_PARTNER_ROW);
 
         // act
-        clickText("Qoşa\n10–2");
-
-        // assert
-        assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşalar · Turnir")).hasSize(12);
-        assertThat(visibleText()).contains(DOUBLES_LEAGUE).anyMatch(text -> text.contains(SECOND_PAIR_EVENT));
-
-        // act
-        activity().onBackPressed();
-        clickText(HISTORICAL_PARTNER_ROW);
+        clickText(HISTORICAL_PARTNER_ROW + " ilə. 5 qələbə, 1 məğlubiyyət.");
 
         // assert
         assertThat(visibleText()).filteredOn(text -> text.endsWith(" · Qoşalar · Turnir")).hasSize(6);
         assertThat(visibleText()).contains(DOUBLES_LEAGUE).noneMatch(text -> text.contains(SECOND_PAIR_EVENT));
 
-        // act
-        clickText(DOUBLES_LEAGUE);
-        followNavigation();
-
-        // assert
-        awaitText(LEAGUE);
-        assertThat(text(R.id.match_score_right)).isEqualTo("2");
-
         // arrange
         SinglesSeasonFixtures.publish(website, 2027, "2027-01-02T05:00:00Z");
 
         // act
-        back();
         activity().findViewById(R.id.refresh).performClick();
 
         // assert
@@ -80,8 +114,8 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
         // act
         restart();
-        openSeason(12);
-        clickText(OTHER_PARTNER_ROW);
+        openSeason(13);
+        clickText(OTHER_PARTNER_ROW + " ilə. 5 qələbə, 1 məğlubiyyət.");
 
         // assert
         assertThat(visibleText()).contains(VERIFIED, activity().getString(R.string.offline_saved));
@@ -94,7 +128,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         givenPublishedSeason();
 
         // act
-        openSeason(12);
+        openSeason(13);
 
         // assert
         awaitText(VERIFIED);
@@ -120,7 +154,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
         // act
         restart();
-        openSeason(12);
+        openSeason(13);
 
         // assert
         awaitText(VERIFIED);
@@ -139,7 +173,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         givenPublishedSeason();
 
         // act
-        openSeason(14);
+        openSeason(8014);
 
         // assert
         awaitText("Bu mövsüm üçün dərc edilmiş şəxsi nəticə yoxdur.");
@@ -151,10 +185,10 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         // arrange
         givenPublishedSeason();
         String correct = website.get(RECAP);
-        website.put(RECAP, correct.replace("\"playerId\":12", "\"playerId\":14"));
+        website.put(RECAP, correct.replace("\"playerId\":13", "\"playerId\":8014"));
 
         // act
-        openSeason(12);
+        openSeason(13);
 
         // assert
         awaitText(activity().getString(R.string.data_unavailable));
@@ -190,7 +224,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         website.put(RECAP, shard.toString());
 
         // act
-        openSeason(12);
+        openSeason(13);
 
         // assert
         awaitText(activity().getString(R.string.data_unavailable));
@@ -203,11 +237,11 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         givenPublishedSeason();
         String olderIndex = website.get(SinglesSeasonFixtures.INDEX);
         String olderRecap = website.get(RECAP);
-        openSeason(12);
+        openSeason(13);
         awaitText(VERIFIED);
         String refreshed = "Mənbənin yenilənmə tarixi: 02.01.2027";
         var newerIndex = new JSONObject(olderIndex).put("refreshedAt", "2027-01-02T05:00:00Z");
-        newerIndex.getJSONObject("players").put("12", 7);
+        newerIndex.getJSONObject("players").put("13", 7);
         var newerRecap = new JSONObject(olderRecap).put("refreshedAt", "2027-01-02T05:00:00Z");
         newerRecap.getJSONArray("matches").remove(7);
         website.put(SinglesSeasonFixtures.INDEX, newerIndex.toString());
@@ -241,15 +275,19 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
     private void givenPublishedSeason() throws Exception {
         FixtureApplication.time = Clock.fixed(Instant.parse("2026-12-31T23:30:00Z"), ZoneOffset.UTC);
-        prepareProfile(12, PLAYER);
-        prepareProfile(14, PLAYER);
+        prepareProfile(13, PLAYER);
+        prepareProfile(8014, PLAYER);
         SinglesSeasonFixtures.publish(website, 2027, "2026-12-31T22:00:00Z");
         openScreen();
     }
 
     private void openSeason(long player) throws Exception {
+        openSeason(player, PLAYER);
+    }
+
+    private void openSeason(long player, String name) throws Exception {
         openDirect(ProfileActivity.class, "playerId", player);
-        awaitText(PLAYER);
+        awaitText(name);
         clickText("Mövsüm");
         followNavigation();
     }

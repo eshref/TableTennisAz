@@ -4,16 +4,19 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.RelativeSizeSpan;
+import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.window.OnBackInvokedCallback;
@@ -122,17 +125,22 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private void renderPoster(SinglesSeasonSource.Recap recap) {
         LinearLayout poster = poster();
         LinearLayout records = new LinearLayout(this);
+        var frame = Presentation.shape(this, android.R.color.transparent);
+        frame.setCornerRadius(dp(10));
+        frame.setStroke(dp(1), getColor(R.color.season_outline));
+        records.setBackground(frame);
+        records.setClipToOutline(true);
         poster.addView(records, new LinearLayout.LayoutParams(-1, -2));
         records.addView(recordButton(Screen.SINGLES, recap.wins(), recap.losses()), new LinearLayout.LayoutParams(0, -1, 1));
         var doubles = recap.doubles();
         if (doubles != null) {
             int wins = recap.doublesWins();
-            var size = new LinearLayout.LayoutParams(0, -1, 1);
-            size.setMarginStart(dp(8));
-            records.addView(recordButton(Screen.DOUBLES, wins, doubles.size() - wins), size);
+            addDivider(records, R.color.season_outline, dp(1), -1);
+            records.addView(recordButton(Screen.DOUBLES, wins, doubles.size() - wins), new LinearLayout.LayoutParams(0, -1, 1));
         }
         TextView key = label(getString(R.string.season_record_key), 14);
         key.setTextColor(getColor(R.color.season_on_poster_muted));
+        key.setPadding(0, dp(4), 0, 0);
         poster.addView(key);
 
         if (doubles != null && !doubles.isEmpty()) addPartners(recap.partnerships().values());
@@ -145,19 +153,67 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     private void addPartners(Collection<SinglesSeasonSource.Partnership> partnerships) {
         TextView heading = label(getString(R.string.season_partners), 18);
-        heading.setPadding(0, dp(12), 0, 0);
+        heading.setPadding(0, dp(16), 0, dp(7));
+        heading.setTypeface(null, Typeface.BOLD);
         ViewCompat.setAccessibilityHeading(heading, true);
         content.addView(heading);
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        var shape = Presentation.shape(this, R.color.surface);
+        shape.setCornerRadius(dp(11));
+        shape.setStroke(dp(1), getColor(R.color.line));
+        panel.setBackground(shape);
+        panel.setClipToOutline(true);
+        content.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+        boolean first = true;
         for (var partner : partnerships) {
             String name = partnerLabel(partner, partnerships);
             int wins = partner.wins();
             int losses = partner.results().size() - wins;
-            Button row = button(getString(R.string.season_partner_record, name, wins, losses),
-                    () -> switchView(Screen.PARTNER, partner.partnerId()));
-            row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            row.setContentDescription(getString(R.string.season_partner_action, name, wins, losses));
-            content.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            if (!first) addDivider(panel, R.color.line, -1, dp(1));
+            first = false;
+            panel.addView(partnerRow(partner.partnerId(), name, wins, losses), new LinearLayout.LayoutParams(-1, -2));
         }
+    }
+
+    private View partnerRow(long id, String name, int wins, int losses) {
+        LinearLayout row = new LinearLayout(this) {
+            @Override public CharSequence getAccessibilityClassName() { return Button.class.getName(); }
+        };
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(dp(10), dp(8), dp(8), dp(8));
+        row.setMinimumHeight(dp(52));
+        row.setFocusable(true);
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.soft)), null,
+                Presentation.shape(this, R.color.surface)));
+        row.setContentDescription(getString(R.string.season_partner_action, name, wins, losses));
+        row.setOnClickListener(view -> switchView(Screen.PARTNER, id));
+
+        PlayerPortraitView portrait = new PlayerPortraitView(this);
+        var size = new LinearLayout.LayoutParams(dp(36), dp(36));
+        size.setMarginEnd(dp(9));
+        row.addView(portrait, size);
+        application.photos().bindProfile(portrait, id, null, application.isOnline());
+        TextView player = label(name, 15);
+        player.setTypeface(null, Typeface.BOLD);
+        row.addView(player, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView score = label(getString(R.string.season_score, wins, losses), 15);
+        score.setTypeface(null, Typeface.BOLD);
+        score.setPaddingRelative(dp(8), 0, 0, 0);
+        row.addView(score);
+        ImageView arrow = new ImageView(this);
+        arrow.setImageResource(R.drawable.ic_chevron);
+        row.addView(arrow, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        for (View part : List.of(portrait, player, score, arrow))
+            part.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return row;
+    }
+
+    private void addDivider(LinearLayout parent, int color, int width, int height) {
+        View divider = new View(this);
+        divider.setBackgroundColor(getColor(color));
+        parent.addView(divider, new LinearLayout.LayoutParams(width, height));
     }
 
     private String partnerLabel(SinglesSeasonSource.Partnership partner, Collection<SinglesSeasonSource.Partnership> partnerships) {
@@ -228,7 +284,8 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         poster.setId(R.id.season_poster);
         poster.setOrientation(LinearLayout.VERTICAL);
         poster.setPadding(dp(18), dp(18), dp(18), dp(12));
-        var surface = Presentation.shape(this, R.color.season_poster);
+        var surface = new GradientDrawable(GradientDrawable.Orientation.TR_BL,
+                new int[]{getColor(R.color.season_poster_light), getColor(R.color.season_poster), getColor(R.color.season_poster)});
         surface.setCornerRadius(dp(16));
         poster.setBackground(surface);
         content.addView(poster, new LinearLayout.LayoutParams(-1, -2));
@@ -239,10 +296,17 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         poster.addView(identity, new LinearLayout.LayoutParams(-1, -2));
         PlayerPortraitView portrait = new PlayerPortraitView(this);
         portrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams portraitSize = new LinearLayout.LayoutParams(dp(64), dp(64));
+        var ring = new android.widget.FrameLayout(this);
+        var border = new GradientDrawable();
+        border.setShape(GradientDrawable.OVAL);
+        border.setColor(getColor(R.color.season_accent));
+        ring.setBackground(border);
+        ring.setPadding(dp(2), dp(2), dp(2), dp(2));
+        ring.addView(portrait, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams portraitSize = new LinearLayout.LayoutParams(dp(67), dp(67));
         portraitSize.setMarginEnd(dp(14));
-        identity.addView(portrait, portraitSize);
-        application.photos().bind(portrait, playerId, photoUrl, application.isOnline());
+        identity.addView(ring, portraitSize);
+        application.photos().bindProfile(portrait, playerId, photoUrl, application.isOnline());
 
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
@@ -267,11 +331,14 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         button.setPadding(dp(10), dp(8), dp(10), dp(8));
         button.setTextColor(getColor(R.color.season_on_poster));
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.season_ripple)),
-                Presentation.shape(this, R.color.season_record_surface), null));
+                null, Presentation.shape(this, R.color.surface)));
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0);
+        button.setCompoundDrawableTintList(ColorStateList.valueOf(getColor(R.color.season_accent)));
         button.setContentDescription(getString(singles ? R.string.season_record_action : R.string.season_doubles_action, wins, losses));
         SpannableString styled = new SpannableString(record);
         int scoreStart = record.indexOf('\n') + 1;
-        styled.setSpan(new RelativeSizeSpan(1.65f), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new RelativeSizeSpan(1.9f), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new ForegroundColorSpan(getColor(R.color.season_accent)), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         styled.setSpan(new StyleSpan(Typeface.BOLD), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         button.setText(styled);
         return button;

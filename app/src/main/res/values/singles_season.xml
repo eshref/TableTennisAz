@@ -10,7 +10,7 @@
     <string name="season_record_key">Qələbə / Məğlubiyyət</string>
     <string name="season_record_action">Şəxsi nəticələr. %1$d qələbə, %2$d məğlubiyyət.</string>
     <string name="season_doubles_action">Qoşa nəticələr. %1$d qələbə, %2$d məğlubiyyət.</string>
-    <string name="season_partner_record">%1$s\n%2$d–%3$d</string>
+    <string name="season_score">%1$d–%2$d</string>
     <string name="season_partner_action">%1$s ilə. %2$d qələbə, %3$d məğlubiyyət.</string>
     <string name="season_pair">%1$s / %2$s</string>
     <string name="season_partners">Qoşa tərəfdaşları</string>
@@ -21,7 +21,8 @@
     <string name="season_all_empty">Bu mövsüm üçün dərc edilmiş nəticə yoxdur.</string>
     <string name="season_coverage">Dərc edilmiş turnir və liqa matçları</string>
     <color name="season_poster">#092D24</color>
-    <color name="season_record_surface">#184638</color>
+    <color name="season_poster_light">#0D6249</color>
+    <color name="season_outline">#7765AB8C</color>
     <color name="season_on_poster">#F5FFF8</color>
     <color name="season_on_poster_muted">#C3E4D2</color>
     <color name="season_accent">#DBF782</color>

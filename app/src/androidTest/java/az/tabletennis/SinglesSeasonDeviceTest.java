@@ -14,39 +14,46 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
-import static az.tabletennis.SinglesSeasonFixtures.HISTORICAL_PARTNER_ROW;
-import static az.tabletennis.SinglesSeasonFixtures.LEAGUE;
-import static az.tabletennis.SinglesSeasonFixtures.OTHER_PARTNER_ROW;
-import static az.tabletennis.SinglesSeasonFixtures.OTHER_PLAYER;
-import static az.tabletennis.SinglesSeasonFixtures.PARTNER;
-import static az.tabletennis.SinglesSeasonFixtures.PLAYER;
-import static az.tabletennis.SinglesSeasonFixtures.SECOND_PAIR_EVENT;
+import static az.tabletennis.SeasonProductionFixtures.CLOCK;
+import static az.tabletennis.SeasonProductionFixtures.DOUBLES_RECORD;
+import static az.tabletennis.SeasonProductionFixtures.ELCIN;
+import static az.tabletennis.SeasonProductionFixtures.ELCIN_RECORD;
+import static az.tabletennis.SeasonProductionFixtures.ERHAN_RESULT;
+import static az.tabletennis.SeasonProductionFixtures.ERHAN_ROW;
+import static az.tabletennis.SeasonProductionFixtures.ILQAR;
+import static az.tabletennis.SeasonProductionFixtures.ILQAR_ID;
+import static az.tabletennis.SeasonProductionFixtures.ILQAR_RECORD;
+import static az.tabletennis.SeasonProductionFixtures.RAHIM_EVENT;
+import static az.tabletennis.SeasonProductionFixtures.RAHIM_ROW;
+import static az.tabletennis.SeasonProductionFixtures.SINGLES_EVENT;
+import static az.tabletennis.SeasonProductionFixtures.SINGLES_RESULT;
+import static az.tabletennis.SeasonProductionFixtures.VERIFIED_DATE;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
-import static org.hamcrest.Matchers.is;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
+import android.graphics.drawable.BitmapDrawable;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.ScrollView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.NoMatchingViewException;
+import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import java.time.LocalDate;
-import java.time.Year;
 import java.util.HashMap;
 import java.util.List;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
+import okio.Buffer;
+import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -56,10 +63,10 @@ public final class SinglesSeasonDeviceTest {
     @Test public void opensThePosterAndReturnsToTheSameSeasonResult() throws Exception {
         // arrange
         var application = (FixtureTestRunner.FixtureApplication) context().getApplicationContext();
-        int year = currentYear(application);
+        application.fixtureClock = CLOCK;
         givenPublicProfiles(application);
         try (MockWebServer server = new MockWebServer()) {
-            givenPublishedResults(server, application, year);
+            givenPublishedResults(server, application);
             try (ActivityScenario<RankingsActivity> rankings = ActivityScenario.launch(RankingsActivity.class)) {
                 // act
                 onView(withId(R.id.open_menu)).perform(click());
@@ -70,42 +77,71 @@ public final class SinglesSeasonDeviceTest {
 
                 // act
                 onView(withId(R.id.my_season)).perform(click());
-                searchFor("Əli");
+                searchFor("İlq");
 
                 // assert
-                awaitView(withText(OTHER_PLAYER));
+                awaitView(withText(ILQAR));
+                awaitView(allOf(withId(android.R.id.icon), loadedPortrait()));
                 capture("my-season-profile-picker");
 
                 // act
-                onView(withText(OTHER_PLAYER)).perform(click());
+                onView(withText(ILQAR)).perform(click());
 
                 // assert
-                awaitView(withText(verificationDate(year)));
-                onView(withText(OTHER_PLAYER)).check(matches(isDisplayed()));
-                onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n0–0")));
+                awaitView(withText(VERIFIED_DATE));
+                onView(withText(ILQAR)).check(matches(isDisplayed()));
+                onView(withId(R.id.season_record)).check(matches(withText(ILQAR_RECORD)));
 
                 // act
-                onView(withText(R.string.my_season_change_profile)).perform(scrollTo(), click());
-                searchFor("ilq");
-                awaitView(withText(PLAYER));
-                onView(withText(PLAYER)).perform(click());
+                onView(withId(R.id.season_record)).perform(scrollTo(), click());
+                Matcher<View> singles = dateInResult("15 Nov. 2026", SINGLES_RESULT);
+                onView(singles).perform(scrollTo());
+                int singlesPosition = scrollPosition();
 
                 // assert
-                awaitView(withText(verificationDate(year)));
-                onView(withText(PLAYER)).check(matches(isDisplayed()));
-                onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n7–1")));
+                assertThat(singlesPosition, greaterThan(0));
+                onView(singles).check(matches(isDisplayed()));
+                capture("season-singles-results");
+
+                // act
+                onView(singles).perform(click());
+
+                // assert
+                awaitView(withId(R.id.match_score_right));
+                onView(withId(R.id.match_score_left)).check(matches(withText("3")));
+                onView(withId(R.id.match_score_right)).check(matches(withText("2")));
+                onView(withText(SINGLES_EVENT)).check(matches(isDisplayed()));
+                capture("season-match-details");
+
+                // act
+                pressBack();
+
+                // assert
+                onView(singles).check(matches(isDisplayed()));
+                assertThat(scrollPosition(), equalTo(singlesPosition));
+                capture("season-results-return");
+
+                // act
+                pressBack();
+                onView(withText(R.string.my_season_change_profile)).perform(scrollTo(), click());
+                searchFor("elç");
+                awaitView(withText(ELCIN));
+                onView(withText(ELCIN)).perform(click());
+
+                // assert
+                awaitView(withText(VERIFIED_DATE));
+                onView(withText(ELCIN)).check(matches(isDisplayed()));
+                onView(withId(R.id.season_record)).check(matches(withText(ELCIN_RECORD)));
                 capture("my-season-changed-profile");
 
                 // act
                 pressBack();
-                onView(withId(R.id.search)).perform(replaceText(OTHER_PLAYER), closeSoftKeyboard());
-                onData(equalTo("1. " + OTHER_PLAYER + " — 800 xal")).inAdapterView(withId(android.R.id.list)).perform(click());
-                onView(withId(R.id.profile_season_action)).perform(scrollTo(), click());
+                openIlqarProfileSeason();
 
                 // assert
-                awaitView(withText(verificationDate(year)));
+                awaitView(withText(VERIFIED_DATE));
                 onView(withText(R.string.season)).check(matches(isDisplayed()));
-                onView(withText(OTHER_PLAYER)).check(matches(isDisplayed()));
+                onView(withText(ILQAR)).check(matches(isDisplayed()));
                 capture("season-other-profile");
 
                 // act
@@ -114,95 +150,69 @@ public final class SinglesSeasonDeviceTest {
                 openMySeason();
 
                 // assert
-                awaitView(withText(verificationDate(year)));
-                onView(withText(PLAYER)).check(matches(isDisplayed()));
-                onView(withText(year + " mövsümü")).check(matches(isDisplayed()));
-                onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n7–1")));
-                onView(withId(R.id.season_doubles_record)).check(matches(withText("Qoşa\n10–2")));
+                awaitView(withText(VERIFIED_DATE));
+                onView(withText(ELCIN)).check(matches(isDisplayed()));
+                onView(withText("2026 mövsümü")).check(matches(isDisplayed()));
+                onView(withId(R.id.season_record)).check(matches(withText(ELCIN_RECORD)));
+                onView(withId(R.id.season_doubles_record)).check(matches(withText(DOUBLES_RECORD)));
+                awaitView(allOf(loadedPortrait(), isDescendantOfA(withId(R.id.season_poster))));
+                awaitView(allOf(loadedPortrait(), isDescendantOfA(withContentDescription(RAHIM_ROW))));
                 capture("season-poster");
 
                 // act
-                onView(withId(R.id.season_record)).perform(scrollTo(), click());
-                Matcher<View> leaguePlayer = leaguePlayer(year);
-                revealLeagueResult(year);
-                int position = scrollPosition();
-
-                // assert
-                assertThat(position, greaterThan(0));
-                onView(leaguePlayer).check(matches(isDisplayed()));
-                capture("season-singles-results");
-
-                // act
-                onView(leaguePlayer).perform(click());
-
-                // assert
-                awaitView(withId(R.id.match_score_right));
-                onView(withId(R.id.match_score_left)).check(matches(withText("3")));
-                onView(withId(R.id.match_score_right)).check(matches(withText("2")));
-                onView(withText(LEAGUE)).check(matches(isDisplayed()));
-                capture("season-match-details");
-
-                // act
-                pressBack();
-
-                // assert
-                onView(leaguePlayer).check(matches(isDisplayed()));
-                assertThat(scrollPosition(), is(position));
-                capture("season-results-return");
-
-                // act
-                pressBack();
                 onView(withId(R.id.season_doubles_record)).perform(scrollTo(), click());
-                onView(withText(SECOND_PAIR_EVENT)).perform(scrollTo());
+                onView(withText(RAHIM_EVENT)).perform(scrollTo());
 
                 // assert
                 onView(withText(R.string.season_doubles_results)).check(matches(isDisplayed()));
-                onView(withText(SECOND_PAIR_EVENT)).check(matches(isDisplayed()));
+                onView(withText(RAHIM_EVENT)).check(matches(isDisplayed()));
                 capture("season-doubles-results");
 
                 // act
                 pressBack();
-                onView(withText(HISTORICAL_PARTNER_ROW)).perform(scrollTo());
+                onView(withContentDescription(ERHAN_ROW)).perform(scrollTo());
 
                 // assert
                 onView(withText(R.string.season_partners)).check(matches(isDisplayed()));
-                onView(withText(HISTORICAL_PARTNER_ROW)).check(matches(isDisplayed()));
+                onView(withContentDescription(ERHAN_ROW)).check(matches(isDisplayed()));
+                awaitView(allOf(loadedPortrait(), isDescendantOfA(withContentDescription(RAHIM_ROW))));
                 capture("season-doubles-partners");
 
                 // act
-                onView(withText(HISTORICAL_PARTNER_ROW)).perform(click());
-                Matcher<View> doublesLeaguePlayer = doublesLeaguePlayer(year);
-                onView(doublesLeaguePlayer).perform(scrollTo());
+                onView(withContentDescription(ERHAN_ROW)).perform(click());
+                Matcher<View> doubles = dateInResult("19 Oct. 2026", ERHAN_RESULT);
+                onView(doubles).perform(scrollTo());
                 int doublesPosition = scrollPosition();
 
                 // assert
                 assertThat(doublesPosition, greaterThan(0));
-                onView(doublesLeaguePlayer).check(matches(isDisplayed()));
-                onView(withText(SECOND_PAIR_EVENT)).check(doesNotExist());
+                onView(doubles).check(matches(isDisplayed()));
+                onView(withText(RAHIM_EVENT)).check(doesNotExist());
                 capture("season-partner-results");
 
                 // act
-                onView(doublesLeaguePlayer).perform(click());
+                onView(doubles).perform(click());
 
                 // assert
                 awaitView(withId(R.id.match_score_right));
-                onView(withId(R.id.match_score_right)).check(matches(withText("2")));
+                onView(withId(R.id.match_score_left)).check(matches(withText("1")));
+                onView(withId(R.id.match_score_right)).check(matches(withText("3")));
 
                 // act
                 pressBack();
 
                 // assert
-                onView(doublesLeaguePlayer).check(matches(isDisplayed()));
-                assertThat(scrollPosition(), is(doublesPosition));
+                onView(doubles).check(matches(isDisplayed()));
+                assertThat(scrollPosition(), equalTo(doublesPosition));
                 capture("season-partner-return");
 
                 // act
                 pressBack();
-                onView(withText(OTHER_PARTNER_ROW)).perform(scrollTo(), click());
+                onView(withContentDescription(RAHIM_ROW)).perform(scrollTo(), click());
 
                 // assert
-                onView(withText(SECOND_PAIR_EVENT)).perform(scrollTo()).check(matches(isDisplayed()));
-                onView(doublesLeaguePlayer).check(doesNotExist());
+                onView(withText(RAHIM_EVENT)).perform(scrollTo()).check(matches(isDisplayed()));
+                onView(doubles).check(doesNotExist());
                 capture("season-second-partner-results");
 
                 // act
@@ -210,10 +220,11 @@ public final class SinglesSeasonDeviceTest {
                 pressBack();
 
                 // assert
-                onView(withId(R.id.search)).check(matches(withText(OTHER_PLAYER)));
-            } finally {
-                application.fixtureClient = null;
+                onView(withId(R.id.search)).check(matches(withText(ILQAR)));
             }
+        } finally {
+            application.fixtureClient = null;
+            application.fixtureClock = null;
         }
     }
 
@@ -221,75 +232,84 @@ public final class SinglesSeasonDeviceTest {
         // arrange
         assumeTrue("Requires the verifier's offline restart phase",
                 "light-offline".equals(InstrumentationRegistry.getArguments().getString("capturePrefix")));
-        var application = (RankingsApplication) context().getApplicationContext();
-        int year = currentYear(application);
+        var application = (FixtureTestRunner.FixtureApplication) context().getApplicationContext();
+        application.fixtureClock = CLOCK;
         try (ActivityScenario<RankingsActivity> rankings = ActivityScenario.launch(RankingsActivity.class)) {
             // act
             openMySeason();
 
             // assert
-            onView(withText(verificationDate(year))).check(matches(isDisplayed()));
+            onView(withText(VERIFIED_DATE)).check(matches(isDisplayed()));
             onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
-            onView(withText(PLAYER)).check(matches(isDisplayed()));
-            onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n7–1")));
-            onView(withId(R.id.season_doubles_record)).check(matches(withText("Qoşa\n10–2")));
+            onView(withText(ELCIN)).check(matches(isDisplayed()));
+            onView(withId(R.id.season_doubles_record)).check(matches(withText(DOUBLES_RECORD)));
+            awaitView(allOf(loadedPortrait(), isDescendantOfA(withId(R.id.season_poster))));
             capture("season-offline-poster");
 
             // act
-            onView(withId(R.id.season_record)).perform(scrollTo(), click());
-            revealLeagueResult(year);
-
-            // assert
-            onView(withText(verificationDate(year))).check(matches(isDisplayed()));
-            onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
-            onView(leaguePlayer(year)).check(matches(isDisplayed()));
-            capture("season-offline-results");
-
-            // act
-            pressBack();
             onView(withId(R.id.season_doubles_record)).perform(scrollTo(), click());
-            onView(withText(SECOND_PAIR_EVENT)).perform(scrollTo());
+            onView(withText(RAHIM_EVENT)).perform(scrollTo());
 
             // assert
-            onView(withText(SECOND_PAIR_EVENT)).check(matches(isDisplayed()));
+            onView(withText(RAHIM_EVENT)).check(matches(isDisplayed()));
             capture("season-offline-doubles-results");
 
             // act
             pressBack();
-            onView(withText(HISTORICAL_PARTNER_ROW)).perform(scrollTo(), click());
-            onView(doublesLeaguePlayer(year)).perform(scrollTo());
+            onView(withContentDescription(ERHAN_ROW)).perform(scrollTo(), click());
+            Matcher<View> doubles = dateInResult("19 Oct. 2026", ERHAN_RESULT);
+            onView(doubles).perform(scrollTo());
 
             // assert
-            onView(withText(verificationDate(year))).check(matches(isDisplayed()));
+            onView(withText(VERIFIED_DATE)).check(matches(isDisplayed()));
             onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
-            onView(doublesLeaguePlayer(year)).check(matches(isDisplayed()));
+            onView(doubles).check(matches(isDisplayed()));
             capture("season-offline-partner-results");
+
+            // act
+            pressBack();
+            pressBack();
+            openIlqarProfileSeason();
+            onView(withId(R.id.season_record)).perform(scrollTo(), click());
+            Matcher<View> singles = dateInResult("15 Nov. 2026", SINGLES_RESULT);
+            onView(singles).perform(scrollTo());
+
+            // assert
+            onView(withText(VERIFIED_DATE)).check(matches(isDisplayed()));
+            onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
+            onView(singles).check(matches(isDisplayed()));
+            capture("season-offline-results");
+        } finally {
+            application.fixtureClock = null;
         }
     }
 
     private void givenPublicProfiles(RankingsApplication application) throws Exception {
         application.deleteSharedPreferences("my-season-profile");
         new RankingsStore(application).write(new RankingSnapshot(List.of(
-                new RankingSnapshot.Player(14, OTHER_PLAYER, 800)), application.clock().millis()));
-        var profile = new PlayerProfile(14, OTHER_PLAYER, 800, List.of(), List.of("/matches/results/player/14"), null);
-        new SavedDataStore<>(application, "profile-14", PlayerProfile.class)
+                new RankingSnapshot.Player(ILQAR_ID, ILQAR, 891)), application.clock().millis()));
+        var profile = new PlayerProfile(ILQAR_ID, ILQAR, 891, List.of(),
+                List.of("/matches/results/player/13"), null, "/uploads/players-13-small.png", 1);
+        new SavedDataStore<>(application, "profile-13", PlayerProfile.class)
                 .write(new SavedData<>(profile, application.clock().millis()));
-        var portraits = new File(application.getFilesDir(), "player-portraits").toPath();
-        Files.createDirectories(portraits);
-        try (var photo = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("portraits/ilqar.png")) {
-            Files.copy(photo, portraits.resolve("12.png"), StandardCopyOption.REPLACE_EXISTING);
-        }
     }
 
-    private void givenPublishedResults(MockWebServer server, FixtureTestRunner.FixtureApplication application, int year)
+    private void givenPublishedResults(MockWebServer server, FixtureTestRunner.FixtureApplication application)
             throws Exception {
         var pages = new HashMap<String, String>();
-        String verified = LocalDate.of(year, 1, 18).atStartOfDay(SinglesSeasonSource.BAKU).toInstant().toString();
-        SinglesSeasonFixtures.publish(pages, year, verified);
-        SinglesSeasonFixtures.publishDoubles(pages, year);
-        SinglesSeasonFixtures.publishProfileSearch(pages);
+        SeasonProductionFixtures.publish(pages);
+        var assets = InstrumentationRegistry.getInstrumentation().getContext().getAssets();
+        var portraits = new HashMap<String, byte[]>();
+        for (var photo : SeasonProductionFixtures.PORTRAITS.entrySet()) {
+            try (var input = assets.open(photo.getValue())) {
+                portraits.put(photo.getKey(), input.readAllBytes());
+            }
+        }
         server.setDispatcher(new Dispatcher() {
             @Override public MockResponse dispatch(RecordedRequest request) {
+                byte[] image = portraits.get(request.getPath());
+                if (image != null) return new MockResponse().setHeader("Content-Type", "image/png")
+                        .setBody(new Buffer().write(image));
                 String body = pages.get(request.getPath());
                 return body == null ? new MockResponse().setResponseCode(404)
                         : new MockResponse().setHeader("Content-Type", "text/html; charset=utf-8").setBody(body);
@@ -303,37 +323,30 @@ public final class SinglesSeasonDeviceTest {
         onView(withId(R.id.my_season)).perform(scrollTo(), click());
     }
 
+    private void openIlqarProfileSeason() {
+        onView(withId(R.id.search)).perform(replaceText(ILQAR), closeSoftKeyboard());
+        onData(equalTo("1. " + ILQAR + " — 891 xal")).inAdapterView(withId(android.R.id.list)).perform(click());
+        awaitView(withId(R.id.profile_season_action));
+        onView(withId(R.id.profile_season_action)).perform(scrollTo(), click());
+    }
+
     private void searchFor(String query) {
         onView(withId(R.id.search)).perform(replaceText(query), closeSoftKeyboard());
         onView(withText(R.string.head_to_head_search)).perform(click());
     }
 
-    private int currentYear(RankingsApplication application) {
-        return Year.now(application.clock().withZone(SinglesSeasonSource.BAKU)).getValue();
+    private Matcher<View> dateInResult(String date, String result) {
+        return allOf(withText(date), isDescendantOfA(withContentDescription(result)));
     }
 
-    private Matcher<View> leaguePlayer(int year) {
-        return allOf(withText("Liqa rəqibi"), isDescendantOfA(leagueResult(year)));
+    private Matcher<View> loadedPortrait() {
+        return new BoundedMatcher<>(PlayerPortraitView.class) {
+            @Override public void describeTo(Description description) { description.appendText("loaded player portrait"); }
+            @Override protected boolean matchesSafely(PlayerPortraitView portrait) {
+                return portrait.getDrawable() instanceof BitmapDrawable;
+            }
+        };
     }
-
-    private Matcher<View> leagueResult(int year) {
-        String match = "01 Jan. " + year + " · Liqa rəqibi — " + PLAYER + " · 3-2 · " + LEAGUE + " · Tək · Turnir";
-        return withContentDescription(match);
-    }
-
-    private Matcher<View> doublesLeaguePlayer(int year) {
-        String left = "Liqa rəqibi / Rəqib tərəfdaşı";
-        String right = PARTNER + " / " + PLAYER;
-        String match = "02 Jan. " + year + " · " + left + " — " + right + " · 3-2 · " + LEAGUE + " · Qoşalar · Turnir";
-        return allOf(withText(left.replace(" / ", "\n")), isDescendantOfA(withContentDescription(match)));
-    }
-
-    private void revealLeagueResult(int year) {
-        boolean fullCardFits = context().getResources().getConfiguration().screenHeightDp >= 600;
-        onView(fullCardFits ? leagueResult(year) : leaguePlayer(year)).perform(scrollTo());
-    }
-
-    private String verificationDate(int year) { return "Mənbənin yenilənmə tarixi: 18.01." + year; }
 
     private int scrollPosition() {
         int[] position = new int[1];

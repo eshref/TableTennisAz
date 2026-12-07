@@ -129,13 +129,31 @@ public final class MySeasonProfilePickerActivity extends Activity {
         status.setVisibility(View.GONE);
         for (var profile : profiles) {
             var player = profile.player();
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPaddingRelative(Presentation.dp(this, 8), 0, 0, 0);
+            row.setBackground(Presentation.shape(this, R.color.surface));
+            row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            PlayerPortraitView portrait = new PlayerPortraitView(this);
+            portrait.setId(android.R.id.icon);
+            portrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            int size = Presentation.dp(this, 36);
+            var photo = new LinearLayout.LayoutParams(size, size);
+            photo.setMarginEnd(Presentation.dp(this, 10));
+            row.addView(portrait, photo);
+            application.photos().bindProfile(portrait, player.id(), profile.photoUrl(), application.isOnline());
+
             Button choice = new Button(this);
             choice.setText(profile.hasNamesake(profiles)
                     ? getString(R.string.head_to_head_named_profile, player.name(), player.id()) : player.name());
             choice.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            choice.setPaddingRelative(0, Presentation.dp(this, 6), Presentation.dp(this, 12), Presentation.dp(this, 6));
             Presentation.action(choice);
             choice.setOnClickListener(view -> chooseProfile(profile));
-            results.addView(choice, new LinearLayout.LayoutParams(-1, -2));
+            row.setOnClickListener(view -> choice.performClick());
+            row.setFocusable(false);
+            row.addView(choice, new LinearLayout.LayoutParams(0, -2, 1));
+            results.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
     }
 

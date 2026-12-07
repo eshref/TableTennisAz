@@ -1,7 +1,12 @@
 package az.tabletennis;
 
-import static az.tabletennis.SinglesSeasonFixtures.OTHER_PLAYER;
-import static az.tabletennis.SinglesSeasonFixtures.PLAYER;
+import static az.tabletennis.SeasonProductionFixtures.ELCIN;
+import static az.tabletennis.SeasonProductionFixtures.ELCIN_RECORD;
+import static az.tabletennis.SeasonProductionFixtures.ILQAR;
+import static az.tabletennis.SeasonProductionFixtures.ILQAR_ID;
+import static az.tabletennis.SeasonProductionFixtures.ILQAR_RECORD;
+import static az.tabletennis.SeasonProductionFixtures.SINGLES_RESULT;
+import static az.tabletennis.SeasonProductionFixtures.VERIFIED_DATE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import android.widget.EditText;
@@ -13,21 +18,19 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 36, qualifiers = "w411dp-h500dp", application = HeadToHeadWorkflowTest.IndexFixtureApplication.class)
 public class MySeasonWorkflowTest extends ProductUiScenario {
-    private static final String VERIFIED = "Mənbənin yenilənmə tarixi: 18.01.2026";
-
     @Test public void findsAPublicProfileAndOpensItsSavedRecapAfterAnOfflineRelaunch() throws Exception {
         // arrange
-        SinglesSeasonFixtures.publish(website, 2026, "2026-01-18T08:00:00Z");
-        SinglesSeasonFixtures.publishProfileSearch(website);
+        FixtureApplication.time = SeasonProductionFixtures.CLOCK;
+        SeasonProductionFixtures.publish(website);
         openScreen();
 
         // act
         openMySeason();
-        findAndSelect("İlq", PLAYER);
+        findAndSelect("İlq", ILQAR);
 
         // assert
-        awaitText(VERIFIED);
-        assertThat(visibleText()).contains("Mövsümüm", PLAYER, "Şəxsi\n7–1");
+        awaitText(VERIFIED_DATE);
+        assertThat(visibleText()).contains("Mövsümüm", ILQAR, ILQAR_RECORD);
 
         // arrange
         FixtureApplication.online = false;
@@ -37,38 +40,43 @@ public class MySeasonWorkflowTest extends ProductUiScenario {
         openMySeason();
 
         // assert
-        awaitText(VERIFIED);
-        assertThat(visibleText()).contains("Mövsümüm", PLAYER, "Şəxsi\n7–1", activity().getString(R.string.offline_saved));
+        awaitText(VERIFIED_DATE);
+        assertThat(visibleText()).contains("Mövsümüm", ILQAR, ILQAR_RECORD, activity().getString(R.string.offline_saved));
+
+        // act
+        clickText(ILQAR_RECORD);
+
+        // assert
+        assertThat(visibleText()).contains(SINGLES_RESULT);
     }
 
     @Test public void changesTheShortcutAndKeepsItWhenBrowsingAnotherPublicProfile() throws Exception {
         // arrange
-        SinglesSeasonFixtures.publish(website, 2026, "2026-01-18T08:00:00Z");
-        SinglesSeasonFixtures.publishProfileSearch(website);
-        prepareProfile(12, PLAYER);
+        FixtureApplication.time = SeasonProductionFixtures.CLOCK;
+        SeasonProductionFixtures.publish(website);
         openScreen();
         openMySeason();
-        findAndSelect("İlq", PLAYER);
+        findAndSelect("İlq", ILQAR);
 
         // act
         clickText("Profili dəyiş");
         followNavigation();
-        findAndSelect("Əli", OTHER_PLAYER);
+        findAndSelect("elç", ELCIN);
 
         // assert
-        awaitText(VERIFIED);
-        assertThat(visibleText()).contains("Mövsümüm", OTHER_PLAYER, "Şəxsi\n0–0");
+        awaitText(VERIFIED_DATE);
+        assertThat(visibleText()).contains("Mövsümüm", ELCIN, ELCIN_RECORD);
 
         // act
         restart();
-        openDirect(ProfileActivity.class, "playerId", 12);
-        awaitText(PLAYER);
+        openDirect(ProfileActivity.class, "playerId", ILQAR_ID);
+        awaitText(ILQAR);
         clickText("Mövsüm");
         followNavigation();
 
         // assert
-        awaitText(VERIFIED);
-        assertThat(visibleText()).contains("Mövsüm", PLAYER, "Şəxsi\n7–1").doesNotContain("Profili dəyiş");
+        awaitText(VERIFIED_DATE);
+        assertThat(visibleText()).contains("Mövsüm", ILQAR, ILQAR_RECORD).doesNotContain("Profili dəyiş");
 
         // act
         back();
@@ -76,8 +84,8 @@ public class MySeasonWorkflowTest extends ProductUiScenario {
         openMySeason();
 
         // assert
-        awaitText(VERIFIED);
-        assertThat(visibleText()).contains("Mövsümüm", OTHER_PLAYER, "Şəxsi\n0–0");
+        awaitText(VERIFIED_DATE);
+        assertThat(visibleText()).contains("Mövsümüm", ELCIN, ELCIN_RECORD);
     }
 
     private void openMySeason() throws Exception {
