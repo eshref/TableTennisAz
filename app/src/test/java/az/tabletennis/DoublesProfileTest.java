@@ -70,6 +70,7 @@ public class DoublesProfileTest extends DoublesUiScenario {
 
         // assert
         awaitText("2 iyul 2026");
+        awaitText(activity().getString(R.string.refresh_success));
         assertThat(visibleText()).doesNotContain("1 iyul 2026");
 
         // arrange
