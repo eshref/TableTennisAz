@@ -211,24 +211,31 @@ class BatchAlertPublisher(unittest.TestCase):
         self.assertEqual(self.pages_json(manifest), {
             "schema": 1, "year": 2027, "refreshedAt": refreshed, "players": {"255": 2, "256": 2, "511": 1, "512": 1},
         })
-        self.assertEqual(self.pages_json(profile), {
+        record = {
             "schema": 1, "year": 2027, "refreshedAt": refreshed, "playerId": 255,
             "matches": [shard["matches"][1], shard["matches"][2]],
-        })
+        }
+        self.assertEqual(self.pages_json(profile), record)
         self.assertEqual(self.pages_json("singles-index-v1/255.json"), shard)
 
         # act
         self.stage(scan)
         catalogue_only = self.deploy_staged(self.modified)
+
+        # assert
+        self.assertEqual(catalogue_only.returncode, 0, catalogue_only.stderr)
+        self.assertEqual(self.pages_json(profile), record)
+
+        # arrange
         self.index_set(candidate, "2026-12-31T19:00:00Z", (71, 72))
+
+        # act
         self.stage(scan, candidate)
         older = self.deploy_staged(self.modified)
 
         # assert
-        for publication in (catalogue_only, older):
-            self.assertEqual(publication.returncode, 0, publication.stderr)
-        self.assertEqual(self.pages_json(profile)["refreshedAt"], refreshed)
-        self.assertEqual(self.pages_json(profile)["matches"], [shard["matches"][1], shard["matches"][2]])
+        self.assertEqual(older.returncode, 0, older.stderr)
+        self.assertEqual(self.pages_json(profile), record)
 
     def test_manual_scan_publishes_from_legacy_pages_and_sends_after_live_verification(self):
         # arrange

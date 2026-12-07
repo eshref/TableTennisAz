@@ -11,6 +11,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import org.junit.Test;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
@@ -34,7 +36,6 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
         // act
         clickText("Şəxsi\n7–1");
-        followNavigation();
 
         // assert
         awaitText(RESULT);
@@ -61,7 +62,6 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
         // act
         clickText("Şəxsi\n7–1");
-        followNavigation();
 
         // assert
         awaitText(RESULT);
@@ -113,6 +113,64 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         // assert
         awaitText(activity().getString(R.string.data_saved_failure));
         assertThat(visibleText()).contains(VERIFIED, "Şəxsi\n7–1");
+    }
+
+    @Test public void aShardRepeatingOneMatchInPlaceOfAnotherCannotConfirmARecord() throws Exception {
+        // arrange
+        givenPublishedSeason();
+        var shard = new JSONObject(website.get(RECAP));
+        JSONArray matches = shard.getJSONArray("matches");
+        matches.put(1, matches.getJSONObject(0));
+        website.put(RECAP, shard.toString());
+
+        // act
+        openSeason(12);
+
+        // assert
+        awaitText(activity().getString(R.string.data_unavailable));
+        assertThat(visibleText()).contains(activity().getString(R.string.retry))
+                .doesNotContain(VERIFIED, "Şəxsi\n7–1", "Şəxsi\n0–0");
+    }
+
+    @Test public void thePosterAndResultsShowTheSameRefreshAndKeepItWhenAnOlderResponseArrives() throws Exception {
+        // arrange
+        givenPublishedSeason();
+        String olderIndex = website.get(SinglesSeasonFixtures.INDEX);
+        String olderRecap = website.get(RECAP);
+        openSeason(12);
+        awaitText(VERIFIED);
+        String refreshed = "Mənbənin yenilənmə tarixi: 02.01.2027";
+        var newerIndex = new JSONObject(olderIndex).put("refreshedAt", "2027-01-02T05:00:00Z");
+        newerIndex.getJSONObject("players").put("12", 7);
+        var newerRecap = new JSONObject(olderRecap).put("refreshedAt", "2027-01-02T05:00:00Z");
+        newerRecap.getJSONArray("matches").remove(7);
+        website.put(SinglesSeasonFixtures.INDEX, newerIndex.toString());
+        website.put(RECAP, newerRecap.toString());
+
+        // act
+        clickText("Şəxsi\n7–1");
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText(refreshed);
+        assertThat(visibleText()).doesNotContain(RESULT);
+
+        // act
+        activity().onBackPressed();
+
+        // assert
+        assertThat(visibleText()).contains(refreshed, "Şəxsi\n7–0");
+
+        // arrange
+        website.put(SinglesSeasonFixtures.INDEX, olderIndex);
+        website.put(RECAP, olderRecap);
+
+        // act
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText(activity().getString(R.string.data_saved_failure));
+        assertThat(visibleText()).contains(refreshed, "Şəxsi\n7–0").doesNotContain(VERIFIED);
     }
 
     private void givenPublishedSeason() throws Exception {

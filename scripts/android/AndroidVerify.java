@@ -21,11 +21,13 @@ class AndroidVerify {
             "az.tabletennis.LiveExperienceTest", "az.tabletennis.LiveDoublesTest");
     private static final String DOUBLES_PROFILE_TEST = "az.tabletennis.DoublesProfileDeviceTest";
     private static final String HEAD_TO_HEAD_TEST = "az.tabletennis.HeadToHeadDeviceTest";
-    private static final String HEAD_TO_HEAD_ONLINE_TEST = HEAD_TO_HEAD_TEST + "#menuSearchAndDetailsReturnWorkWithTheInstalledApp";
-    private static final String HEAD_TO_HEAD_OFFLINE_TEST = HEAD_TO_HEAD_TEST + "#reopensSavedComparisonsAfterAnOfflineRestart";
     private static final String SINGLES_SEASON_TEST = "az.tabletennis.SinglesSeasonDeviceTest";
-    private static final String SINGLES_SEASON_ONLINE_TEST = SINGLES_SEASON_TEST + "#opensThePosterAndReturnsToTheSameSeasonResult";
-    private static final String SINGLES_SEASON_OFFLINE_TEST = SINGLES_SEASON_TEST + "#reopensTheVerifiedRecordAndListAfterAnOfflineRestart";
+    private record RestartJourney(String standard, String offline) {}
+    private static final Map<String, RestartJourney> RESTART_JOURNEYS = Map.of(
+            HEAD_TO_HEAD_TEST, new RestartJourney(HEAD_TO_HEAD_TEST + "#menuSearchAndDetailsReturnWorkWithTheInstalledApp",
+                    HEAD_TO_HEAD_TEST + "#reopensSavedComparisonsAfterAnOfflineRestart"),
+            SINGLES_SEASON_TEST, new RestartJourney(SINGLES_SEASON_TEST + "#opensThePosterAndReturnsToTheSameSeasonResult",
+                    SINGLES_SEASON_TEST + "#reopensTheVerifiedRecordAndListAfterAnOfflineRestart"));
     private static final String LIGHT_OFFLINE = "light-offline";
     private static final String RESULTS_TEST = "az.tabletennis.ResultsDeviceTest";
     private static final String ALERT_LAUNCH_TEST = "az.tabletennis.TournamentAlertLaunchDeviceTest";
@@ -688,11 +690,11 @@ class AndroidVerify {
     }
 
     private boolean verifiesOfflineRestart() {
-        return tests.equals(HEAD_TO_HEAD_TEST) || tests.equals(SINGLES_SEASON_TEST);
+        return RESTART_JOURNEYS.containsKey(tests);
     }
 
     private String offlineTest() {
-        return tests.equals(SINGLES_SEASON_TEST) ? SINGLES_SEASON_OFFLINE_TEST : HEAD_TO_HEAD_OFFLINE_TEST;
+        return RESTART_JOURNEYS.get(tests).offline();
     }
 
     private void verifyOfflineRestart() throws Exception {
@@ -723,11 +725,8 @@ class AndroidVerify {
         result.setProperty(prefix + ".display", width + "x" + height);
         result.setProperty(prefix + ".instrumentation", "running");
         List<String> screenshots = requiredScreenshots(prefix, classes);
-        String selection = switch (classes) {
-            case HEAD_TO_HEAD_TEST -> HEAD_TO_HEAD_ONLINE_TEST;
-            case SINGLES_SEASON_TEST -> SINGLES_SEASON_ONLINE_TEST;
-            default -> classes;
-        };
+        RestartJourney restart = RESTART_JOURNEYS.get(classes);
+        String selection = restart == null ? classes : restart.standard();
         boolean checkLightCaptures = prefix.equals("light") || prefix.equals(ALERT_RELAUNCH);
         runTests(prefix, selection, smoke, reuse, software ? 720 : 240, checkLightCaptures ? screenshots : List.of());
         result.setProperty(prefix + ".screenshotCollection", "running");

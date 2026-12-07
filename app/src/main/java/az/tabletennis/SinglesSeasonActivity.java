@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -14,6 +15,8 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import androidx.core.view.ViewCompat;
 import java.io.IOException;
 import java.time.Year;
@@ -28,15 +31,15 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private String playerName;
     private String photoUrl;
     private int year;
+    private boolean showingResults;
+    private OnBackInvokedCallback resultsBack;
 
     static Intent open(ProfileActivity activity, PlayerProfile profile) {
         return new Intent(activity, SinglesSeasonActivity.class).putExtra("playerId", profile.id)
                 .putExtra("playerName", profile.name).putExtra("photoUrl", profile.photoUrl);
     }
 
-    @Override protected int detailTitle() {
-        return showsResults() ? R.string.season_singles_results : R.string.season;
-    }
+    @Override protected int detailTitle() { return R.string.season; }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -44,8 +47,9 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         playerName = getIntent().getStringExtra("playerName");
         photoUrl = getIntent().getStringExtra("photoUrl");
         if (playerId <= 0 || playerName == null) { finish(); return; }
-        int currentYear = Year.now(application.clock().withZone(SinglesSeasonSource.BAKU)).getValue();
-        year = state == null ? getIntent().getIntExtra("year", currentYear) : state.getInt("year", currentYear);
+        year = state == null ? Year.now(application.clock().withZone(SinglesSeasonSource.BAKU)).getValue() : state.getInt("year");
+        showingResults = state != null && state.getBoolean("showingResults");
+        updateResultsBack();
         int side = Math.max(0, (getResources().getDisplayMetrics().widthPixels - dp(32) - dp(640)) / 2);
         content.setPadding(side, 0, side, 0);
         select("singles-season-" + playerId + "-" + year, SinglesSeasonSource.Recap.class);
@@ -53,11 +57,19 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("year", year);
+        state.putBoolean("showingResults", showingResults);
         super.onSaveInstanceState(state);
     }
 
-    @Override protected boolean needsRefresh() {
-        return showsResults() ? saved == null : super.needsRefresh();
+    @Override protected void onDetailBack() {
+        if (showingResults) switchView(false);
+        else super.onDetailBack();
+    }
+
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    @Override public void onBackPressed() {
+        if (showingResults) onDetailBack();
+        else super.onBackPressed();
     }
 
     @Override protected CompletableFuture<SavedData<SinglesSeasonSource.Recap>> request(
@@ -75,11 +87,11 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     @Override protected void render(SinglesSeasonSource.Recap recap) {
-        if (showsResults()) {
-            TextView player = label(playerName, 20);
-            ViewCompat.setAccessibilityHeading(player, true);
-            content.addView(player);
-            content.addView(label(getString(R.string.season_year, year), 14));
+        if (showingResults) {
+            TextView title = label(getString(R.string.season_singles_results), 20);
+            ViewCompat.setAccessibilityHeading(title, true);
+            content.addView(title);
+            content.addView(label(playerName + " · " + getString(R.string.season_year, year), 14));
             for (MatchSummary match : recap.matches()) {
                 content.addView(new MatchCard(this, match, () -> startActivity(new Intent(this, MatchActivity.class)
                         .putExtra("matchId", match.id))));
@@ -92,14 +104,30 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
             poster.addView(key);
         }
         if (recap.matches().isEmpty()) content.addView(label(getString(R.string.season_empty), 16));
-        else if (!showsResults()) content.addView(label(getString(R.string.season_coverage), 14));
+        else if (!showingResults) content.addView(label(getString(R.string.season_coverage), 14));
     }
 
     @Override protected void renderUnavailable() {
-        if (!showsResults()) poster();
+        poster();
     }
 
-    private boolean showsResults() { return getIntent().getBooleanExtra("results", false); }
+    private void switchView(boolean results) {
+        showingResults = results;
+        updateResultsBack();
+        resetScroll();
+        showSaved();
+    }
+
+    private void updateResultsBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (showingResults && resultsBack == null) {
+            resultsBack = () -> switchView(false);
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, resultsBack);
+        } else if (!showingResults && resultsBack != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(resultsBack);
+            resultsBack = null;
+        }
+    }
 
     private LinearLayout poster() {
         LinearLayout poster = new LinearLayout(this);
@@ -138,8 +166,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     private Button recordButton(SinglesSeasonSource.Recap recap) {
         String record = getString(R.string.season_record, recap.wins(), recap.losses());
-        Button button = button(record, () -> startActivity(new Intent(getIntent())
-                .putExtra("year", year).putExtra("results", true)));
+        Button button = button(record, () -> switchView(true));
         button.setId(R.id.season_record);
         button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         button.setPadding(dp(14), dp(10), dp(14), dp(10));

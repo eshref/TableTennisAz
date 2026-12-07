@@ -60,7 +60,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
             if (detailTitle() != 0) {
                 LinearLayout bar = new LinearLayout(this);
                 bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                Button back = button("‹", () -> finish());
+                Button back = button("‹", this::onDetailBack);
                 back.setContentDescription(getString(R.string.back));
                 back.setTextSize(28);
                 back.setPadding(0, 0, 0, 0);
@@ -198,6 +198,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     protected MainScreenChrome.Destination mainDestination() { return null; }
     protected int detailTitle() { return 0; }
     protected String detailHeading() { return getString(detailTitle()); }
+    protected void onDetailBack() { finish(); }
     protected boolean usesScrollView() { return true; }
 
     protected interface Fetch<V> { V load() throws IOException; }
