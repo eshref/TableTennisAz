@@ -59,6 +59,7 @@ final class SinglesSeasonSource {
     }
 
     private record Result(MatchSummary match, boolean won, HeadToHeadSearch.Player partner) {}
+    private enum ResultKind { SINGLES, DOUBLES, DUEL }
 
     Recap load(long playerId, int year) throws IOException {
         try {
@@ -86,14 +87,14 @@ final class SinglesSeasonSource {
             Set<Long> ids = new HashSet<>();
             int wins = 0;
             for (int i = 0; i < rows.length(); i++) {
-                Result result = readResult(rows.getJSONObject(i), playerId, year, false, false, ids);
+                Result result = readResult(rows.getJSONObject(i), playerId, year, ResultKind.SINGLES, ids);
                 if (result.won()) wins++;
                 matches.add(result.match());
             }
             matches.sort(NEWEST_FIRST);
             if (doubles != null) {
                 for (int i = 0; i < doublesRows.length(); i++) {
-                    Result result = readResult(doublesRows.getJSONObject(i), playerId, year, true, false, ids);
+                    Result result = readResult(doublesRows.getJSONObject(i), playerId, year, ResultKind.DOUBLES, ids);
                     doubles.add(new DoublesResult(result.partner().id(), result.partner().name(),
                             result.won(), result.match()));
                 }
@@ -102,9 +103,7 @@ final class SinglesSeasonSource {
             int duelWins = 0;
             if (duels != null) {
                 for (int i = 0; i < duelRows.length(); i++) {
-                    JSONObject row = duelRows.getJSONObject(i);
-                    boolean isDoubles = row.optJSONArray("left") != null;
-                    Result result = readResult(row, playerId, year, isDoubles, true, ids);
+                    Result result = readResult(duelRows.getJSONObject(i), playerId, year, ResultKind.DUEL, ids);
                     if (result.won()) duelWins++;
                     duels.add(result.match());
                 }
@@ -129,8 +128,10 @@ final class SinglesSeasonSource {
         return coverage.optInt(Long.toString(playerId));
     }
 
-    private Result readResult(JSONObject row, long playerId, int year, boolean doubles, boolean duel, Set<Long> ids)
+    private Result readResult(JSONObject row, long playerId, int year, ResultKind kind, Set<Long> ids)
             throws JSONException, IOException {
+        boolean duel = kind == ResultKind.DUEL;
+        boolean doubles = kind == ResultKind.DOUBLES || (duel && row.optJSONArray("left") != null);
         long id = row.getLong("id");
         Set<Long> participants = new HashSet<>();
         List<HeadToHeadSearch.Player> left = readSide(row, "left", doubles, participants);

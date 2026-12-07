@@ -75,9 +75,23 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         assertThat(visibleText()).contains(ETIBAR + " · 2026 mövsümü", ETIBAR_SINGLES_DUEL, ETIBAR_DOUBLES_DUEL);
 
         // arrange
-        var legacyIndex = new JSONObject(website.get(SinglesSeasonFixtures.INDEX));
+        String verifiedIndex = website.get(SinglesSeasonFixtures.INDEX);
+        String verifiedRecap = website.get(ETIBAR_RECAP);
+        var truncatedRecap = new JSONObject(verifiedRecap);
+        truncatedRecap.getJSONArray("duelMatches").remove(0);
+        website.put(ETIBAR_RECAP, truncatedRecap.toString());
+
+        // act
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText(activity().getString(R.string.data_saved_failure));
+        assertThat(visibleText()).contains(SeasonProductionFixtures.VERIFIED_DATE, ETIBAR_SINGLES_DUEL, ETIBAR_DOUBLES_DUEL);
+
+        // arrange
+        var legacyIndex = new JSONObject(verifiedIndex);
         legacyIndex.remove("duelPlayers");
-        var legacyRecap = new JSONObject(website.get(ETIBAR_RECAP));
+        var legacyRecap = new JSONObject(verifiedRecap);
         legacyRecap.remove("duelMatches");
         website.put(SinglesSeasonFixtures.INDEX, legacyIndex.toString());
         website.put(ETIBAR_RECAP, legacyRecap.toString());
