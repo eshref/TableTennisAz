@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -25,67 +27,114 @@ final class SinglesSeasonSource {
         this.client = client;
     }
 
-    record Recap(Instant refreshedAt, int wins, ArrayList<MatchSummary> matches) implements Serializable {
+    record Recap(Instant refreshedAt, int wins, ArrayList<MatchSummary> matches,
+                 ArrayList<DoublesResult> doubles) implements Serializable {
         private static final long serialVersionUID = 1L;
 
         int losses() { return matches.size() - wins; }
     }
 
+    record DoublesResult(long partnerId, String partnerName, boolean won, MatchSummary match) implements Serializable {
+        private static final long serialVersionUID = 1L;
+    }
+
+    private record Result(MatchSummary match, boolean won, HeadToHeadSearch.Player partner) {}
+
     Recap load(long playerId, int year) throws IOException {
         try {
             JSONObject index = new JSONObject(client.get(DIRECTORY + "index.json"));
             Instant refreshedAt = refreshDate(index, year);
-            JSONObject players = index.getJSONObject("players");
-            for (var keys = players.keys(); keys.hasNext();) {
-                String key = keys.next();
-                if (!key.matches("[1-9][0-9]*") || !(players.get(key) instanceof Integer count) || count <= 0)
-                    throw new IOException("Invalid singles season coverage");
-            }
-            String player = Long.toString(playerId);
-            if (!players.has(player)) return new Recap(refreshedAt, 0, new ArrayList<>());
-
-            JSONObject document = new JSONObject(client.get(DIRECTORY + player + ".json"));
-            JSONArray rows = document.getJSONArray("matches");
-            if (!refreshedAt.equals(refreshDate(document, year)) || document.getLong("playerId") != playerId
-                    || rows.length() != players.getInt(player))
-                throw new IOException("Unexpected singles season record");
+            int singlesCount = count(index.getJSONObject("players"), playerId);
+            boolean coversDoubles = index.has("doublesPlayers");
+            int doublesCount = coversDoubles ? count(index.getJSONObject("doublesPlayers"), playerId) : 0;
             ArrayList<MatchSummary> matches = new ArrayList<>();
-            var ids = new HashSet<Long>();
+            // Older publications and saved recaps have no verified doubles coverage.
+            ArrayList<DoublesResult> doubles = coversDoubles ? new ArrayList<>() : null;
+            if (singlesCount == 0 && doublesCount == 0) return new Recap(refreshedAt, 0, matches, doubles);
+
+            JSONObject document = new JSONObject(client.get(DIRECTORY + playerId + ".json"));
+            JSONArray rows = document.getJSONArray("matches");
+            JSONArray doublesRows = document.has("doublesMatches")
+                    ? document.getJSONArray("doublesMatches") : new JSONArray();
+            if (!refreshedAt.equals(refreshDate(document, year)) || document.getLong("playerId") != playerId
+                    || rows.length() != singlesCount || doublesRows.length() != doublesCount)
+                throw new IOException("Unexpected season record");
+            Set<Long> ids = new HashSet<>();
             int wins = 0;
             for (int i = 0; i < rows.length(); i++) {
-                JSONObject row = rows.getJSONObject(i);
-                long id = row.getLong("id");
-                JSONObject left = row.getJSONObject("left");
-                JSONObject right = row.getJSONObject("right");
-                long leftId = left.getLong("id"), rightId = right.getLong("id");
-                String leftName = left.getString("name"), rightName = right.getString("name");
-                boolean onLeft = leftId == playerId;
-                String date = row.getString("date"), score = row.getString("score"), event = row.getString("event");
-                long eventId = row.getLong("eventId");
-                if (id <= 0 || !ids.add(id) || leftId <= 0 || rightId <= 0 || leftId == rightId
-                        || (!onLeft && rightId != playerId) || leftName.trim().isEmpty() || rightName.trim().isEmpty()
-                        || row.getBoolean("duel") || eventId < 0 || event.trim().isEmpty()
-                        || MatchSummary.isDuelEventName(event) || MatchSummary.sourceDay(date).getYear() != year
-                        || !score.matches("[0-9]+-[0-9]+"))
-                    throw new IOException("Invalid singles season match");
-                HeadToHeadSearch.Winner winner = HeadToHeadSearch.winner(score, onLeft);
-                if (winner == HeadToHeadSearch.Winner.NONE) throw new IOException("Undecided singles season match");
-                if (winner == HeadToHeadSearch.Winner.FIRST) wins++;
-                matches.add(new MatchSummary(id, List.of(leftName), List.of(rightName), date, score,
-                        eventId, event, false, false, TournamentStage.fromSource(row.optString("stage"))));
+                Result result = readResult(rows.getJSONObject(i), playerId, year, false, ids);
+                if (result.won()) wins++;
+                matches.add(result.match());
             }
             matches.sort(NEWEST_FIRST);
-            return new Recap(refreshedAt, wins, matches);
+            if (doubles != null) {
+                for (int i = 0; i < doublesRows.length(); i++) {
+                    Result result = readResult(doublesRows.getJSONObject(i), playerId, year, true, ids);
+                    doubles.add(new DoublesResult(result.partner().id(), result.partner().name(),
+                            result.won(), result.match()));
+                }
+                doubles.sort(Comparator.comparing(DoublesResult::match, NEWEST_FIRST));
+            }
+            return new Recap(refreshedAt, wins, matches, doubles);
         } catch (JSONException | DateTimeParseException invalid) {
-            throw new IOException("Unusable singles season publication", invalid);
+            throw new IOException("Unusable season publication", invalid);
         }
+    }
+
+    private int count(JSONObject coverage, long playerId) throws JSONException, IOException {
+        for (var keys = coverage.keys(); keys.hasNext();) {
+            String key = keys.next();
+            if (!key.matches("[1-9][0-9]*") || !(coverage.get(key) instanceof Integer count) || count <= 0)
+                throw new IOException("Invalid season coverage");
+        }
+        return coverage.optInt(Long.toString(playerId));
+    }
+
+    private Result readResult(JSONObject row, long playerId, int year, boolean doubles, Set<Long> ids)
+            throws JSONException, IOException {
+        long id = row.getLong("id");
+        Set<Long> participants = new HashSet<>();
+        List<HeadToHeadSearch.Player> left = readSide(row, "left", doubles, participants);
+        List<HeadToHeadSearch.Player> right = readSide(row, "right", doubles, participants);
+        boolean onLeft = left.stream().anyMatch(player -> player.id() == playerId);
+        String date = row.getString("date"), score = row.getString("score"), event = row.getString("event");
+        long eventId = row.getLong("eventId");
+        if (id <= 0 || !ids.add(id) || !participants.contains(playerId)
+                || row.getBoolean("duel") || eventId < 0 || event.trim().isEmpty()
+                || MatchSummary.isDuelEventName(event) || MatchSummary.sourceDay(date).getYear() != year
+                || !score.matches("[0-9]+-[0-9]+"))
+            throw new IOException("Invalid season match");
+        HeadToHeadSearch.Winner winner = HeadToHeadSearch.winner(score, onLeft);
+        if (winner == HeadToHeadSearch.Winner.NONE) throw new IOException("Undecided season match");
+        List<HeadToHeadSearch.Player> ownSide = onLeft ? left : right;
+        HeadToHeadSearch.Player partner = doubles ? ownSide.get(ownSide.get(0).id() == playerId ? 1 : 0) : null;
+        var match = new MatchSummary(id, left.stream().map(HeadToHeadSearch.Player::name).collect(Collectors.toList()),
+                right.stream().map(HeadToHeadSearch.Player::name).collect(Collectors.toList()), date, score, eventId, event,
+                false, false, TournamentStage.fromSource(row.optString("stage")));
+        return new Result(match, winner == HeadToHeadSearch.Winner.FIRST, partner);
+    }
+
+    private List<HeadToHeadSearch.Player> readSide(JSONObject row, String side, boolean doubles, Set<Long> participants)
+            throws JSONException, IOException {
+        if (!doubles) return List.of(readPlayer(row.getJSONObject(side), participants));
+        JSONArray pair = row.getJSONArray(side);
+        if (pair.length() != 2) throw new IOException("Invalid season match side");
+        return List.of(readPlayer(pair.getJSONObject(0), participants), readPlayer(pair.getJSONObject(1), participants));
+    }
+
+    private HeadToHeadSearch.Player readPlayer(JSONObject player, Set<Long> participants) throws JSONException, IOException {
+        long id = player.getLong("id");
+        String name = player.getString("name");
+        if (id <= 0 || !participants.add(id) || name.trim().isEmpty())
+            throw new IOException("Invalid season participant");
+        return new HeadToHeadSearch.Player(id, name);
     }
 
     private Instant refreshDate(JSONObject document, int year) throws JSONException, IOException {
         Instant refreshedAt = Instant.parse(document.getString("refreshedAt"));
         if (document.getInt("schema") != 1 || document.getInt("year") != year
                 || refreshedAt.atZone(BAKU).getYear() != year)
-            throw new IOException("The singles season has not been verified for this year");
+            throw new IOException("The season has not been verified for this year");
         return refreshedAt;
     }
 }

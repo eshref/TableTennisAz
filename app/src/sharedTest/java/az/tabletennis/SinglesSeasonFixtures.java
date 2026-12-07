@@ -9,6 +9,8 @@ final class SinglesSeasonFixtures {
     static final String OTHER_PLAYER = "Işıl Əliyeva";
     static final String LEAGUE = "Komanda Liqası";
     static final String TOURNAMENT = "Yanvar turniri";
+    static final String PARTNER = "Eyni adlı tərəfdaş";
+    static final String SECOND_PAIR_EVENT = "İkinci cütün turniri";
 
     private SinglesSeasonFixtures() {}
 
@@ -39,6 +41,40 @@ final class SinglesSeasonFixtures {
                 + "</span></a><span class='match-player-score'>2</span></div>"
                 + "<div class='match-date'>01 Jan. " + year + "</div><div class='match-tournament'>" + LEAGUE + "</div>"
                 + "</div></main>");
+    }
+
+    static void publishDoubles(Map<String, String> pages, int year) {
+        String player = player(12, PLAYER);
+        String historical = player(31, PARTNER);
+        String left = "[" + player + "," + historical + "]";
+        String right = "[" + player(41, "Liqa rəqibi") + "," + player(42, "Rəqib tərəfdaşı") + "]";
+        StringBuilder rows = new StringBuilder();
+        for (int day = 12; day <= 16; day++) {
+            rows.append(doublesRow(700 + day, left, right, "3-1", day + " Jan. " + year, TOURNAMENT)).append(',');
+        }
+        rows.append(doublesRow(718, right, "[" + historical + "," + player + "]", "3-2",
+                "02 Jan. " + year, LEAGUE)).append(',');
+        rows.append(doublesRow(719, "[" + player + "," + player(32, PARTNER) + "]", right,
+                "3-1", "17 Jan. " + year, SECOND_PAIR_EVENT));
+        pages.computeIfPresent(INDEX, (path, body) -> body.substring(0, body.length() - 1) + ",\"doublesPlayers\":{\"12\":7}}");
+        pages.computeIfPresent(RECAP, (path, body) -> body.substring(0, body.length() - 1) + ",\"doublesMatches\":[" + rows + "]}");
+        pages.put("/matches/718", pages.get("/matches/608")
+                .replace("<span class='match-player-score'>3</span>",
+                        "<a href='/players/42'><span class='match-player-name'>Rəqib tərəfdaşı</span></a>"
+                                + "<span class='match-player-score'>3</span>")
+                .replace("<a href='/players/12'>", "<a href='/players/31'><span class='match-player-name'>"
+                        + PARTNER + "</span></a><a href='/players/12'>")
+                .replace("01 Jan.", "02 Jan."));
+    }
+
+    private static String player(long id, String name) {
+        return "{\"id\":%d,\"name\":\"%s\"}".formatted(id, name);
+    }
+
+    private static String doublesRow(long id, String left, String right, String score, String date, String event) {
+        return """
+                {"id":%d,"left":%s,"right":%s,"score":"%s","date":"%s","event":"%s","eventId":7,"duel":false}
+                """.formatted(id, left, right, score, date, event);
     }
 
     private static String row(long id, String left, long leftId, String right, long rightId,

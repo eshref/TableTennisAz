@@ -22,10 +22,15 @@ import androidx.core.view.ViewCompat;
 import java.io.IOException;
 import java.time.Year;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource.Recap> {
+    private enum Screen { POSTER, SINGLES, DOUBLES, PARTNER }
+
     private static final DateTimeFormatter SOURCE_DAY = DateTimeFormatter.ofPattern("dd.MM.uuuu", Locale.ROOT)
             .withZone(SinglesSeasonSource.BAKU);
     private long playerId;
@@ -33,7 +38,8 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private String photoUrl;
     private int year;
     private boolean fromShortcut;
-    private boolean showingResults;
+    private Screen screen = Screen.POSTER;
+    private long partnerId;
     private OnBackInvokedCallback resultsBack;
 
     static Intent open(ProfileActivity activity, PlayerProfile profile) {
@@ -46,13 +52,19 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     @Override protected int detailTitle() {
-        if (showingResults) return R.string.season_singles_results;
-        return fromShortcut ? R.string.my_season : R.string.season;
+        return switch (screen) {
+            case POSTER -> fromShortcut ? R.string.my_season : R.string.season;
+            case SINGLES -> R.string.season_singles_results;
+            case DOUBLES, PARTNER -> R.string.season_doubles_results;
+        };
     }
 
     @Override public void onCreate(Bundle state) {
         fromShortcut = getIntent().getBooleanExtra("fromShortcut", false);
-        showingResults = state != null && state.getBoolean("showingResults");
+        if (state != null) {
+            screen = Screen.valueOf(state.getString("screen", state.getBoolean("showingResults") ? "SINGLES" : "POSTER"));
+            partnerId = state.getLong("partnerId");
+        }
         super.onCreate(state);
         playerId = getIntent().getLongExtra("playerId", 0);
         playerName = getIntent().getStringExtra("playerName");
@@ -67,18 +79,19 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("year", year);
-        state.putBoolean("showingResults", showingResults);
+        state.putString("screen", screen.name());
+        state.putLong("partnerId", partnerId);
         super.onSaveInstanceState(state);
     }
 
     @Override protected void onDetailBack() {
-        if (showingResults) switchView(false);
+        if (screen != Screen.POSTER) switchView(Screen.POSTER, 0);
         else super.onDetailBack();
     }
 
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed() {
-        if (showingResults) onDetailBack();
+        if (screen != Screen.POSTER) onDetailBack();
         else super.onBackPressed();
     }
 
@@ -86,8 +99,9 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
             SinglesSeasonSource.Recap previous, boolean more) {
         return fetchFromLatest(latest -> {
             var recap = new SinglesSeasonSource(application.verifiedMatchesClient()).load(playerId, year);
-            if (latest != null && recap.refreshedAt().isBefore(latest.refreshedAt()))
-                throw new IOException("Older singles season publication");
+            if (latest != null && (recap.refreshedAt().isBefore(latest.refreshedAt())
+                    || (latest.doubles() != null && recap.doubles() == null)))
+                throw new IOException("Older or incomplete season publication");
             return recap;
         }, more);
     }
@@ -97,22 +111,79 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     @Override protected void render(SinglesSeasonSource.Recap recap) {
-        if (showingResults) {
-            content.addView(label(playerName + " · " + getString(R.string.season_year, year), 14));
-            for (MatchSummary match : recap.matches()) {
-                content.addView(new MatchCard(this, match, () -> startActivity(new Intent(this, MatchActivity.class)
-                        .putExtra("matchId", match.id))));
-            }
-        } else {
-            LinearLayout poster = poster();
-            poster.addView(recordButton(recap), new LinearLayout.LayoutParams(-1, -2));
-            TextView key = label(getString(R.string.season_record_key), 14);
-            key.setTextColor(getColor(R.color.season_on_poster_muted));
-            poster.addView(key);
+        switch (screen) {
+            case POSTER -> renderPoster(recap);
+            case SINGLES -> renderMatches(recap.matches(), null, R.string.season_empty);
+            case DOUBLES, PARTNER -> renderDoublesMatches(recap.doubles());
         }
-        if (recap.matches().isEmpty()) content.addView(label(getString(R.string.season_empty), 16));
-        else if (!showingResults) content.addView(label(getString(R.string.season_coverage), 14));
         addChangeProfileAction();
+    }
+
+    private void renderPoster(SinglesSeasonSource.Recap recap) {
+        LinearLayout poster = poster();
+        LinearLayout records = new LinearLayout(this);
+        poster.addView(records, new LinearLayout.LayoutParams(-1, -2));
+        records.addView(recordButton(Screen.SINGLES, recap.wins(), recap.losses()), new LinearLayout.LayoutParams(0, -1, 1));
+        var doubles = recap.doubles();
+        if (doubles != null) {
+            int wins = doublesWins(doubles);
+            var size = new LinearLayout.LayoutParams(0, -1, 1);
+            size.setMarginStart(dp(8));
+            records.addView(recordButton(Screen.DOUBLES, wins, doubles.size() - wins), size);
+        }
+        TextView key = label(getString(R.string.season_record_key), 14);
+        key.setTextColor(getColor(R.color.season_on_poster_muted));
+        poster.addView(key);
+
+        if (doubles != null && !doubles.isEmpty()) addPartners(doubles);
+        if (recap.matches().isEmpty() && (doubles == null || doubles.isEmpty())) {
+            content.addView(label(getString(doubles == null ? R.string.season_empty : R.string.season_all_empty), 16));
+        } else {
+            content.addView(label(getString(R.string.season_coverage), 14));
+        }
+    }
+
+    private void addPartners(List<SinglesSeasonSource.DoublesResult> doubles) {
+        TextView heading = label(getString(R.string.season_partners), 18);
+        heading.setPadding(0, dp(12), 0, 0);
+        ViewCompat.setAccessibilityHeading(heading, true);
+        content.addView(heading);
+        // This recap already fixes one profile ID. The other profile ID identifies the partnership.
+        var partners = doubles.stream().collect(Collectors.groupingBy(SinglesSeasonSource.DoublesResult::partnerId,
+                LinkedHashMap::new, Collectors.toList()));
+        for (var matches : partners.values()) {
+            var partner = matches.get(0);
+            int wins = doublesWins(matches);
+            int losses = matches.size() - wins;
+            Button row = button(getString(R.string.season_partner_record, partner.partnerName(), wins, losses),
+                    () -> switchView(Screen.PARTNER, partner.partnerId()));
+            row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            row.setContentDescription(getString(R.string.season_partner_action, partner.partnerName(), wins, losses));
+            content.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
+    private int doublesWins(List<SinglesSeasonSource.DoublesResult> matches) {
+        return (int) matches.stream().filter(SinglesSeasonSource.DoublesResult::won).count();
+    }
+
+    private void renderDoublesMatches(List<SinglesSeasonSource.DoublesResult> doubles) {
+        if (doubles == null) return;
+        var matches = doubles.stream().filter(result -> screen == Screen.DOUBLES || result.partnerId() == partnerId)
+                .collect(Collectors.toList());
+        String name = screen == Screen.PARTNER && !matches.isEmpty() ? matches.get(0).partnerName() : null;
+        renderMatches(matches.stream().map(SinglesSeasonSource.DoublesResult::match).collect(Collectors.toList()),
+                name, R.string.season_doubles_empty);
+    }
+
+    private void renderMatches(List<MatchSummary> matches, String partner, int emptyMessage) {
+        String names = partner == null ? playerName : getString(R.string.season_pair, playerName, partner);
+        content.addView(label(names + " · " + getString(R.string.season_year, year), 14));
+        for (MatchSummary match : matches) {
+            content.addView(new MatchCard(this, match, () -> startActivity(new Intent(this, MatchActivity.class)
+                    .putExtra("matchId", match.id))));
+        }
+        if (matches.isEmpty()) content.addView(label(getString(emptyMessage), 16));
     }
 
     @Override protected void renderUnavailable() {
@@ -121,14 +192,15 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     private void addChangeProfileAction() {
-        if (fromShortcut && !showingResults) {
+        if (fromShortcut && screen == Screen.POSTER) {
             content.addView(button(getString(R.string.my_season_change_profile),
                     () -> startActivity(MySeasonProfilePickerActivity.openPicker(this))));
         }
     }
 
-    private void switchView(boolean results) {
-        showingResults = results;
+    private void switchView(Screen destination, long partnerId) {
+        screen = destination;
+        this.partnerId = partnerId;
         updateDetailHeading();
         updateResultsBack();
         resetScroll();
@@ -137,10 +209,10 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     private void updateResultsBack() {
         if (Build.VERSION.SDK_INT < 33) return;
-        if (showingResults && resultsBack == null) {
-            resultsBack = () -> switchView(false);
+        if (screen != Screen.POSTER && resultsBack == null) {
+            resultsBack = this::onDetailBack;
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, resultsBack);
-        } else if (!showingResults && resultsBack != null) {
+        } else if (screen == Screen.POSTER && resultsBack != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(resultsBack);
             resultsBack = null;
         }
@@ -181,21 +253,20 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         return poster;
     }
 
-    private Button recordButton(SinglesSeasonSource.Recap recap) {
-        String record = getString(R.string.season_record, recap.wins(), recap.losses());
-        Button button = button(record, () -> switchView(true));
-        button.setId(R.id.season_record);
+    private Button recordButton(Screen destination, int wins, int losses) {
+        boolean singles = destination == Screen.SINGLES;
+        String record = getString(singles ? R.string.season_record : R.string.season_doubles_record, wins, losses);
+        Button button = button(record, () -> switchView(destination, 0));
+        button.setId(singles ? R.id.season_record : R.id.season_doubles_record);
         button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        button.setPadding(dp(14), dp(10), dp(14), dp(10));
+        button.setPadding(dp(10), dp(8), dp(10), dp(8));
         button.setTextColor(getColor(R.color.season_on_poster));
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.season_ripple)),
                 Presentation.shape(this, R.color.season_record_surface), null));
-        button.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0);
-        button.setCompoundDrawableTintList(ColorStateList.valueOf(getColor(R.color.season_accent)));
-        button.setContentDescription(getString(R.string.season_record_action, recap.wins(), recap.losses()));
+        button.setContentDescription(getString(singles ? R.string.season_record_action : R.string.season_doubles_action, wins, losses));
         SpannableString styled = new SpannableString(record);
         int scoreStart = record.indexOf('\n') + 1;
-        styled.setSpan(new RelativeSizeSpan(2), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new RelativeSizeSpan(1.65f), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         styled.setSpan(new StyleSpan(Typeface.BOLD), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         button.setText(styled);
         return button;

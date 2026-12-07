@@ -127,28 +127,37 @@ def stage_pair_directory(output, indexes, ranking, rebuild_history):
     indexes["pairsSha256"] = digest
 
 
-def stage_singles_season(output, indexes):
-    refreshed = indexes["indexesRefreshedAt"]
-    year = datetime.fromisoformat(refreshed).astimezone(ZoneInfo("Asia/Baku")).year
+def season_matches(output, index, year):
     players = defaultdict(dict)
     for bucket in range(BUCKETS):
-        path = output / index_path(INDEXES[0], bucket)
+        path = output / index_path(index, bucket)
         for match in json.loads(path.read_bytes())["matches"]:
             if match["duel"] or datetime.strptime(match["date"].replace(".", ""), "%d %b %Y").year != year:
                 continue
             left, right = map(int, match["score"].split("-"))
             if left == right:
                 continue
-            for side in ("left", "right"):
-                players[match[side]["id"]][match["id"]] = match
+            for side in (match["left"], match["right"]):
+                for player in side if isinstance(side, list) else (side,):
+                    players[player["id"]][match["id"]] = match
+    return {player: sorted(matches.values(), key=lambda match: match["id"]) for player, matches in players.items()}
 
+
+def stage_season(output, indexes):
+    refreshed = indexes["indexesRefreshedAt"]
+    year = datetime.fromisoformat(refreshed).astimezone(ZoneInfo("Asia/Baku")).year
+    singles, doubles = (season_matches(output, index, year) for index in INDEXES)
     (output / SINGLES_SEASON).mkdir()
     snapshot = {"schema": 1, "year": year, "refreshedAt": refreshed}
-    for player, matches in sorted(players.items()):
-        publish(output / SINGLES_SEASON / f"{player}.json",
-                {**snapshot, "playerId": player, "matches": sorted(matches.values(), key=lambda match: match["id"])})
+    for player in sorted(singles.keys() | doubles.keys()):
+        # Retain the singles fields for clients released before doubles coverage was added.
+        record = {**snapshot, "playerId": player, "matches": singles.get(player, [])}
+        if player in doubles:
+            record["doublesMatches"] = doubles[player]
+        publish(output / SINGLES_SEASON / f"{player}.json", record)
     coverage = output / SEASON_INDEX
-    publish(coverage, {**snapshot, "players": {player: len(matches) for player, matches in sorted(players.items())}})
+    publish(coverage, {**snapshot, "players": {player: len(singles[player]) for player in sorted(singles)},
+                       "doublesPlayers": {player: len(doubles[player]) for player in sorted(doubles)}})
     digest = sha256(coverage.read_bytes()).hexdigest()
     # Keep the season provenance discoverable with the live index, including after failed deploys.
     shard_path = output / index_path(INDEXES[0], 0)
@@ -211,7 +220,7 @@ def stage(args):
         catalogue = {**previous, PUBLICATIONS: publication_history(previous, modified)}
 
     stage_indexes(args.output, source, indexes)
-    stage_singles_season(args.output, indexes)
+    stage_season(args.output, indexes)
     if ranking_updated or (source is not live_file and "pairsSha256" in indexes):
         rebuild_history = source is live_file or "pairsSha256" not in indexes
         stage_pair_directory(args.output, indexes, ranking, rebuild_history)
@@ -245,7 +254,7 @@ def verify(args):
     if "seasonSha256" in metadata:
         season_digest = metadata["seasonSha256"]
         read_deployment(f"{args.pages}/{SEASON_INDEX}", season_digest, args.wait)
-        print(f"Verified live singles season coverage SHA-256 `{season_digest}` from `{refreshed}`.")
+        print(f"Verified live season coverage SHA-256 `{season_digest}` from `{refreshed}`.")
     print(f"Verified live catalogue SHA-256 `{digest}` and both Üz-üzə indexes from `{refreshed}`.")
 
 

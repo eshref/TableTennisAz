@@ -25,6 +25,11 @@ def verified_singles(identity, date="05 Jan. 2026", score="3-1", **fields):
             "eventId": 7, "event": "Kubok", "duel": False, **fields}
 
 
+def verified_doubles(identity):
+    return verified_singles(identity, left=[{"id": 255, "name": "Eyni Ad"}, {"id": 257, "name": "Komanda yoldaşı"}],
+                            right=[{"id": 256, "name": "Rəqib"}, {"id": 258, "name": "Digər rəqib"}])
+
+
 class BatchAlertPublisher(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
@@ -117,7 +122,7 @@ class BatchAlertPublisher(unittest.TestCase):
                 payload = {
                     "schema": 1, "bucket": bucket, "refreshedAt": refreshed_at,
                     "matches": ([verified_singles(match_id)] if directory == "singles-index-v1"
-                                else [{"id": match_id}]) if bucket == 255 else [],
+                                else [verified_doubles(match_id)]) if bucket == 255 else [],
                 }
                 if directory == "doubles-index-v1" and bucket == 0 and pairs is not None:
                     body = json.dumps(pairs, ensure_ascii=False).encode()
@@ -210,6 +215,7 @@ class BatchAlertPublisher(unittest.TestCase):
         profile = "singles-season-v1/255.json"
         self.assertEqual(self.pages_json(manifest), {
             "schema": 1, "year": 2027, "refreshedAt": refreshed, "players": {"255": 2, "256": 2, "511": 1, "512": 1},
+            "doublesPlayers": {},
         })
         record = {
             "schema": 1, "year": 2027, "refreshedAt": refreshed, "playerId": 255,
@@ -403,7 +409,8 @@ class BatchAlertPublisher(unittest.TestCase):
             self.assertEqual((bucket["refreshedAt"], [row["id"] for row in bucket["matches"]]),
                              (original_refresh, [match_id]))
         season = self.pages_json("singles-season-v1/255.json")
-        self.assertEqual((season["refreshedAt"], season["matches"]), (original_refresh, [verified_singles(81)]))
+        self.assertEqual((season["refreshedAt"], season["matches"], season["doublesMatches"]),
+                         (original_refresh, [verified_singles(81)], [verified_doubles(82)]))
 
     def test_index_only_publication_preserves_pending_alert_time_and_expiry(self):
         for age, eligible in ((timedelta(hours=1), True), (timedelta(hours=25), False)):

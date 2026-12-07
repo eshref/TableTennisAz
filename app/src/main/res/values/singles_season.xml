@@ -6,10 +6,19 @@
     <string name="my_season_change_profile">Profili dəyiş</string>
     <string name="season_year">%1$d mövsümü</string>
     <string name="season_record">Şəxsi\n%1$d–%2$d</string>
+    <string name="season_doubles_record">Qoşa\n%1$d–%2$d</string>
     <string name="season_record_key">Qələbə / Məğlubiyyət</string>
     <string name="season_record_action">Şəxsi nəticələr. %1$d qələbə, %2$d məğlubiyyət.</string>
+    <string name="season_doubles_action">Qoşa nəticələr. %1$d qələbə, %2$d məğlubiyyət.</string>
+    <string name="season_partner_record">%1$s\n%2$d–%3$d</string>
+    <string name="season_partner_action">%1$s ilə. %2$d qələbə, %3$d məğlubiyyət.</string>
+    <string name="season_pair">%1$s / %2$s</string>
+    <string name="season_partners">Qoşa tərəfdaşları</string>
     <string name="season_singles_results">Mövsümün şəxsi nəticələri</string>
+    <string name="season_doubles_results">Mövsümün qoşa nəticələri</string>
     <string name="season_empty">Bu mövsüm üçün dərc edilmiş şəxsi nəticə yoxdur.</string>
+    <string name="season_doubles_empty">Bu mövsüm üçün dərc edilmiş qoşa nəticə yoxdur.</string>
+    <string name="season_all_empty">Bu mövsüm üçün dərc edilmiş nəticə yoxdur.</string>
     <string name="season_coverage">Dərc edilmiş turnir və liqa matçları</string>
     <color name="season_poster">#092D24</color>
     <color name="season_record_surface">#184638</color>
@@ -19,6 +28,7 @@
     <color name="season_ripple">#40DBF782</color>
     <item type="id" name="season_poster" />
     <item type="id" name="season_record" />
+    <item type="id" name="season_doubles_record" />
     <item type="id" name="profile_season_action" />
     <item type="id" name="my_season" />
 </resources>

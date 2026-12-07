@@ -22,7 +22,7 @@ its own evidence.
 | --- | --- | --- |
 | Singles and doubles match details | `match` | `MatchDeviceTest` |
 | Player profile and links to history and matches | `profile` | `ProfileDeviceTest` |
-| Mövsümüm profile selection and change, public-profile Mövsüm, singles results, and return from match details | `singles-season` | `SinglesSeasonDeviceTest` |
+| Mövsümüm profile selection and change, public-profile Mövsüm, singles and doubles records, partner results, and return from match details | `singles-season` | `SinglesSeasonDeviceTest` |
 | Dedicated singles rating history | `rating-history` | `RatingHistoryDeviceTest` |
 | Şəxsi turnirlər, Qoşa turnirlər, tournament results, tournament alerts, and Duellər | `results` | `ResultsDeviceTest` |
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
@@ -39,9 +39,12 @@ the search form. The evidence contains this second run under
 The `singles-season` journey selects and changes a public profile through
 **Mövsümüm** in the menu using loopback HTTPS. It opens **Mövsüm** on a different
 profile and returns to the chosen recap through the menu. It opens a league
-result and checks the list's scroll position on return. The verifier disables
+result and checks the list's scroll position on return. The doubles checks open
+the full record and both partner lists, then verify the partner filter and
+scroll position after returning from doubles match details. The verifier disables
 networking and force-stops the app for a second instrumentation run. That run
-reopens **Mövsümüm** and checks the saved poster, results, and original
+reopens **Mövsümüm** and checks the saved poster, singles and doubles results,
+partner results, and original
 verification date. The `android-api36-singles-season` artifact includes the
 menu, picker, recap, and result captures under `captures/light/` and the saved
 screens under `captures/light-offline/`.
