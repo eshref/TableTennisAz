@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Season posters feature the best published medal or the latest verified
+  competition win. **Nailiyyətlər** lists singles and doubles medals, names
+  both partners, and opens the published tournament results. Saved highlights
+  and achievements remain visible offline.
 - Open **Duellər** below a season poster to see the player’s separate duel
   record and open singles or doubles match details. Previously loaded duel
   records and match lists are available offline.

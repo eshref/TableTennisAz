@@ -37,6 +37,167 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
     private static final String DOUBLES_LEAGUE = "02 Jan. 2027 · Liqa rəqibi / Rəqib tərəfdaşı — "
             + PARTNER + " / " + PLAYER + " · 3-2 · Komanda Liqası · Qoşalar · Turnir";
 
+    @Test public void featuresTheMostRecentCompetitionWinAndOpensItsMatch() throws Exception {
+        // arrange
+        FixtureApplication.time = SeasonProductionFixtures.CLOCK;
+        SeasonProductionFixtures.publish(website);
+        website.put("/tournaments-v1.json", "{\"version\":1,\"tournaments\":[]}");
+        openScreen();
+        String highlight = "Qələbə · 3–0\nTəhsil Qoşa Reytinq Turniri\nMəryəm İmanova / Etibar Yunusov";
+
+        // act
+        openSeason(ETIBAR_ID, ETIBAR);
+
+        // assert
+        awaitText(highlight);
+
+        // act
+        clickText(highlight);
+        followNavigation();
+
+        // assert
+        awaitText("Təhsil Qoşa Reytinq Turniri");
+        assertThat(text(R.id.match_score_left)).isEqualTo("3");
+        assertThat(text(R.id.match_score_right)).isEqualTo("0");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains(highlight, SeasonProductionFixtures.VERIFIED_DATE);
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        restart();
+        openSeason(ETIBAR_ID, ETIBAR);
+
+        // assert
+        assertThat(visibleText()).contains(highlight, SeasonProductionFixtures.VERIFIED_DATE,
+                activity().getString(R.string.offline_saved));
+    }
+
+    @Test public void featuresTheLowerMatchIdAcrossFormatsWhenCompetitionWinsShareADay() throws Exception {
+        // arrange
+        FixtureApplication.time = SeasonProductionFixtures.CLOCK;
+        SeasonProductionFixtures.publish(website);
+        website.compute(ETIBAR_RECAP, (path, body) -> body.replace("10 Feb. 2026", "04 Dec. 2026"));
+        openScreen();
+
+        // act
+        openSeason(ETIBAR_ID, ETIBAR);
+
+        // assert
+        awaitText("Qələbə · 3–2\nLeague 2026\nZabit Bağırov");
+    }
+
+    @Test public void keepsLossRecordsAndOmitsTheHighlightWhenOnlyADuelWasWon() throws Exception {
+        // arrange
+        FixtureApplication.time = SeasonProductionFixtures.CLOCK;
+        SeasonProductionFixtures.publish(website);
+        var recap = new JSONObject(website.get(ETIBAR_RECAP));
+        recap.getJSONArray("matches").getJSONObject(0).put("score", "3-2");
+        recap.getJSONArray("doublesMatches").getJSONObject(0).put("score", "0-3");
+        website.put(ETIBAR_RECAP, recap.toString());
+        openScreen();
+
+        // act
+        openSeason(ETIBAR_ID, ETIBAR);
+
+        // assert
+        awaitText(SeasonProductionFixtures.VERIFIED_DATE);
+        assertThat(visibleText()).contains("Şəxsi\n0–2", "Qoşa\n0–1", "Duellər", "1–1");
+        assertThat(activity().<View>findViewById(R.id.season_highlight)).isNull();
+    }
+
+    @Test public void featuresTheBestDatedPodiumAndRetainsTheExactPartnershipsOffline() throws Exception {
+        // arrange
+        prepareResults();
+        long catalogueDate = Instant.parse("2027-01-02T07:00:00Z").toEpochMilli();
+        website.put("/tournaments-v1.json", """
+                {"version":1,"sourceObservedAt":%d,"tournaments":[
+                  {"id":905,"name":"Eyni gün kuboku","format":"singles","start":"2027-01-02","end":"2027-01-02",
+                   "podium":{"gold":[{"id":13,"name":"İlqar Həsənov"}]}},
+                  {"id":901,"name":"Payız Kuboku","format":"singles","start":"2026-12-31","end":"2027-01-02",
+                   "podium":{"gold":[{"id":13,"name":"İlqar Həsənov"}]}},
+                  {"id":900,"name":"İlk qızıl","format":"doubles","start":"2027-01-01","end":"2027-01-01",
+                   "podium":{"gold":[{"id":31,"name":"Tarixi tərəfdaş"},{"id":13,"name":"İlqar Həsənov"}]}},
+                  {"id":902,"name":"Şəhər Liqası","format":"doubles","start":"2027-01-12","end":"2027-01-12",
+                   "podium":{"silver":[{"id":13,"name":"İlqar Həsənov"},{"id":32,"name":"Yeni tərəfdaş"}],
+                             "bronze":[{"id":13,"name":"İlqar Həsənov"}]}},
+                  {"id":903,"name":"Keçən ilin kuboku","format":"singles","start":"2026-12-31","end":"2026-12-31",
+                   "podium":{"gold":[{"id":13,"name":"İlqar Həsənov"}]}}
+                ]}
+                """.formatted(catalogueDate));
+        givenPublishedSeason();
+        String highlight = "1-ci yer\nPayız Kuboku\n2 yanvar 2027";
+        String catalogueVerified = "Turnir kataloqunun yenilənmə tarixi: 02.01.2027";
+
+        // act
+        openSeason(13);
+
+        // assert
+        awaitText(highlight);
+        awaitText(VERIFIED);
+        assertThat(visibleText()).contains(catalogueVerified, "Nailiyyətlər", "4 / 4 turnir", "Eyni gün kuboku",
+                "İlqar Həsənov / Yeni tərəfdaş", "Tarixi tərəfdaş / İlqar Həsənov").doesNotContain("Keçən ilin kuboku");
+
+        // act
+        clickText(highlight);
+        followNavigation();
+
+        // assert
+        awaitText("Səhifə 2 B");
+        assertThat(visibleText()).contains("Payız Kuboku");
+
+        // act
+        back();
+        clickText("2-ci yer, Şəhər Liqası, İlqar Həsənov / Yeni tərəfdaş, 12 yanvar 2027");
+        followNavigation();
+
+        // assert
+        awaitText("Liqa A");
+        assertThat(visibleText()).contains("Şəhər Liqası");
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        restart();
+        openSeason(13);
+
+        // assert
+        assertThat(visibleText()).contains(VERIFIED, catalogueVerified, highlight, "İlqar Həsənov / Yeni tərəfdaş",
+                "Tarixi tərəfdaş / İlqar Həsənov", activity().getString(R.string.offline_saved));
+    }
+
+    @Test public void aCatalogueRefreshCanAddActivityWithoutReplacingTheVerifiedMatchDate() throws Exception {
+        // arrange
+        website.put("/tournaments-v1.json", "{\"version\":1,\"sourceObservedAt\":1798759200000,\"tournaments\":[]}");
+        givenPublishedSeason();
+        openSeason(8014);
+        awaitText("Bu mövsüm üçün dərc edilmiş şəxsi nəticə yoxdur.");
+        awaitText(VERIFIED);
+        website.remove(SinglesSeasonFixtures.INDEX);
+        long catalogueDate = Instant.parse("2027-01-03T07:00:00Z").toEpochMilli();
+        website.put("/tournaments-v1.json", """
+                {"version":1,"sourceObservedAt":%d,"tournaments":[
+                  {"id":901,"name":"Yeni il kuboku","format":"singles","start":"2026-12-31","end":"2027-01-02",
+                   "podium":{"silver":[{"id":8014,"name":"İlqar Həsənov"}]}}
+                ]}
+                """.formatted(catalogueDate));
+
+        // act
+        activity().findViewById(R.id.refresh).performClick();
+
+        // assert
+        awaitText("2-ci yer\nYeni il kuboku\n2 yanvar 2027");
+        awaitText(activity().getString(R.string.data_saved_failure));
+        assertThat(visibleText()).contains(VERIFIED, "Turnir kataloqunun yenilənmə tarixi: 03.01.2027", "Şəxsi\n0–0")
+                .doesNotContain("Bu mövsüm üçün dərc edilmiş şəxsi nəticə yoxdur.");
+    }
+
     @Test public void opensBothDuelFormatsSeparatelyFromCompetitionResultsAndReopensThemOffline() throws Exception {
         // arrange
         FixtureApplication.time = SeasonProductionFixtures.CLOCK;

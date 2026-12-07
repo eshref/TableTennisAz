@@ -30,6 +30,10 @@ import static az.tabletennis.SeasonProductionFixtures.ETIBAR_SINGLES_DUEL;
 import static az.tabletennis.SeasonProductionFixtures.ILQAR;
 import static az.tabletennis.SeasonProductionFixtures.ILQAR_ID;
 import static az.tabletennis.SeasonProductionFixtures.ILQAR_RECORD;
+import static az.tabletennis.SeasonProductionFixtures.MEDAL_EVENT;
+import static az.tabletennis.SeasonProductionFixtures.MEDAL_HIGHLIGHT;
+import static az.tabletennis.SeasonProductionFixtures.MEDAL_RESULT;
+import static az.tabletennis.SeasonProductionFixtures.OTHER_MEDAL_ROW;
 import static az.tabletennis.SeasonProductionFixtures.RAHIM_EVENT;
 import static az.tabletennis.SeasonProductionFixtures.RAHIM_ROW;
 import static az.tabletennis.SeasonProductionFixtures.SINGLES_EVENT;
@@ -167,6 +171,29 @@ public final class SinglesSeasonDeviceTest {
                 capture("season-poster");
 
                 // act
+                onView(withId(R.id.season_highlight)).perform(scrollTo());
+
+                // assert
+                onView(withId(R.id.season_highlight)).check(matches(withText(MEDAL_HIGHLIGHT)));
+                capture("season-medal-highlight");
+
+                // act
+                onView(withId(R.id.season_highlight)).perform(click());
+
+                // assert
+                awaitView(withContentDescription(MEDAL_RESULT));
+                onView(withId(R.id.match_event_name)).check(matches(withText(MEDAL_EVENT)));
+                capture("season-medal-tournament");
+
+                // act
+                pressBack();
+                onView(withContentDescription(OTHER_MEDAL_ROW)).perform(scrollTo());
+
+                // assert
+                onView(withContentDescription(OTHER_MEDAL_ROW)).check(matches(isDisplayed()));
+                capture("season-achievements");
+
+                // act
                 onView(withId(R.id.season_doubles_record)).perform(scrollTo(), click());
                 onView(withText(RAHIM_EVENT)).perform(scrollTo());
 
@@ -294,6 +321,19 @@ public final class SinglesSeasonDeviceTest {
             capture("season-offline-poster");
 
             // act
+            onView(withId(R.id.season_highlight)).perform(scrollTo());
+
+            // assert
+            onView(withId(R.id.season_highlight)).check(matches(withText(MEDAL_HIGHLIGHT)));
+
+            // act
+            onView(withContentDescription(OTHER_MEDAL_ROW)).perform(scrollTo());
+
+            // assert
+            onView(withContentDescription(OTHER_MEDAL_ROW)).check(matches(isDisplayed()));
+            capture("season-offline-achievements");
+
+            // act
             onView(withId(R.id.season_doubles_record)).perform(scrollTo(), click());
             onView(withText(RAHIM_EVENT)).perform(scrollTo());
 
@@ -365,6 +405,7 @@ public final class SinglesSeasonDeviceTest {
             throws Exception {
         var pages = new HashMap<String, String>();
         SeasonProductionFixtures.publish(pages);
+        SeasonProductionFixtures.publishPodiums(pages);
         var assets = InstrumentationRegistry.getInstrumentation().getContext().getAssets();
         var portraits = new HashMap<String, byte[]>();
         for (var photo : SeasonProductionFixtures.PORTRAITS.entrySet()) {

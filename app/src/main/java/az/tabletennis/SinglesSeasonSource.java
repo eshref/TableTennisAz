@@ -30,7 +30,8 @@ final class SinglesSeasonSource {
     }
 
     record Recap(Instant refreshedAt, int wins, ArrayList<MatchSummary> matches,
-                 ArrayList<DoublesResult> doubles, ArrayList<MatchSummary> duels, int duelWins) implements Serializable {
+                 ArrayList<DoublesResult> doubles, ArrayList<MatchSummary> duels, int duelWins,
+                 MatchSummary recentWin) implements Serializable {
         private static final long serialVersionUID = 1L;
 
         int losses() { return matches.size() - wins; }
@@ -75,7 +76,7 @@ final class SinglesSeasonSource {
             ArrayList<DoublesResult> doubles = coversDoubles ? new ArrayList<>() : null;
             ArrayList<MatchSummary> duels = coversDuels ? new ArrayList<>() : null;
             if (singlesCount == 0 && doublesCount == 0 && duelCount == 0)
-                return new Recap(refreshedAt, 0, matches, doubles, duels, 0);
+                return new Recap(refreshedAt, 0, matches, doubles, duels, 0, null);
 
             JSONObject document = new JSONObject(client.get(DIRECTORY + playerId + ".json"));
             JSONArray rows = document.getJSONArray("matches");
@@ -86,15 +87,18 @@ final class SinglesSeasonSource {
                 throw new IOException("Unexpected season record");
             Set<Long> ids = new HashSet<>();
             int wins = 0;
+            MatchSummary recentWin = null;
             for (int i = 0; i < rows.length(); i++) {
                 Result result = readResult(rows.getJSONObject(i), playerId, year, ResultKind.SINGLES, ids);
                 if (result.won()) wins++;
+                recentWin = newerWin(recentWin, result);
                 matches.add(result.match());
             }
             matches.sort(NEWEST_FIRST);
             if (doubles != null) {
                 for (int i = 0; i < doublesRows.length(); i++) {
                     Result result = readResult(doublesRows.getJSONObject(i), playerId, year, ResultKind.DOUBLES, ids);
+                    recentWin = newerWin(recentWin, result);
                     doubles.add(new DoublesResult(result.partner().id(), result.partner().name(),
                             result.won(), result.match()));
                 }
@@ -109,10 +113,16 @@ final class SinglesSeasonSource {
                 }
                 duels.sort(NEWEST_FIRST);
             }
-            return new Recap(refreshedAt, wins, matches, doubles, duels, duelWins);
+            return new Recap(refreshedAt, wins, matches, doubles, duels, duelWins, recentWin);
         } catch (JSONException | DateTimeParseException invalid) {
             throw new IOException("Unusable season publication", invalid);
         }
+    }
+
+    private MatchSummary newerWin(MatchSummary current, Result candidate) {
+        if (candidate.won() && (current == null || NEWEST_FIRST.compare(candidate.match(), current) < 0))
+            return candidate.match();
+        return current;
     }
 
     private JSONArray optionalRows(JSONObject document, String key) throws JSONException {

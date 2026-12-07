@@ -434,6 +434,24 @@ class CatalogueTest(unittest.TestCase):
             entries = json.loads(output.read_text(encoding="utf-8"))["tournaments"]
             self.assertEqual([entry["id"] for entry in entries], [944, 941, 993])
 
+    def test_a_published_podium_without_a_tournament_end_date_is_excluded(self):
+        # arrange
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixtures = copytree(ROOT / "fixtures", root / "fixtures")
+            event = fixtures / "events/944.html"
+            event.write_text(event.read_text(encoding="utf-8").replace("20.11.2026", ""), encoding="utf-8")
+            output = root / "tournaments-v1.json"
+
+            # act
+            result = generate(fixtures, output)
+
+            # assert
+            self.assertEqual(result.returncode, 0, result.stderr)
+            catalogue = json.loads(output.read_bytes())
+            self.assertIn("944", catalogue["firstListed"])
+            self.assertNotIn(944, [entry["id"] for entry in catalogue["tournaments"]])
+
     def test_a_doubles_match_page_does_not_reclassify_a_published_singles_podium(self):
         # arrange
         with TemporaryDirectory() as directory:
