@@ -147,6 +147,9 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         poster.addView(key);
 
         if (doubles != null && !doubles.isEmpty()) addPartners(recap.partnerships().values());
+        boolean hasCompetition = !recap.matches().isEmpty() || (doubles != null && !doubles.isEmpty());
+        if (hasCompetition) content.addView(label(getString(R.string.season_coverage), 14));
+
         boolean hasDuels = recap.duels() != null && !recap.duels().isEmpty();
         if (hasDuels) {
             int wins = recap.duelWins();
@@ -154,11 +157,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
             LinearLayout panel = addRecordPanel(dp(12));
             panel.addView(recordRow(getString(R.string.duel_results), wins, losses,
                     getString(R.string.season_duel_action, wins, losses), () -> switchView(Screen.DUELS, 0)));
-        }
-        boolean hasCompetition = !recap.matches().isEmpty() || (doubles != null && !doubles.isEmpty());
-        if (hasCompetition) {
-            content.addView(label(getString(R.string.season_coverage), 14));
-        } else if (!hasDuels) {
+        } else if (!hasCompetition) {
             content.addView(label(getString(doubles == null ? R.string.season_empty : R.string.season_all_empty), 16));
         }
     }
