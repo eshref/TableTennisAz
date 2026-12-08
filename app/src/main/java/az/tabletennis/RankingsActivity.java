@@ -375,7 +375,7 @@ public class RankingsActivity extends Activity {
                 }
             }
         } else if (!doublesMode && snapshot != null) {
-            String query = search.getText().toString().trim().toLowerCase(AZERBAIJANI);
+            PlayerNameSearch query = new PlayerNameSearch(search.getText().toString());
             hasQuery = !query.isEmpty();
             int rank = 0;
             int previousPoints = -1;
@@ -383,7 +383,7 @@ public class RankingsActivity extends Activity {
                 RankingSnapshot.Player player = snapshot.players.get(i);
                 if (player.points != previousPoints) rank = i + 1;
                 previousPoints = player.points;
-                if (player.name.toLowerCase(AZERBAIJANI).contains(query)) {
+                if (query.matches(player.name)) {
                     visiblePlayers.add(player);
                     visibleRanks.add(rank);
                     visible.add(getResources().getQuantityString(R.plurals.player_row, player.points, rank, player.name, player.points));

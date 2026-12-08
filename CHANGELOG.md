@@ -12,6 +12,8 @@
 - Open **Duellər** below a season poster to see the player’s separate duel
   record and open singles or doubles match details. Previously loaded duel
   records and match lists are available offline.
+- Search the singles ranking with English-letter name fragments in any
+  order. Search works offline with a saved ranking.
 
 ## 0.16.0 - 2026-12-06
 
