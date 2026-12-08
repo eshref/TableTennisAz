@@ -127,43 +127,53 @@ def stage_pair_directory(output, indexes, ranking, rebuild_history):
     indexes["pairsSha256"] = digest
 
 
-def season_matches(output, year):
-    singles, doubles, duels = (defaultdict(dict) for _ in range(3))
-    for index, competition in zip(INDEXES, (singles, doubles)):
+def season_matches(output, current_year):
+    seasons = defaultdict(lambda: defaultdict(lambda: ({}, {}, {})))
+    for competition, index in enumerate(INDEXES):
         for bucket in range(BUCKETS):
             path = output / index_path(index, bucket)
             for match in json.loads(path.read_bytes())["matches"]:
-                if datetime.strptime(match["date"].replace(".", ""), "%d %b %Y").year != year:
-                    continue
+                year = datetime.strptime(match["date"].replace(".", ""), "%d %b %Y").year
                 left, right = map(int, match["score"].split("-"))
-                if left == right:
+                if year > current_year or left == right:
                     continue
-                records = duels if match["duel"] else competition
+                kind = 2 if match["duel"] else competition
                 for side in (match["left"], match["right"]):
                     for player in side if isinstance(side, list) else (side,):
-                        records[player["id"]][match["id"]] = match
-    return tuple({player: [matches[identity] for identity in sorted(matches)]
-                  for player, matches in records.items()} for records in (singles, doubles, duels))
+                        seasons[year][player["id"]][kind][match["id"]] = match
+    return seasons
 
 
 def stage_season(output, indexes):
     refreshed = indexes["indexesRefreshedAt"]
-    year = datetime.fromisoformat(refreshed).astimezone(ZoneInfo("Asia/Baku")).year
-    singles, doubles, duels = season_matches(output, year)
-    (output / SINGLES_SEASON).mkdir()
-    snapshot = {"schema": 1, "year": year, "refreshedAt": refreshed}
-    for player in sorted(singles.keys() | doubles.keys() | duels.keys()):
-        # Retain the singles fields for clients released before doubles coverage was added.
-        record = {**snapshot, "playerId": player, "matches": singles.get(player, [])}
-        if player in doubles:
-            record["doublesMatches"] = doubles[player]
-        if player in duels:
-            record["duelMatches"] = duels[player]
-        publish(output / SINGLES_SEASON / f"{player}.json", record)
+    current_year = datetime.fromisoformat(refreshed).astimezone(ZoneInfo("Asia/Baku")).year
+    seasons = season_matches(output, current_year)
+    directory = output / SINGLES_SEASON
+    directory.mkdir()
+    snapshot = {"schema": 1, "year": current_year, "refreshedAt": refreshed}
+    coverage_keys = ("players", "doublesPlayers", "duelPlayers")
+    current_coverage = {key: {} for key in coverage_keys}
+    previous_years = defaultdict(dict)
+    for year, players in sorted(seasons.items()):
+        current = year == current_year
+        year_directory = directory if current else directory / str(year)
+        year_directory.mkdir(exist_ok=True)
+        for player, results in sorted(players.items()):
+            counts = [len(matches) for matches in results]
+            if current:
+                for key, count in zip(coverage_keys, counts):
+                    if count:
+                        current_coverage[key][player] = count
+            else:
+                previous_years[player][year] = counts
+            # Retain the current-year filenames and fields for older Android clients.
+            record = {**snapshot, "year": year, "playerId": player}
+            for key, matches in zip(("matches", "doublesMatches", "duelMatches"), results):
+                if matches or key == "matches":
+                    record[key] = [matches[identity] for identity in sorted(matches)]
+            publish(year_directory / f"{player}.json", record)
     coverage = output / SEASON_INDEX
-    publish(coverage, {**snapshot, "players": {player: len(singles[player]) for player in sorted(singles)},
-                       "doublesPlayers": {player: len(doubles[player]) for player in sorted(doubles)},
-                       "duelPlayers": {player: len(duels[player]) for player in sorted(duels)}})
+    publish(coverage, {**snapshot, **current_coverage, "previousYears": dict(sorted(previous_years.items()))})
     digest = sha256(coverage.read_bytes()).hexdigest()
     # Keep the season provenance discoverable with the live index, including after failed deploys.
     shard_path = output / index_path(INDEXES[0], 0)

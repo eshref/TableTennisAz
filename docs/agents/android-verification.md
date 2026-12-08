@@ -22,7 +22,7 @@ its own evidence.
 | --- | --- | --- |
 | Singles and doubles match details | `match` | `MatchDeviceTest` |
 | Player profile and links to history and matches | `profile` | `ProfileDeviceTest` |
-| Mövsümüm profile selection and change, public-profile Mövsüm, singles and doubles records, partner results, duels, season achievements, and poster highlight navigation | `singles-season` | `SinglesSeasonDeviceTest` |
+| Mövsümüm profile selection and change, public-profile Mövsüm, year selection, singles and doubles records, partner results, duels, season achievements, and poster highlight navigation | `singles-season` | `SinglesSeasonDeviceTest` |
 | Dedicated singles rating history | `rating-history` | `RatingHistoryDeviceTest` |
 | Şəxsi turnirlər, Qoşa turnirlər, tournament results, tournament alerts, and Duellər | `results` | `ResultsDeviceTest` |
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
@@ -43,8 +43,13 @@ Elçin’s recap through the menu. Both recaps use a captured set of 2026 matche
 and portraits served over loopback HTTPS. Elçin’s doubles record includes
 matches against Əlixan Əlizadə and Xəyal Həşimli, with Erhan Əliyev or Rəhim
 Hüseynov as his partner. The journey checks the filter and scroll position
-after returning from match details. A second run after an offline process
-restart reopens the saved recaps and their original verification date. The
+after returning from match details. It opens the year selector and switches
+to a fixture for Elçin's 2025 season, checks the different record, and verifies
+that Back restores the historical partner results at the same scroll position.
+Find `season-year-selector`, `season-previous-poster`, `season-previous-results`,
+and `season-previous-return` in `captures/light/`. A second run after an offline
+process restart reopens the saved recaps and their original verification date.
+Find `season-offline-previous-results` in `captures/light-offline/`. The
 journey opens the tournament results from Elçin’s featured first place with
 Erhan Əliyev and finds his third place with Rəhim Hüseynov. Find
 `season-medal-highlight`, `season-medal-tournament`, and `season-achievements`

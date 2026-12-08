@@ -5,6 +5,8 @@
     <string name="my_season_choose_profile">Oyunçu profilini seçin</string>
     <string name="my_season_change_profile">Profili dəyiş</string>
     <string name="season_year">%1$d mövsümü</string>
+    <string name="season_selected_year">İl: %1$d</string>
+    <string name="season_choose_year">Mövsümü seçin</string>
     <string name="season_record">Şəxsi\n%1$d–%2$d</string>
     <string name="season_doubles_record">Qoşa\n%1$d–%2$d</string>
     <string name="season_record_key">Qələbə / Məğlubiyyət</string>
@@ -36,6 +38,7 @@
     <color name="season_ripple">#40DBF782</color>
     <color name="season_highlight_surface">#18E6F5E2</color>
     <item type="id" name="season_poster" />
+    <item type="id" name="season_year_selector" />
     <item type="id" name="season_record" />
     <item type="id" name="season_doubles_record" />
     <item type="id" name="season_highlight" />

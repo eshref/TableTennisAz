@@ -9,6 +9,7 @@ import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
@@ -27,6 +28,7 @@ import static az.tabletennis.SeasonProductionFixtures.ETIBAR_DUELS;
 import static az.tabletennis.SeasonProductionFixtures.ETIBAR_ID;
 import static az.tabletennis.SeasonProductionFixtures.ETIBAR_SINGLES;
 import static az.tabletennis.SeasonProductionFixtures.ETIBAR_SINGLES_DUEL;
+import static az.tabletennis.SeasonProductionFixtures.HISTORICAL_ERHAN_RESULT;
 import static az.tabletennis.SeasonProductionFixtures.ILQAR;
 import static az.tabletennis.SeasonProductionFixtures.ILQAR_ID;
 import static az.tabletennis.SeasonProductionFixtures.ILQAR_RECORD;
@@ -252,6 +254,48 @@ public final class SinglesSeasonDeviceTest {
 
                 // act
                 pressBack();
+                onView(withId(R.id.season_year_selector)).perform(scrollTo(), click());
+
+                // assert
+                onView(withText(R.string.season_choose_year)).inRoot(isDialog()).check(matches(isDisplayed()));
+                capture("season-year-selector", true);
+
+                // act
+                onData(equalTo("2025")).inRoot(isDialog()).perform(click());
+
+                // assert
+                awaitView(allOf(withId(R.id.season_doubles_record), withText("Qoşa\n3–3")), scrollTo());
+                onView(withText("2025 mövsümü")).check(matches(isDisplayed()));
+                onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n0–0")));
+                onView(withContentDescription(RAHIM_ROW)).check(doesNotExist());
+                capture("season-previous-poster");
+
+                // act
+                onView(withContentDescription(ERHAN_ROW)).perform(scrollTo(), click());
+                Matcher<View> previousDoubles = dateInResult("19 Oct. 2025", HISTORICAL_ERHAN_RESULT);
+                onView(previousDoubles).perform(scrollTo());
+                int previousPosition = scrollPosition();
+
+                // assert
+                assertThat(previousPosition, greaterThan(0));
+                onView(previousDoubles).check(matches(isDisplayed()));
+                onView(doubles).check(doesNotExist());
+                capture("season-previous-results");
+
+                // act
+                onView(previousDoubles).perform(click());
+                awaitView(withId(R.id.match_score_right));
+                pressBack();
+
+                // assert
+                onView(previousDoubles).check(matches(isDisplayed()));
+                assertThat(scrollPosition(), equalTo(previousPosition));
+                capture("season-previous-return");
+
+                // act
+                pressBack();
+                chooseYear("2026");
+                awaitView(allOf(withId(R.id.season_doubles_record), withText(DOUBLES_RECORD)), scrollTo());
                 pressBack();
 
                 // assert
@@ -356,6 +400,20 @@ public final class SinglesSeasonDeviceTest {
 
             // act
             pressBack();
+            chooseYear("2025");
+            onView(withContentDescription(ERHAN_ROW)).perform(scrollTo(), click());
+            Matcher<View> previousDoubles = dateInResult("19 Oct. 2025", HISTORICAL_ERHAN_RESULT);
+            onView(previousDoubles).perform(scrollTo());
+
+            // assert
+            onView(withText(VERIFIED_DATE)).check(matches(isDisplayed()));
+            onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
+            onView(previousDoubles).check(matches(isDisplayed()));
+            onView(doubles).check(doesNotExist());
+            capture("season-offline-previous-results");
+
+            // act
+            pressBack();
             pressBack();
             openIlqarProfileSeason();
             onView(withId(R.id.season_record)).perform(scrollTo(), click());
@@ -406,6 +464,7 @@ public final class SinglesSeasonDeviceTest {
             throws Exception {
         var pages = new HashMap<String, String>();
         SeasonProductionFixtures.publish(pages);
+        SeasonProductionFixtures.publishPreviousSeason(pages);
         SeasonProductionFixtures.publishPodiums(pages);
         var assets = InstrumentationRegistry.getInstrumentation().getContext().getAssets();
         var portraits = new HashMap<String, byte[]>();
@@ -452,6 +511,11 @@ public final class SinglesSeasonDeviceTest {
         onView(withText(R.string.head_to_head_search)).perform(click());
     }
 
+    private void chooseYear(String year) {
+        onView(withId(R.id.season_year_selector)).perform(scrollTo(), click());
+        onData(equalTo(year)).inRoot(isDialog()).perform(click());
+    }
+
     private Matcher<View> dateInResult(String date, String result) {
         return allOf(withText(date), isDescendantOfA(withContentDescription(result)));
     }
@@ -492,9 +556,15 @@ public final class SinglesSeasonDeviceTest {
     private Context context() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }
 
     private void capture(String name) throws Exception {
+        capture(name, false);
+    }
+
+    private void capture(String name, boolean includeDialog) throws Exception {
         String prefix = InstrumentationRegistry.getArguments().getString("capturePrefix", "local");
         File directory = new File(context().getExternalFilesDir(null), "singles-season");
         Files.createDirectories(directory.toPath());
-        ScreenshotCheckpoint.captureWindow(new File(directory, prefix + "-" + name + ".png"));
+        File screenshot = new File(directory, prefix + "-" + name + ".png");
+        if (includeDialog) ScreenshotCheckpoint.captureDisplay(screenshot);
+        else ScreenshotCheckpoint.captureWindow(screenshot);
     }
 }

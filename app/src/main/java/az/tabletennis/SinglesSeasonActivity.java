@@ -1,11 +1,13 @@
 package az.tabletennis;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.RotateDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableString;
@@ -26,9 +28,12 @@ import java.io.IOException;
 import java.time.Instant;
 import java.time.Year;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -46,8 +51,11 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private Screen screen = Screen.POSTER;
     private long partnerId;
     private OnBackInvokedCallback resultsBack;
-    private TournamentCatalogue catalogue;
+    private SavedDataStore<SinglesSeasonSource.PublishedYears> yearStore;
+    private SinglesSeasonSource.PublishedYears publishedYears;
+    private TournamentAchievements publishedAchievements;
     private TournamentAchievementsView achievements;
+    private Button yearSelector;
     private LinearLayout highlightArea;
     private TextView catalogueDate;
     private TextView catalogueStatus;
@@ -55,9 +63,12 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private boolean catalogueLoading;
     private boolean catalogueRefreshFailed;
     private final Consumer<SavedData<TournamentCatalogue>> catalogueObserver = snapshot -> {
-        catalogue = snapshot == null ? null : snapshot.value;
-        if (catalogue != null) catalogueRefreshFailed = false;
-        if (screen == Screen.POSTER) renderHighlights();
+        publishedAchievements = TournamentAchievements.forPlayingSeasons(snapshot == null ? null : snapshot.value, playerId);
+        if (publishedAchievements != null) catalogueRefreshFailed = false;
+        if (screen == Screen.POSTER) {
+            updateYearSelector();
+            renderHighlights();
+        }
     };
 
     static Intent open(ProfileActivity activity, PlayerProfile profile) {
@@ -89,20 +100,23 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         playerName = getIntent().getStringExtra("playerName");
         photoUrl = getIntent().getStringExtra("photoUrl");
         if (playerId <= 0 || playerName == null) { finish(); return; }
-        year = state == null ? Year.now(application.clock().withZone(SinglesSeasonSource.BAKU)).getValue() : state.getInt("year");
+        year = state == null ? currentYear() : state.getInt("year");
+        yearStore = new SavedDataStore<>(this, "season-years-" + playerId, SinglesSeasonSource.PublishedYears.class);
+        var storedYears = yearStore.read();
+        if (storedYears != null) publishedYears = storedYears.value;
         achievements = new TournamentAchievementsView(this, state == null ? null : state.getBundle("achievements"),
                 this::openTournament);
         updateResultsBack();
         int side = Math.max(0, (getResources().getDisplayMetrics().widthPixels - dp(32) - dp(640)) / 2);
         content.setPadding(side, 0, side, 0);
-        select("singles-season-" + playerId + "-" + year, SinglesSeasonSource.Recap.class);
+        select(seasonKey(), SinglesSeasonSource.Recap.class);
     }
 
     @Override protected void onStart() {
         super.onStart();
         if (achievements == null) return;
         application.tournamentCatalogues().observe(catalogueObserver);
-        if (catalogue == null && application.isOnline()) refreshCatalogue();
+        if (publishedAchievements == null && application.isOnline()) refreshCatalogue();
     }
 
     @Override protected void onStop() {
@@ -143,6 +157,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     @Override protected boolean needsRefresh() {
         if (super.needsRefresh()) return true;
         var recap = saved.value;
+        if (publishedYears != null && publishedYears.refreshedAt().isAfter(recap.refreshedAt())) return true;
         // Older saved recaps lack the winning side's verified player identity for individual singles matches.
         return recap.recentWin() == null && (recap.wins() > 0 || (recap.doubles() != null && recap.doublesWins() > 0));
     }
@@ -160,14 +175,34 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     @Override protected CompletableFuture<SavedData<SinglesSeasonSource.Recap>> request(
             SinglesSeasonSource.Recap previous, boolean more) {
+        int requestedYear = year;
         return fetchFromLatest(latest -> {
-            var recap = new SinglesSeasonSource(application.verifiedMatchesClient()).load(playerId, year);
+            var source = new SinglesSeasonSource(application.verifiedMatchesClient());
+            var coverage = source.coverage(playerId);
+            savePublishedYears(coverage.years(), latest);
+            var recap = source.load(playerId, requestedYear, coverage);
             if (latest != null && (recap.refreshedAt().isBefore(latest.refreshedAt())
                     || (latest.doubles() != null && recap.doubles() == null)
                     || (latest.duels() != null && recap.duels() == null)))
                 throw new IOException("Older or incomplete season publication");
             return recap;
         }, more);
+    }
+
+    private void savePublishedYears(SinglesSeasonSource.PublishedYears years, SinglesSeasonSource.Recap latest)
+            throws IOException {
+        var stored = yearStore.read();
+        if ((latest != null && years.refreshedAt().isBefore(latest.refreshedAt())) || (stored != null
+                && (years.refreshedAt().isBefore(stored.value.refreshedAt())
+                || (stored.value.includesHistory() && !years.includesHistory()))))
+            throw new IOException("Older or incomplete season coverage");
+        if (stored == null || !stored.value.equals(years))
+            yearStore.write(new SavedData<>(years, application.clock().millis()));
+        runOnUiThread(() -> {
+            if (isDestroyed()) return;
+            publishedYears = years;
+            if (screen == Screen.POSTER) updateYearSelector();
+        });
     }
 
     @Override protected String updatedLabel(long timestamp) {
@@ -184,7 +219,67 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         addChangeProfileAction();
     }
 
+    private int currentYear() {
+        return Year.now(application.clock().withZone(SinglesSeasonSource.BAKU)).getValue();
+    }
+
+    private String seasonKey() {
+        return "singles-season-" + playerId + "-" + year;
+    }
+
+    private List<Integer> selectableYears() {
+        int current = currentYear();
+        var years = new TreeSet<Integer>(Comparator.reverseOrder());
+        years.add(current);
+        years.add(year);
+        if (publishedYears != null) {
+            for (int played : publishedYears.activeYears()) if (played < current) years.add(played);
+        }
+        if (publishedAchievements != null) {
+            for (var achievement : publishedAchievements.entries) {
+                int ended = achievement.date().getYear();
+                if (ended < current) years.add(ended);
+            }
+        }
+        return new ArrayList<>(years);
+    }
+
+    private void addYearSelector() {
+        yearSelector = button(getString(R.string.season_selected_year, year), this::showYearChoices);
+        yearSelector.setId(R.id.season_year_selector);
+        yearSelector.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        yearSelector.setPaddingRelative(dp(12), 0, dp(12), 0);
+        var chevron = new RotateDrawable();
+        chevron.setDrawable(getDrawable(R.drawable.ic_chevron));
+        chevron.setFromDegrees(90);
+        chevron.setToDegrees(90);
+        yearSelector.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, chevron, null);
+        var margin = new LinearLayout.LayoutParams(-1, -2);
+        margin.bottomMargin = dp(8);
+        content.addView(yearSelector, margin);
+        updateYearSelector();
+    }
+
+    private void updateYearSelector() {
+        if (yearSelector != null) yearSelector.setVisibility(selectableYears().size() > 1 ? View.VISIBLE : View.GONE);
+    }
+
+    private void showYearChoices() {
+        List<Integer> choices = selectableYears();
+        CharSequence[] labels = choices.stream().map(String::valueOf).toArray(CharSequence[]::new);
+        new AlertDialog.Builder(this).setTitle(R.string.season_choose_year)
+                .setSingleChoiceItems(labels, choices.indexOf(year), (dialog, position) -> {
+                    dialog.dismiss();
+                    int selected = choices.get(position);
+                    if (selected == year) return;
+                    year = selected;
+                    achievements = new TournamentAchievementsView(this, null, this::openTournament);
+                    openSelection(seasonKey(), SinglesSeasonSource.Recap.class);
+                }).show();
+    }
+
     private void renderPoster(SinglesSeasonSource.Recap recap) {
+        addYearSelector();
         LinearLayout poster = poster();
         LinearLayout records = new LinearLayout(this);
         var frame = Presentation.shape(this, android.R.color.transparent);
@@ -240,7 +335,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     private void renderHighlights() {
         if (highlightArea == null) return;
-        var season = achievements.bind(TournamentAchievements.forSeason(catalogue, playerId, year));
+        var season = achievements.bind(publishedAchievements == null ? null : publishedAchievements.forSeason(year));
         boolean hasMedals = season != null && !season.entries.isEmpty();
         if (emptyRecord != null) emptyRecord.setVisibility(hasMedals ? View.GONE : View.VISIBLE);
 
@@ -418,6 +513,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     @Override protected void renderUnavailable() {
+        if (screen == Screen.POSTER) addYearSelector();
         LinearLayout poster = poster();
         if (screen == Screen.POSTER) {
             emptyRecord = null;
