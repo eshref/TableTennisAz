@@ -60,6 +60,7 @@ public class NativeAcceptanceDeviceTest {
     private static final String ILQAR = "İlqar Həsənov";
     private static final String ELIXAN = "Əlixan Əlizadə";
     private static final String XEYAL = "Xəyal Həşimli";
+    private static final String SINGLES_QUERY = "hesen ilqar";
     private static final String DOUBLES_QUERY = "HeShiM LiXaN";
     private static final String EVENT = "Bakı həvəskarlar kuboku";
     private static final String LONG_EVENT = "Bakı həvəskarlar kuboku 2026 — final mərhələsi";
@@ -79,7 +80,14 @@ public class NativeAcceptanceDeviceTest {
             capture("players");
 
             // act
-            search(rankings, "ilqar");
+            search(rankings, SINGLES_QUERY);
+
+            // assert
+            onData(anything()).inAdapterView(withId(android.R.id.list)).atPosition(1)
+                    .check(matches(withContentDescription("1. İlqar Həsənov — 891 xal")));
+            capture("singles-search");
+
+            // act
             onData(anything()).inAdapterView(withId(android.R.id.list)).atPosition(1).perform(click());
 
             // assert
@@ -108,7 +116,7 @@ public class NativeAcceptanceDeviceTest {
             pressBack();
 
             // assert
-            onView(withId(R.id.search)).check(matches(withText("ilqar")));
+            onView(withId(R.id.search)).check(matches(withText(SINGLES_QUERY)));
 
             // act
             showRankingControls(rankings);
@@ -244,7 +252,7 @@ public class NativeAcceptanceDeviceTest {
             onView(withId(R.id.players_mode)).perform(click());
 
             // assert
-            onView(withId(R.id.search)).check(matches(withText("ilqar")));
+            onView(withId(R.id.search)).check(matches(withText(SINGLES_QUERY)));
         }
     }
 
