@@ -191,15 +191,15 @@ def singles_achievements():
 
 def doubles():
     reset()
-    with record("doubles-ranking"):
-        tap("Qoşalar")
-        find("Erhan Əliyev", part=True, limit=75)
+    tap("Qoşalar")
+    find("Erhan Əliyev", part=True, limit=455)
+    still("doubles-ranking")
     with record("doubles-search"):
         type_query("Mustafayev Erhan")
         find("Elçin Mustafayev", part=True, limit=30)
     with record("doubles-profile"):
         tap("Elçin Mustafayev", part=True)
-        find("Nailiyyətlər", limit=45)
+        find("Erhan Əliyev", part=True, limit=60)
     attempt("doubles-chart", doubles_chart)
     reset()
     menu("Qoşa turnirlər")
@@ -222,17 +222,12 @@ def season():
     with record("season-picker"):
         menu("Mövsümüm")
         type_query("Mustafayev")
+        tap("Axtar")
         find("Elçin Mustafayev", part=True, limit=35)
     with record("season-poster"):
         tap("Elçin Mustafayev", part=True)
         find("Paylaş", limit=70)
-    with record("season-share"):
-        open_down("Paylaş")
-        find("Paylaşım kartı", limit=35)
-    with record("season-handoff"):
-        tap("Paylaş")
-        time.sleep(2)
-    back()
+    attempt("sharing", sharing)
     try:
         find("Paylaşım kartı", limit=0)
     except RuntimeError:
@@ -248,6 +243,44 @@ def season():
         open_down("season_year_selector")
         tap("2025", part=True)
         find("Paylaş", limit=40)
+
+
+def sharing():
+    with record("season-share"):
+        open_down("season_share_action")
+        find("Paylaşım kartı", limit=22)
+    with record("season-handoff"):
+        tap("Paylaş")
+        time.sleep(2)
+    back()
+
+
+def direct(destination):
+    shell("am", "start", "-n", APP + "/.WalkthroughCaptureActivity",
+          "--es", "destination", destination)
+
+
+def named():
+    def example(name, ready, follow=None):
+        print(f"Opening {name}", flush=True)
+        direct(name)
+        find(ready, part=True, limit=75)
+        still(name + "-verified" if name.endswith("-profile") else name)
+        if follow is not None:
+            attempt(name + "-extra", follow)
+
+    def extrapolate_singles():
+        with record("singles-chart-verified"):
+            tap("Xal tarixçəsi")
+            time.sleep(2.6)
+            scroll()
+
+    attempt("singles-final", lambda: example("singles-final", "İlqar Həsənov"))
+    attempt("doubles-final", lambda: example("doubles-final", "Elçin Mustafayev"))
+    attempt("singles-event", lambda: example("singles-event", "Final"))
+    attempt("doubles-event", lambda: example("doubles-event", "Final"))
+    attempt("singles-profile", lambda: example("singles-profile", "İlqar Həsənov", extrapolate_singles))
+    attempt("doubles-profile", lambda: example("doubles-profile", "Elçin Mustafayev", doubles_chart))
 
 
 def compare_singles():
@@ -334,6 +367,7 @@ def main():
         "comparison": comparison,
         "season": season,
         "extras": extras,
+        "named": named,
     }[os.environ["CAPTURE_JOURNEY"]]
     attempt(os.environ["CAPTURE_JOURNEY"], capture)
     if not list(OUT.glob("*.mp4")):

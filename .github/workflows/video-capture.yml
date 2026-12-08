@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journey: [singles, doubles, season, extras, comparison]
+        journey: [named, doubles, season]
     steps:
       - uses: actions/checkout@v4
         with:
