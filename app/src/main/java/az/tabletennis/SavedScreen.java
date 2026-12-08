@@ -69,6 +69,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
                 detailHeadingView = label(detailHeading(), 22);
                 if (android.os.Build.VERSION.SDK_INT >= 28) detailHeadingView.setAccessibilityHeading(true);
                 bar.addView(detailHeadingView, new LinearLayout.LayoutParams(0, -2, 1));
+                addDetailActions(bar);
                 refresh = button("↻", this::refreshFromAction);
                 refresh.setContentDescription(getString(R.string.refresh));
                 refresh.setTextSize(24);
@@ -199,6 +200,7 @@ abstract class SavedScreen<T extends Serializable> extends Activity {
     protected MainScreenChrome.Destination mainDestination() { return null; }
     protected int detailTitle() { return 0; }
     protected String detailHeading() { return getString(detailTitle()); }
+    protected void addDetailActions(LinearLayout bar) {}
     protected void onDetailBack() { finish(); }
     protected final void updateDetailHeading() { detailHeadingView.setText(detailHeading()); }
     protected boolean usesScrollView() { return true; }

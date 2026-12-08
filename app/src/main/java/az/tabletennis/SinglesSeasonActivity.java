@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.RotateDrawable;
@@ -60,6 +61,8 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private TextView catalogueDate;
     private TextView catalogueStatus;
     private TextView emptyRecord;
+    private Button share;
+    private PlayerPortraitView posterPortrait;
     private boolean catalogueLoading;
     private boolean catalogueRefreshFailed;
     private boolean checkPublication = true;
@@ -85,6 +88,15 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
             case DOUBLES, PARTNER -> R.string.season_doubles_results;
             case DUELS -> R.string.season_duel_results;
         };
+    }
+
+    @Override protected void addDetailActions(LinearLayout bar) {
+        share = new Button(this);
+        Presentation.action(share);
+        share.setText(R.string.season_share);
+        share.setId(R.id.season_share_action);
+        share.setVisibility(View.GONE);
+        bar.addView(share, new LinearLayout.LayoutParams(-2, -2));
     }
 
     @Override public void onCreate(Bundle state) {
@@ -207,6 +219,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     @Override protected void render(SinglesSeasonSource.Recap recap) {
+        share.setVisibility(View.GONE);
         switch (screen) {
             case POSTER -> renderPoster(recap);
             case SINGLES -> renderMatches(recap.matches(), null, R.string.season_empty);
@@ -376,15 +389,20 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
         highlightArea.removeAllViews();
         var recap = saved == null ? null : saved.value;
+        SinglesSeasonPoster.Highlight highlight = null;
         if (hasMedals) {
             var best = season.entries.get(0);
             String details = best.name() + "\n" + (best.pair() == null ? TournamentAchievementsView.DATE.format(best.date())
                     : getString(R.string.season_pair, best.pair().get(0), best.pair().get(1)));
             String title = getString(TournamentAchievementsView.placementLabel(best.medal()));
-            highlightArea.addView(highlightButton(title, details, () -> openTournament(best)));
+            highlight = new SinglesSeasonPoster.Highlight(title, details);
+            highlightArea.addView(highlightButton(highlight, () -> openTournament(best)));
         } else if (season != null && recap != null && recap.recentWin() != null) {
-            highlightArea.addView(winHighlight(recap.recentWin()));
+            var match = recap.recentWin();
+            highlight = winHighlight(match);
+            highlightArea.addView(highlightButton(highlight, () -> openMatch(match)));
         }
+        updateShareAction(recap, hasMedals, highlight);
 
         String date = season != null && season.sourceObservedAt > 0
                 ? SOURCE_DAY.format(Instant.ofEpochMilli(season.sourceObservedAt)) : "";
@@ -399,7 +417,21 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         catalogueStatus.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
-    private Button winHighlight(MatchSummary match) {
+    private void updateShareAction(SinglesSeasonSource.Recap recap, boolean hasMedals,
+                                   SinglesSeasonPoster.Highlight highlight) {
+        boolean shareable = recap != null && (recap.hasMatches() || hasMedals);
+        share.setVisibility(shareable ? View.VISIBLE : View.GONE);
+        share.setOnClickListener(shareable ? view -> {
+            String singles = getString(R.string.season_record, recap.wins(), recap.losses());
+            String doubles = recap.doubles() == null ? getString(R.string.season_doubles_unavailable)
+                    : getString(R.string.season_doubles_record, recap.doublesWins(), recap.doubles().size() - recap.doublesWins());
+            var poster = new SinglesSeasonPoster(playerName, getString(R.string.season_year, year), singles, doubles, highlight);
+            var portrait = posterPortrait.getDrawable() instanceof BitmapDrawable photo ? photo.getBitmap() : null;
+            SinglesSeasonShare.preview(this, poster, portrait, playerId, year);
+        } : null);
+    }
+
+    private SinglesSeasonPoster.Highlight winHighlight(MatchSummary match) {
         boolean leftWon = HeadToHeadSearch.winner(match.score, true) == HeadToHeadSearch.Winner.FIRST;
         String[] score = match.score.split("-", 2);
         String title = getString(R.string.season_win, score[leftWon ? 0 : 1], score[leftWon ? 1 : 0]);
@@ -407,11 +439,11 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         List<String> opponents = leftWon ? match.right : match.left;
         String names = winners.size() == 2 ? getString(R.string.season_pair, winners.get(0), winners.get(1))
                 : opponents.get(0);
-        return highlightButton(title, match.eventName + "\n" + names, () -> openMatch(match));
+        return new SinglesSeasonPoster.Highlight(title, match.eventName + "\n" + names);
     }
 
-    private Button highlightButton(String title, String details, Runnable action) {
-        Button highlight = button(title + "\n" + details, action);
+    private Button highlightButton(SinglesSeasonPoster.Highlight copy, Runnable action) {
+        Button highlight = button(copy.text(), action);
         highlight.setId(R.id.season_highlight);
         highlight.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         highlight.setPaddingRelative(dp(10), dp(9), dp(10), dp(9));
@@ -424,8 +456,8 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         surface.setStroke(dp(1), getColor(R.color.season_outline));
         highlight.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.season_ripple)), surface, null));
         var styled = new SpannableString(highlight.getText());
-        styled.setSpan(new ForegroundColorSpan(getColor(R.color.season_accent)), 0, title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        styled.setSpan(new StyleSpan(Typeface.BOLD), 0, title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new ForegroundColorSpan(getColor(R.color.season_accent)), 0, copy.title().length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new StyleSpan(Typeface.BOLD), 0, copy.title().length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         highlight.setText(styled);
         return highlight;
     }
@@ -548,6 +580,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     @Override protected void renderUnavailable() {
+        share.setVisibility(View.GONE);
         if (screen == Screen.POSTER) addYearSelector();
         LinearLayout poster = poster();
         if (screen == Screen.POSTER) {
@@ -600,6 +633,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         identity.setPadding(0, 0, 0, dp(16));
         poster.addView(identity, new LinearLayout.LayoutParams(-1, -2));
         PlayerPortraitView portrait = new PlayerPortraitView(this);
+        posterPortrait = portrait;
         portrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         var ring = new android.widget.FrameLayout(this);
         var border = new GradientDrawable();

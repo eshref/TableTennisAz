@@ -17,7 +17,16 @@ import static az.tabletennis.SinglesSeasonFixtures.RECAP;
 import static az.tabletennis.SinglesSeasonFixtures.SECOND_PAIR_EVENT;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
+import android.net.Uri;
+import android.os.Looper;
+import android.provider.OpenableColumns;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.PopupMenu;
 import android.widget.TextView;
 import java.time.Clock;
@@ -29,7 +38,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowPopupMenu;
 
 @RunWith(RobolectricTestRunner.class)
@@ -41,6 +53,71 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
             + PARTNER + " / " + PLAYER + " · 3-2 · Komanda Liqası · Qoşalar · Turnir";
     private static final String CATALOGUE = "/tournaments-v1.json";
     private static final String EMPTY_CATALOGUE = "{\"version\":1,\"tournaments\":[]}";
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void sharesTheSelectedHistoricalPosterOnlineAndAfterReopeningOffline() throws Exception {
+        // arrange
+        FixtureApplication.time = SeasonProductionFixtures.CLOCK;
+        prepareProfile(SeasonProductionFixtures.ELCIN_ID, SeasonProductionFixtures.ELCIN);
+        SeasonProductionFixtures.publish(website);
+        SeasonProductionFixtures.publishPreviousSeason(website);
+        SeasonProductionFixtures.publishPodiums(website);
+        openScreen();
+        openSeason(SeasonProductionFixtures.ELCIN_ID, SeasonProductionFixtures.ELCIN);
+        awaitText(SeasonProductionFixtures.DOUBLES_RECORD);
+        String historicalHighlight = "Qələbə · 3–2\nPing Pong Club Qoşa Reytinq Turniri\nErhan Əliyev / Elçin Mustafayev";
+
+        // act
+        chooseYear(2025);
+        awaitText(historicalHighlight);
+        clickText("Paylaş");
+
+        // assert
+        AlertDialog preview = ShadowAlertDialog.getLatestAlertDialog();
+        String summary = """
+                Elçin Mustafayev
+                2025 mövsümü
+                Şəxsi
+                0–0
+                Qoşa
+                3–3
+                Qələbə / Məğlubiyyət
+                """ + historicalHighlight;
+        var image = preview.<ImageView>findViewById(R.id.season_share_image);
+        assertThat(image.getContentDescription().toString()).isEqualTo(summary);
+
+        // act
+        preview.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        Intent share = awaitShare();
+
+        // assert
+        Bitmap online = readSharedPoster(share, "movsum-22-2025.png");
+        Bitmap displayed = ((BitmapDrawable) image.getDrawable()).getBitmap();
+        assertThat(online.sameAs(displayed)).isTrue();
+        assertThat(online.getPixel(133, 220)).isNotEqualTo(online.getPixel(350, 220));
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        restart();
+        openSeason(SeasonProductionFixtures.ELCIN_ID, SeasonProductionFixtures.ELCIN);
+        chooseYear(2025);
+        awaitText(activity().getString(R.string.offline_saved));
+        clickText("Paylaş");
+
+        // assert
+        AlertDialog savedPreview = ShadowAlertDialog.getLatestAlertDialog();
+        assertThat(savedPreview.<ImageView>findViewById(R.id.season_share_image).getContentDescription().toString())
+                .isEqualTo(summary);
+
+        // act
+        savedPreview.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        Intent savedShare = awaitShare();
+
+        // assert
+        assertThat(readSharedPoster(savedShare, "movsum-22-2025.png").sameAs(online)).isTrue();
+    }
 
     @Test public void browsesAndRefreshesAPreviousSeasonFromAnEmptyCurrentSeason() throws Exception {
         // arrange
@@ -64,6 +141,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         awaitText(VERIFIED);
         assertThat(text(R.id.season_year_selector)).isEqualTo("2027");
         assertThat(visibleText()).contains("2027 mövsümü", VERIFIED, "Şəxsi\n0–0", activity().getString(R.string.season_no_matches));
+        assertThat(visibleText()).doesNotContain("Paylaş");
 
         // act
         chooseYear(2026);
@@ -71,7 +149,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         // assert
         awaitText(activity().getString(R.string.data_unavailable));
         assertThat(visibleText()).contains("2026 mövsümü", activity().getString(R.string.retry))
-                .doesNotContain(VERIFIED, "Şəxsi\n0–0");
+                .doesNotContain(VERIFIED, "Şəxsi\n0–0", "Paylaş");
 
         // arrange
         website.put(historicalPath, historical.toString());
@@ -84,7 +162,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
         // assert
         awaitText(dec31Result);
-        assertThat(visibleText()).contains(VERIFIED, PLAYER + " · 2026 mövsümü").doesNotContain(RESULT);
+        assertThat(visibleText()).contains(VERIFIED, PLAYER + " · 2026 mövsümü").doesNotContain(RESULT, "Paylaş");
 
         // arrange
         String nextRefresh = "2027-01-02T08:00:00Z";
@@ -791,6 +869,44 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         if (!menu.getMenu().performIdentifierAction(year, 0))
             throw new IllegalStateException("Unavailable season " + year);
         menu.dismiss();
+    }
+
+    private Intent awaitShare() throws InterruptedException {
+        var shadow = Shadows.shadowOf(activity());
+        for (int attempts = 0; attempts < 250; attempts++) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            Intent started = shadow.getNextStartedActivity();
+            if (started != null) return started;
+            Thread.sleep(20);
+        }
+        throw new AssertionError("The poster did not open the Android share sheet");
+    }
+
+    private Bitmap readSharedPoster(Intent chooser, String filename) throws Exception {
+        assertThat(chooser.getAction()).isEqualTo(Intent.ACTION_CHOOSER);
+        assertThat(chooser.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION).isNotZero();
+        Intent send = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+        assertThat(send.getAction()).isEqualTo(Intent.ACTION_SEND);
+        assertThat(send.getType()).isEqualTo("image/png");
+        Uri uri = send.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+        assertThat(uri.getScheme()).isEqualTo("content");
+        assertThat(send.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION).isNotZero();
+        assertThat(send.getClipData().getItemAt(0).getUri()).isEqualTo(uri);
+        assertThat(chooser.getClipData().getItemAt(0).getUri()).isEqualTo(uri);
+        var resolver = activity().getContentResolver();
+        try (var metadata = resolver.query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            assertThat(metadata.moveToFirst()).isTrue();
+            assertThat(metadata.getString(0)).isEqualTo(filename);
+        }
+        try (var input = resolver.openInputStream(uri)) {
+            byte[] bytes = input.readAllBytes();
+            assertThat(bytes).startsWith((byte) 137, (byte) 80, (byte) 78, (byte) 71);
+            Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            assertThat(bitmap).isNotNull();
+            assertThat(bitmap.getWidth()).isEqualTo(720);
+            assertThat(bitmap.getHeight()).isEqualTo(1280);
+            return bitmap;
+        }
     }
 
     private String text(int id) {

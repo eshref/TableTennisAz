@@ -5,7 +5,7 @@
 Open **Android installed check** from the pull request's **Checks** tab. Keep
 the run URL. The summary shows the journeys selected from the PR's changes.
 Each selected journey runs in standard light after installed preflight on an
-accelerated API 36 emulator. The `results` and `head-to-head` journeys also
+accelerated API 36 emulator. The `results`, `head-to-head`, and `singles-season` journeys also
 require `landscape-large` on the same emulator and APK. Unrelated PRs receive
 a successful applicability result before emulator setup. Host integration
 tests, lint, and the debug build have their own check.
@@ -22,7 +22,7 @@ its own evidence.
 | --- | --- | --- |
 | Singles and doubles match details | `match` | `MatchDeviceTest` |
 | Player profile and links to history and matches | `profile` | `ProfileDeviceTest` |
-| Mövsümüm profile selection and change, public-profile Mövsüm, year selection, singles and doubles records, partner results, duels, season achievements, and poster highlight navigation | `singles-season` | `SinglesSeasonDeviceTest` |
+| Mövsümüm profile selection and change, public-profile Mövsüm, year selection, singles and doubles records, partner results, duels, season achievements, poster highlight navigation, and share preview | `singles-season` | `SinglesSeasonDeviceTest` |
 | Dedicated singles rating history | `rating-history` | `RatingHistoryDeviceTest` |
 | Şəxsi turnirlər, Qoşa turnirlər, tournament results, tournament alerts, and Duellər | `results` | `ResultsDeviceTest` |
 | Doubles profile, rating and ranking histories, and linked partners | `doubles-profile` | `DoublesProfileDeviceTest` |
@@ -60,6 +60,9 @@ both formats, opens doubles match details, returns to the list, and reopens it
 offline. Find `season-duels-record`, `season-duel-results`, `season-duel-match`,
 and `season-duel-return` in `android-api36-singles-season` under `captures/light/`.
 The `season-offline-duels` capture is under `captures/light-offline/`.
+The journey previews Elçin's 2025 poster and captures the Android share handoff
+both online and after the offline restart. Find `season-share-preview` and
+the actual 720×1280 `season-shared-image` PNG in both capture sets.
 
 On the run page, open **Run installed preflight and saved-fixture journey** for
 live progress. Download `android-api36-<journey>` from **Artifacts** on the same
@@ -98,7 +101,9 @@ validation of the journey's expected screenshots. **Never reached** means the
 runner stopped before landscape instrumentation.
 
 Download `android-api36-<journey>` from the run's **Artifacts**. Validated
-landscape PNGs are in `captures/landscape-large/`. The Results captures show
+landscape PNGs are in `captures/landscape-large/`. The season captures show
+the saved poster, historical doubles results, and the preview before and after
+scrolling with the share action visible. The Results captures show
 the tournament groups and match cards. The Üz-üzə captures show the doubles
 pair picker and comparison results. On failure, check `result.properties`,
 `tests-landscape-large.log` if landscape started, and any partial screenshots

@@ -7,11 +7,15 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.action.ViewActions.swipeUp;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
+import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -46,12 +50,20 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.Assume.assumeTrue;
 
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
+import android.net.Uri;
 import android.os.SystemClock;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.NoMatchingViewException;
@@ -63,6 +75,8 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -75,6 +89,10 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public final class SinglesSeasonDeviceTest {
+    private static final String HISTORICAL_HIGHLIGHT = "Qələbə · 3–2\n" + MEDAL_EVENT + "\nErhan Əliyev / " + ELCIN;
+    private static final String HISTORICAL_SHARE = ELCIN + "\n2025 mövsümü\nŞəxsi\n0–0\nQoşa\n3–3\n"
+            + "Qələbə / Məğlubiyyət\n" + HISTORICAL_HIGHLIGHT;
+
     @Test public void opensThePosterAndReturnsToTheSameSeasonResult() throws Exception {
         // arrange
         var application = (FixtureTestRunner.FixtureApplication) context().getApplicationContext();
@@ -168,6 +186,14 @@ public final class SinglesSeasonDeviceTest {
                 capture("season-other-profile");
 
                 // act
+                onView(withId(R.id.season_share_action)).perform(click());
+
+                // assert
+                onView(withId(R.id.season_share_image)).inRoot(isDialog()).check(matches(withContentDescription(
+                        startsWith(ILQAR + "\n2026 mövsümü\nŞəxsi\n7–1\n"))));
+
+                // act
+                pressBack();
                 pressBack();
                 pressBack();
                 openMySeason();
@@ -280,6 +306,8 @@ public final class SinglesSeasonDeviceTest {
                 onView(withId(R.id.season_record)).check(matches(withText("Şəxsi\n0–0")));
                 onView(withContentDescription(RAHIM_ROW)).check(doesNotExist());
                 capture("season-previous-poster");
+
+                shareHistoricalPoster(false);
 
                 // act
                 onView(withContentDescription(ERHAN_ROW)).perform(scrollTo(), click());
@@ -412,6 +440,7 @@ public final class SinglesSeasonDeviceTest {
             // act
             pressBack();
             chooseYear("2025");
+            shareHistoricalPoster(false);
             onView(withContentDescription(ERHAN_ROW)).perform(scrollTo(), click());
             Matcher<View> previousDoubles = dateInResult("19 Oct. 2025", HISTORICAL_ERHAN_RESULT);
             onView(previousDoubles).perform(scrollTo());
@@ -452,6 +481,105 @@ public final class SinglesSeasonDeviceTest {
             capture("season-offline-duels");
         } finally {
             application.fixtureClock = null;
+        }
+    }
+
+    @Test public void opensTheSavedPosterAndSharePreviewWithLargeText() throws Exception {
+        // arrange
+        var application = (FixtureTestRunner.FixtureApplication) context().getApplicationContext();
+        application.fixtureClock = CLOCK;
+        try (ActivityScenario<RankingsActivity> rankings = ActivityScenario.launch(RankingsActivity.class)) {
+            // act
+            openMySeason();
+            chooseYear("2025");
+            onView(withId(R.id.season_doubles_record)).perform(scrollTo());
+
+            // assert
+            onView(withText(R.string.offline_saved)).check(matches(isDisplayed()));
+            onView(withId(R.id.season_doubles_record)).check(matches(withText("Qoşa\n3–3")));
+            onView(withId(R.id.season_share_action)).check(matches(allOf(isDisplayed(), isEnabled())));
+            capture("season-previous-poster");
+
+            // act
+            onView(withId(R.id.season_doubles_record)).perform(click());
+            Matcher<View> result = dateInResult("19 Oct. 2025", HISTORICAL_ERHAN_RESULT);
+            onView(result).perform(scrollTo());
+
+            // assert
+            onView(result).check(matches(isDisplayed()));
+            capture("season-previous-results");
+
+            // act
+            pressBack();
+
+            shareHistoricalPoster(true);
+        } finally {
+            application.fixtureClock = null;
+        }
+    }
+
+    private void shareHistoricalPoster(boolean inspectScrolledPreview) throws Exception {
+        // arrange
+        awaitView(allOf(withId(R.id.season_highlight), withText(HISTORICAL_HIGHLIGHT)), scrollTo());
+        awaitView(allOf(loadedPortrait(), isDescendantOfA(withId(R.id.season_poster))), scrollTo());
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        var chooser = new CompletableFuture<Intent>();
+        var monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_CHOOSER.equals(intent.getAction())) return null;
+                chooser.complete(intent);
+                return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            }
+        };
+        instrumentation.addMonitor(monitor);
+        try {
+            // act
+            onView(withId(R.id.season_share_action)).perform(click());
+
+            // assert
+            var preview = onView(withId(R.id.season_share_image)).inRoot(isDialog());
+            Bitmap[] displayed = new Bitmap[1];
+            preview.check(matches(allOf(isDisplayed(), withContentDescription(HISTORICAL_SHARE)))).check((view, failure) -> {
+                if (failure != null) throw failure;
+                displayed[0] = ((BitmapDrawable) ((ImageView) view).getDrawable()).getBitmap();
+            });
+            var share = onView(withId(android.R.id.button1)).inRoot(isDialog());
+            share.check(matches(allOf(withText(R.string.season_share), isDisplayed(), isEnabled())));
+            capture("season-share-preview", true);
+
+            if (inspectScrolledPreview) {
+                // act
+                var scroll = onView(allOf(isAssignableFrom(ScrollView.class), isDisplayed())).inRoot(isDialog());
+                scroll.perform(swipeUp(), swipeUp(), swipeUp());
+
+                // assert
+                share.check(matches(allOf(isDisplayed(), isEnabled())));
+                capture("season-share-preview-details", true);
+            }
+
+            // act
+            share.perform(click());
+            Intent handoff = chooser.get(10, TimeUnit.SECONDS);
+
+            // assert
+            Intent send = handoff.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+            Uri uri = send.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+            assertThat(send.getAction(), equalTo(Intent.ACTION_SEND));
+            assertThat(send.getType(), equalTo("image/png"));
+            assertThat(send.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION, not(0));
+            assertThat(handoff.getClipData().getItemAt(0).getUri(), equalTo(uri));
+            File png = evidenceFile("season-shared-image");
+            try (var input = context().getContentResolver().openInputStream(uri);
+                 var output = Files.newOutputStream(png.toPath())) {
+                input.transferTo(output);
+            }
+            Bitmap shared = BitmapFactory.decodeFile(png.getAbsolutePath());
+            assertThat(shared.getWidth(), equalTo(720));
+            assertThat(shared.getHeight(), equalTo(1280));
+            assertThat(shared.sameAs(displayed[0]), equalTo(true));
+            ScreenshotCheckpoint.exportIfRequired(png);
+        } finally {
+            instrumentation.removeMonitor(monitor);
         }
     }
 
@@ -571,11 +699,15 @@ public final class SinglesSeasonDeviceTest {
     }
 
     private void capture(String name, boolean includeDialog) throws Exception {
+        File screenshot = evidenceFile(name);
+        if (includeDialog) ScreenshotCheckpoint.captureDisplay(screenshot);
+        else ScreenshotCheckpoint.captureWindow(screenshot);
+    }
+
+    private File evidenceFile(String name) throws Exception {
         String prefix = InstrumentationRegistry.getArguments().getString("capturePrefix", "local");
         File directory = new File(context().getExternalFilesDir(null), "singles-season");
         Files.createDirectories(directory.toPath());
-        File screenshot = new File(directory, prefix + "-" + name + ".png");
-        if (includeDialog) ScreenshotCheckpoint.captureDisplay(screenshot);
-        else ScreenshotCheckpoint.captureWindow(screenshot);
+        return new File(directory, prefix + "-" + name + ".png");
     }
 }

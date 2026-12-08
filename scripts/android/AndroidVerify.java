@@ -22,6 +22,7 @@ class AndroidVerify {
     private static final String DOUBLES_PROFILE_TEST = "az.tabletennis.DoublesProfileDeviceTest";
     private static final String HEAD_TO_HEAD_TEST = "az.tabletennis.HeadToHeadDeviceTest";
     private static final String SINGLES_SEASON_TEST = "az.tabletennis.SinglesSeasonDeviceTest";
+    private static final String SINGLES_SEASON_LARGE_TEXT = SINGLES_SEASON_TEST + "#opensTheSavedPosterAndSharePreviewWithLargeText";
     private record RestartJourney(String standard, String offline) {}
     private static final Map<String, RestartJourney> RESTART_JOURNEYS = Map.of(
             HEAD_TO_HEAD_TEST, new RestartJourney(HEAD_TO_HEAD_TEST + "#menuSearchAndDetailsReturnWorkWithTheInstalledApp",
@@ -162,8 +163,9 @@ class AndroidVerify {
         }
         if (focused && (preflightOnly || live || tests.equals(UPGRADE_TEST) || !fixtureCaptures.containsKey(tests)))
             throw new IllegalArgumentException("--focused requires a supported saved-fixture journey after preflight");
-        if (focusedLandscape && (releaseCandidate != null || !(tests.equals(RESULTS_TEST) || tests.equals(HEAD_TO_HEAD_TEST))))
-            throw new IllegalArgumentException("--focused-landscape requires the debug results or head-to-head fixture journey");
+        if (focusedLandscape && (releaseCandidate != null
+                || !(tests.equals(RESULTS_TEST) || tests.equals(HEAD_TO_HEAD_TEST) || tests.equals(SINGLES_SEASON_TEST))))
+            throw new IllegalArgumentException("--focused-landscape requires the debug results, head-to-head or singles-season fixture journey");
         if (releaseCandidate != null && (preflightOnly || live || !fixtureCaptures.containsKey(tests)
                 || (previousRelease == null && tests.equals(UPGRADE_TEST))
                 || !expectedReleaseSha256.matches("[0-9a-f]{64}")))
@@ -727,6 +729,7 @@ class AndroidVerify {
         List<String> screenshots = requiredScreenshots(prefix, classes);
         RestartJourney restart = RESTART_JOURNEYS.get(classes);
         String selection = restart == null ? classes : restart.standard();
+        if (classes.equals(SINGLES_SEASON_TEST) && isLargeText(prefix)) selection = SINGLES_SEASON_LARGE_TEXT;
         boolean checkLightCaptures = prefix.equals("light") || prefix.equals(ALERT_RELAUNCH);
         runTests(prefix, selection, smoke, reuse, software ? 720 : 240, checkLightCaptures ? screenshots : List.of());
         result.setProperty(prefix + ".screenshotCollection", "running");
@@ -737,7 +740,7 @@ class AndroidVerify {
         Map<String, Path> validated = new HashMap<>();
         try (var paths = Files.walk(captures)) {
             for (Path png : paths.filter(p -> p.getFileName().toString().startsWith(prefix + "-") && p.toString().endsWith(".png")).toList()) {
-                validateScreenshot(png, width, height);
+                validateCapture(png, width, height);
                 validated.put(png.getFileName().toString(), png);
                 if (releaseCandidate != null && !prefix.equals("preflight"))
                     result.setProperty(prefix + ".screenshotSha256." + png.getFileName(), digest(png));
@@ -768,7 +771,8 @@ class AndroidVerify {
         else if (classes.equals(ALERT_RELAUNCH_TEST))
             captures = List.of(fixtureCaptures.getProperty(ALERT_LAUNCH_TEST).split(","));
         else if (classes.equals(UPGRADE_TEST) || (MATRIX_CONFIGURATIONS.contains(prefix) && requiresNamedFixtureScreenshots()))
-            captures = List.of(fixtureCaptures.getProperty(classes).split(","));
+            captures = List.of(fixtureCaptures.getProperty(isLargeText(prefix) ? classes + ".large-text" : classes,
+                    fixtureCaptures.getProperty(classes)).split(","));
         else
             captures = classes.equals(DOUBLES_PROFILE_TEST) ? DOUBLES_HISTORY_CAPTURES : List.of();
         return captures.stream().map(name -> prefix + "-" + name + ".png").toList();
@@ -776,6 +780,15 @@ class AndroidVerify {
 
     private boolean requiresNamedFixtureScreenshots() {
         return focused || releaseCandidate != null;
+    }
+
+    private boolean isLargeText(String prefix) {
+        return prefix.equals("narrow-large") || prefix.equals("landscape-large");
+    }
+
+    private void validateCapture(Path png, int width, int height) throws IOException {
+        if (png.getFileName().toString().endsWith("-season-shared-image.png")) validateScreenshot(png, 720, 1280);
+        else validateScreenshot(png, width, height);
     }
 
     private void validateScreenshot(Path png, int width, int height) throws IOException {
@@ -858,7 +871,7 @@ class AndroidVerify {
         byte[] png = input.readNBytes(size);
         require(png.length == size, "Incomplete checkpoint PNG: " + name);
         Path pending = Files.write(work.resolve(name), png);
-        validateScreenshot(pending, 412, 891);
+        validateCapture(pending, 412, 891);
         Path rank = directory.resolve("light-rank.png");
         if (name.equals("light-points.png") && Files.isRegularFile(rank))
             require(Files.mismatch(rank, pending) != -1, "Light rating and ranking checkpoint PNGs are identical");
