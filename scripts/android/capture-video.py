@@ -283,13 +283,23 @@ def named():
     attempt("doubles-profile", lambda: example("doubles-profile", "Elçin Mustafayev", doubles_chart))
 
 
+def paste_query(text, field):
+    tap(field, editable=True)
+    shell("am", "start", "-n", APP + "/.WalkthroughCaptureActivity",
+          "--es", "destination", "clipboard-name", "--es", "name", text)
+    time.sleep(1)
+    shell("input", "keyevent", "KEYCODE_PASTE")
+    time.sleep(2)
+
+
 def compare_singles():
     reset()
     menu("Üz-üzə")
-    type_query("Ilqar", "head_to_head_first")
-    tap("İlqar Həsənov", part=True)
-    type_query("Erhan", "head_to_head_second")
-    tap("Erhan Əliyev", part=True)
+    with record("comparison-singles-form"):
+        paste_query("İlqar", "head_to_head_first")
+        tap("İlqar Həsənov", part=True)
+        type_query("Erhan", "head_to_head_second")
+        tap("Erhan Əliyev", part=True)
     with record("comparison-singles"):
         tap("Axtar")
         find("Qələbə sayı", part=True, limit=42)
@@ -305,7 +315,7 @@ def comparison():
         type_query("Erhan Mustafayev")
         tap("Elçin Mustafayev", part=True)
         tap("head_to_head_right_pair")
-        type_query("Heshimli Alizada")
+        type_query("Hesimli")
         tap("Xəyal Həşimli", part=True)
     with record("comparison-doubles"):
         tap("Axtar")
@@ -322,10 +332,8 @@ def leagues():
         scroll()
     back()
     with record("league-results"):
-        tap("Liqa nəticələri")
+        tap("Nəticələr")
         find("Növbəti matçlar", limit=45)
-        scroll()
-    scroll(-3)
     with record("league-upcoming"):
         tap("Növbəti matçlar", part=True)
         time.sleep(2)
@@ -344,13 +352,16 @@ def extras():
         find("tournament_alerts_switch", limit=10)
     reset()
     find("İlqar Həsənov", part=True, limit=30)
+    tap("İlqar Həsənov", part=True)
+    find("Xal tarixçəsi", limit=45)
+    back()
     with record("offline"):
         shell("svc", "wifi", "disable")
         shell("svc", "data", "disable")
         reset()
         find("İlqar Həsənov", part=True)
         tap("İlqar Həsənov", part=True)
-        time.sleep(2)
+        find("Xal tarixçəsi", limit=25)
 
 
 def main():

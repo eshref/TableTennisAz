@@ -1,6 +1,8 @@
 package az.tabletennis;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.os.Bundle;
 
@@ -9,6 +11,15 @@ public final class WalkthroughCaptureActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         String destination = getIntent().getStringExtra("destination");
+        if ("clipboard-name".equals(destination)) {
+            String name = getIntent().getStringExtra("name");
+            ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+            if (clipboard != null && name != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("Walkthrough search", name));
+            }
+            finish();
+            return;
+        }
         Intent target = destination == null ? null : switch (destination) {
             case "singles-final" -> new Intent(this, MatchActivity.class).putExtra("matchId", 30837L);
             case "doubles-final" -> new Intent(this, MatchActivity.class).putExtra("matchId", 30405L);
