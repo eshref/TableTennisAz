@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.stream.Collectors;
 
 final class TournamentAchievements implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -20,12 +21,12 @@ final class TournamentAchievements implements Serializable {
         }
     }
 
-    static TournamentAchievements forSeason(TournamentCatalogue catalogue, long playerId, int year) {
+    static TournamentAchievements forPlayingSeasons(TournamentCatalogue catalogue, long playerId) {
         if (catalogue == null) return null;
         var entries = new ArrayList<Entry>();
         for (var format : TournamentCatalogue.Format.values()) {
             for (var tournament : catalogue.entries(format)) {
-                if (tournament.end == null || tournament.end.getYear() != year) continue;
+                if (tournament.end == null) continue;
                 for (var placement : tournament.podium().entrySet()) {
                     var medalists = placement.getValue();
                     if (medalists.stream().noneMatch(player -> player.id == playerId)) continue;
@@ -41,6 +42,11 @@ final class TournamentAchievements implements Serializable {
         entries.sort(Comparator.comparingInt((Entry entry) -> entry.medal().place)
                 .thenComparing(Entry::date, Comparator.reverseOrder()).thenComparingLong(Entry::eventId));
         return new TournamentAchievements(entries, false, catalogue.sourceObservedAt);
+    }
+
+    TournamentAchievements forSeason(int year) {
+        return new TournamentAchievements(entries.stream().filter(entry -> entry.date().getYear() == year)
+                .collect(Collectors.toList()), incomplete, sourceObservedAt);
     }
 
     final List<Entry> entries;

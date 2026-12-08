@@ -39,6 +39,7 @@ final class SeasonProductionFixtures {
     static final String SINGLES_RESULT = "15 Nov. 2026 · " + ILQAR + " — " + ERHAN + " · 3-2 · " + SINGLES_EVENT + " · Tək · Turnir · Final";
     static final String ERHAN_RESULT = "19 Oct. 2026 · Əlixan Əlizadə / Xəyal Həşimli — " + ELCIN + " / " + ERHAN
             + " · 1-3 · Ping Pong Club Qoşa Reytinq Turniri · Qoşalar · Turnir · Qrup oyunu";
+    static final String HISTORICAL_ERHAN_RESULT = ERHAN_RESULT.replace("2026", "2025");
     static final String MEDAL_EVENT = "Ping Pong Club Qoşa Reytinq Turniri";
     static final String MEDAL_HIGHLIGHT = "1-ci yer\n" + MEDAL_EVENT + "\n" + ERHAN + " / " + ELCIN;
     static final String OTHER_MEDAL_ROW = "3-cü yer, " + MEDAL_EVENT + ", " + RAHIM + " / " + ELCIN + ", 30 noyabr 2026";
@@ -131,6 +132,23 @@ final class SeasonProductionFixtures {
         profile(pages, 25, RAHIM, "/uploads/players-25.png");
         profile(pages, 7, "Əlixan Əlizadə", "/uploads/players-7.png");
         profile(pages, 70, "Xəyal Həşimli", "/uploads/players-70.png");
+    }
+
+    static void publishPreviousSeason(Map<String, String> pages) throws JSONException {
+        // Reuse the captured doubles pair for a synthetic previous season with distinct match IDs.
+        var source = new JSONArray(DOUBLES_MATCHES);
+        var history = new JSONArray();
+        for (int i = 1; i < source.length(); i++) {
+            var match = source.getJSONObject(i);
+            history.put(match.put("id", match.getLong("id") - 9_000)
+                    .put("date", match.getString("date").replace("2026", "2025")));
+        }
+        var index = new JSONObject(pages.get(SinglesSeasonFixtures.INDEX));
+        index.put("previousYears", new JSONObject("{\"22\":{\"2025\":{\"singles\":0,\"doubles\":6,\"duels\":0}}}"));
+        pages.put(SinglesSeasonFixtures.INDEX, index.toString());
+        pages.put("/singles-season-v1/2025/22.json", snapshot().put("year", 2025).put("playerId", ELCIN_ID)
+                .put("matches", new JSONArray()).put("doublesMatches", history).toString());
+        publishMatchDetails(pages, history);
     }
 
     static void publishPodiums(Map<String, String> pages) {

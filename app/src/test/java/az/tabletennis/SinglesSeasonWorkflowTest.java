@@ -18,16 +18,19 @@ import static az.tabletennis.SinglesSeasonFixtures.SECOND_PAIR_EVENT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import android.view.View;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import org.junit.Test;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowPopupMenu;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 36, qualifiers = "w411dp-h500dp", application = HeadToHeadWorkflowTest.IndexFixtureApplication.class)
@@ -38,6 +41,178 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
             + PARTNER + " / " + PLAYER + " · 3-2 · Komanda Liqası · Qoşalar · Turnir";
     private static final String CATALOGUE = "/tournaments-v1.json";
     private static final String EMPTY_CATALOGUE = "{\"version\":1,\"tournaments\":[]}";
+
+    @Test public void browsesAndRefreshesAPreviousSeasonFromAnEmptyCurrentSeason() throws Exception {
+        // arrange
+        givenPublishedSeason();
+        String historicalPath = "/singles-season-v1/2026/13.json";
+        String dec31Result = "31 Dec. 2026 · Liqa rəqibi — " + PLAYER + " · 3-2 · Komanda Liqası · Tək · Turnir";
+        var historical = new JSONObject(website.remove(RECAP).replace("Jan. 2027", "Jan. 2026")
+                .replace("01 Jan. 2026", "31 Dec. 2026")).put("year", 2026);
+        var coverage = new JSONObject(website.get(SinglesSeasonFixtures.INDEX))
+                .put("players", new JSONObject()).put("doublesPlayers", new JSONObject())
+                .put("duelPlayers", new JSONObject()).put("previousYears", new JSONObject("""
+                        {"13":{"2026":{"singles":8,"doubles":0,"duels":0}}}
+                        """));
+        website.put(SinglesSeasonFixtures.INDEX, coverage.toString());
+        website.put(CATALOGUE, EMPTY_CATALOGUE);
+
+        // act
+        openSeason(13);
+
+        // assert
+        awaitText(VERIFIED);
+        assertThat(text(R.id.season_year_selector)).isEqualTo("2027");
+        assertThat(visibleText()).contains("2027 mövsümü", VERIFIED, "Şəxsi\n0–0", activity().getString(R.string.season_no_matches));
+
+        // act
+        chooseYear(2026);
+
+        // assert
+        awaitText(activity().getString(R.string.data_unavailable));
+        assertThat(visibleText()).contains("2026 mövsümü", activity().getString(R.string.retry))
+                .doesNotContain(VERIFIED, "Şəxsi\n0–0");
+
+        // arrange
+        website.put(historicalPath, historical.toString());
+
+        // act
+        clickText(activity().getString(R.string.retry));
+        awaitText("Şəxsi\n7–1");
+        clickText("Şəxsi\n7–1");
+        recreateProductScreen();
+
+        // assert
+        awaitText(dec31Result);
+        assertThat(visibleText()).contains(VERIFIED, PLAYER + " · 2026 mövsümü").doesNotContain(RESULT);
+
+        // arrange
+        String nextRefresh = "2027-01-02T08:00:00Z";
+        historical.getJSONArray("matches").getJSONObject(7).put("score", "2-3");
+        website.put(historicalPath, historical.put("refreshedAt", nextRefresh).toString());
+        website.put(SinglesSeasonFixtures.INDEX, coverage.put("refreshedAt", nextRefresh).toString());
+        FixtureApplication.time = Clock.fixed(Instant.parse("2027-01-02T09:00:00Z"), ZoneOffset.UTC);
+
+        // act
+        recreateProductScreen();
+        String updated = "Mənbənin yenilənmə tarixi: 02.01.2027";
+        awaitText(updated);
+        activity().onBackPressed();
+
+        // assert
+        assertThat(visibleText()).contains("2026 mövsümü", "Şəxsi\n8–0", updated).doesNotContain(VERIFIED);
+
+        // arrange
+        coverage.put("refreshedAt", "2027-01-03T08:00:00Z").put("previousYears", new JSONObject());
+        coverage.getJSONObject("players").put("13", 1);
+        website.put(SinglesSeasonFixtures.INDEX, coverage.toString());
+
+        // act
+        chooseYear(2027);
+
+        // assert
+        awaitText(activity().getString(R.string.data_saved_failure));
+        assertThat(visibleText()).contains("2027", "2027 mövsümü", VERIFIED);
+
+        // act
+        PopupMenu currentYearOnly = showYears();
+
+        // assert
+        assertThat(currentYearOnly.getMenu().size()).isEqualTo(1);
+        assertThat(currentYearOnly.getMenu().getItem(0).getTitle()).isEqualTo("2027");
+
+        // act
+        currentYearOnly.dismiss();
+
+        // arrange
+        FixtureApplication.online = false;
+
+        // act
+        restart();
+        openSeason(13);
+
+        // assert
+        assertThat(visibleText()).contains("2027 mövsümü", VERIFIED, "Şəxsi\n0–0");
+
+        // act
+        chooseYear(2026);
+        clickText("Şəxsi\n8–0");
+
+        // assert
+        assertThat(visibleText()).contains(updated, activity().getString(R.string.offline_saved), PLAYER + " · 2026 mövsümü",
+                dec31Result.replace("3-2", "2-3")).doesNotContain(dec31Result, VERIFIED);
+    }
+
+    @Test public void listsOnlyTheSelectedProfilesDuelAndDatedAchievementYears() throws Exception {
+        // arrange
+        givenPublishedSeason();
+        prepareResults();
+        var etibar = SeasonProductionFixtures.ETIBAR_ID;
+        prepareProfile(etibar, ETIBAR);
+        var matches = new HashMap<String, String>();
+        SeasonProductionFixtures.publish(matches);
+        var duel = new JSONObject(matches.get(ETIBAR_RECAP)).put("refreshedAt", "2026-12-31T22:00:00Z")
+                .put("matches", new JSONArray());
+        duel.remove("doublesMatches");
+        website.put("/singles-season-v1/2026/20.json", duel.toString());
+        var coverage = new JSONObject(website.get(SinglesSeasonFixtures.INDEX));
+        coverage.put("previousYears", new JSONObject("""
+                {"20":{"2026":{"singles":0,"doubles":0,"duels":2}},
+                 "13":{"2023":{"singles":1,"doubles":0,"duels":0}}}
+                """));
+        website.put(SinglesSeasonFixtures.INDEX, coverage.toString());
+        long catalogueDate = Instant.parse("2027-01-03T07:00:00Z").toEpochMilli();
+        website.put(CATALOGUE, """
+                {"version":1,"sourceObservedAt":%d,"tournaments":[
+                 {"id":901,"name":"Yeni il kuboku","format":"singles","start":"2024-12-31","end":"2025-01-01",
+                  "podium":{"silver":[{"id":20,"name":"Etibar Yunusov"}]}},
+                 {"id":902,"name":"Başqa oyunçunun kuboku","format":"singles","start":"2022-01-01","end":"2022-01-01",
+                  "podium":{"silver":[{"id":13,"name":"Etibar Yunusov"}]}}]}
+                """.formatted(catalogueDate));
+
+        // act
+        openSeason(etibar, ETIBAR);
+        awaitText(VERIFIED);
+        awaitText("Turnir kataloqunun yenilənmə tarixi: 03.01.2027");
+        PopupMenu years = showYears();
+
+        // assert
+        assertThat(years.getMenu().size()).isEqualTo(3);
+        assertThat(years.getMenu().getItem(0).getTitle()).isEqualTo("2027");
+        assertThat(years.getMenu().getItem(1).getTitle()).isEqualTo("2026");
+        assertThat(years.getMenu().getItem(2).getTitle()).isEqualTo("2025");
+
+        // act
+        selectYear(years, 2026);
+        awaitText("Duellər");
+        clickText(ETIBAR_DUELS);
+
+        // assert
+        assertThat(visibleText()).contains(ETIBAR + " · 2026 mövsümü", ETIBAR_SINGLES_DUEL, ETIBAR_DOUBLES_DUEL)
+                .doesNotContain("League 2026", "Yeni il kuboku");
+
+        // act
+        activity().onBackPressed();
+        chooseYear(2025);
+
+        // assert
+        awaitText(VERIFIED);
+        assertThat(visibleText()).contains("2025 mövsümü", "Şəxsi\n0–0", "Qoşa\n0–0", "Yeni il kuboku",
+                "Turnir kataloqunun yenilənmə tarixi: 03.01.2027").doesNotContain("Duellər", "Başqa oyunçunun kuboku");
+
+        // act
+        clickText("2-ci yer\nYeni il kuboku\n1 yanvar 2025");
+        followNavigation();
+
+        // assert
+        awaitText("Səhifə 2 B");
+
+        // act
+        back();
+
+        // assert
+        assertThat(visibleText()).contains("2025", "2025 mövsümü", "Yeni il kuboku");
+    }
 
     @Test public void featuresTheMostRecentCompetitionWinAndOpensItsMatch() throws Exception {
         // arrange
@@ -601,6 +776,21 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         awaitText(name);
         clickText("Mövsüm");
         followNavigation();
+    }
+
+    private PopupMenu showYears() {
+        activity().findViewById(R.id.season_year_selector).performClick();
+        return ShadowPopupMenu.getLatestPopupMenu();
+    }
+
+    private void chooseYear(int year) {
+        selectYear(showYears(), year);
+    }
+
+    private void selectYear(PopupMenu menu, int year) {
+        if (!menu.getMenu().performIdentifierAction(year, 0))
+            throw new IllegalStateException("Unavailable season " + year);
+        menu.dismiss();
     }
 
     private String text(int id) {

@@ -182,7 +182,7 @@ class BatchAlertPublisher(unittest.TestCase):
         with urlopen(f"{self.endpoint}/{path}", timeout=5) as response:
             return json.load(response)
 
-    def test_publishes_current_player_records_and_keeps_the_snapshot_through_catalogue_and_older_updates(self):
+    def test_publishes_player_records_by_played_year_and_verifies_historical_corrections(self):
         # arrange
         self.set_index(944)
         self.build(track_alerts=False)
@@ -194,13 +194,14 @@ class BatchAlertPublisher(unittest.TestCase):
         path = candidate / "singles-index-v1/255.json"
         shard = json.loads(path.read_bytes())
         shard["matches"] = [
-            verified_singles(91, "31 Dec. 2026"),
+            verified_singles(91, "31 Dec. 2026", event="Yeni il kuboku"),
             verified_singles(92, "01 Jan. 2027", "3-1"),
             verified_singles(93, "01 Jan. 2027", "2-3", event="Komanda Liqası"),
             verified_singles(94, "01 Jan. 2027", duel=True),
             verified_singles(95, "01 Jan. 2027", "2-2"),
             verified_singles(96, "01 Jan. 2027", left={"id": 511, "name": "Eyni Ad"},
                              right={"id": 512, "name": "Sara"}),
+            verified_singles(97, "30 Dec. 2025", duel=True),
         ]
         path.write_text(json.dumps(shard), encoding="utf-8")
         scan = self.scan("season-catalogue.json", previous=self.live)
@@ -213,9 +214,19 @@ class BatchAlertPublisher(unittest.TestCase):
         self.assertEqual(first.returncode, 0, first.stderr)
         manifest = "singles-season-v1/index.json"
         profile = "singles-season-v1/255.json"
+        previous_year = "singles-season-v1/2026/255.json"
+        duel_year = "singles-season-v1/2025/255.json"
         self.assertEqual(self.pages_json(manifest), {
             "schema": 1, "year": 2027, "refreshedAt": refreshed, "players": {"255": 2, "256": 2, "511": 1, "512": 1},
             "doublesPlayers": {}, "duelPlayers": {"255": 1, "256": 1},
+            "previousYears": {
+                "255": {"2026": {"singles": 1, "doubles": 1, "duels": 0},
+                        "2025": {"singles": 0, "doubles": 0, "duels": 1}},
+                "256": {"2026": {"singles": 1, "doubles": 1, "duels": 0},
+                        "2025": {"singles": 0, "doubles": 0, "duels": 1}},
+                "257": {"2026": {"singles": 0, "doubles": 1, "duels": 0}},
+                "258": {"2026": {"singles": 0, "doubles": 1, "duels": 0}},
+            },
         })
         record = {
             "schema": 1, "year": 2027, "refreshedAt": refreshed, "playerId": 255,
@@ -223,6 +234,13 @@ class BatchAlertPublisher(unittest.TestCase):
             "duelMatches": [shard["matches"][3]],
         }
         self.assertEqual(self.pages_json(profile), record)
+        historical = {"schema": 1, "year": 2026, "refreshedAt": refreshed, "playerId": 255,
+                      "matches": [shard["matches"][0]], "doublesMatches": [verified_doubles(92)]}
+        self.assertEqual(self.pages_json(previous_year), historical)
+        self.assertEqual(self.pages_json(duel_year), {
+            "schema": 1, "year": 2025, "refreshedAt": refreshed, "playerId": 255,
+            "matches": [], "duelMatches": [shard["matches"][-1]],
+        })
         self.assertEqual(self.pages_json("singles-index-v1/255.json"), shard)
 
         # act
@@ -232,6 +250,7 @@ class BatchAlertPublisher(unittest.TestCase):
         # assert
         self.assertEqual(catalogue_only.returncode, 0, catalogue_only.stderr)
         self.assertEqual(self.pages_json(profile), record)
+        self.assertEqual(self.pages_json(previous_year), historical)
 
         # arrange
         self.index_set(candidate, "2026-12-31T19:00:00Z", (71, 72))
@@ -243,6 +262,29 @@ class BatchAlertPublisher(unittest.TestCase):
         # assert
         self.assertEqual(older.returncode, 0, older.stderr)
         self.assertEqual(self.pages_json(profile), record)
+        self.assertEqual(self.pages_json(previous_year), historical)
+
+        # arrange
+        next_refresh = "2027-01-02T00:30:00Z"
+        self.index_set(candidate, next_refresh, (91, 92))
+        corrected = {**shard["matches"][0], "score": "1-3"}
+        late = verified_singles(98, "30 Dec. 2026", "3-1")
+        path.write_text(json.dumps({**shard, "refreshedAt": next_refresh,
+                                    "matches": [corrected, *shard["matches"][1:], late]}), encoding="utf-8")
+
+        # act
+        self.stage(indexes=candidate)
+        updated = self.deploy_staged(self.modified)
+
+        # assert
+        self.assertEqual(updated.returncode, 0, updated.stderr)
+        self.assertEqual(self.pages_json(previous_year), {
+            **historical, "refreshedAt": next_refresh, "matches": [corrected, late],
+        })
+        self.assertEqual(self.pages_json(profile), {**record, "refreshedAt": next_refresh})
+        self.assertEqual(self.pages_json(manifest)["previousYears"]["255"], {
+            "2026": {"singles": 2, "doubles": 1, "duels": 0}, "2025": {"singles": 0, "doubles": 0, "duels": 1},
+        })
 
     def test_manual_scan_publishes_from_legacy_pages_and_sends_after_live_verification(self):
         # arrange

@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +39,10 @@ final class SinglesSeasonSource {
 
         int doublesWins() { return countWins(doubles); }
 
+        boolean hasMatches() {
+            return !matches.isEmpty() || (doubles != null && !doubles.isEmpty()) || (duels != null && !duels.isEmpty());
+        }
+
         Map<Long, Partnership> partnerships() {
             var byPartner = doubles.stream().collect(Collectors.groupingBy(DoublesResult::partnerId,
                     LinkedHashMap::new, Collectors.toList()));
@@ -62,28 +67,71 @@ final class SinglesSeasonSource {
     private record Result(MatchSummary match, boolean won, HeadToHeadSearch.Player partner) {}
     private enum ResultKind { SINGLES, DOUBLES, DUEL }
 
-    Recap load(long playerId, int year) throws IOException {
+    record PublishedYears(Instant refreshedAt, boolean includesHistory, ArrayList<Integer> activeYears)
+            implements Serializable {
+        private static final long serialVersionUID = 1L;
+    }
+
+    private record Counts(int singles, Integer doubles, Integer duels) {
+        int doublesCount() { return doubles == null ? 0 : doubles; }
+        int duelCount() { return duels == null ? 0 : duels; }
+        boolean hasMatches() { return singles > 0 || doublesCount() > 0 || duelCount() > 0; }
+    }
+
+    record Coverage(Instant refreshedAt, int currentYear, Counts current, Map<Integer, Counts> previous) {
+        PublishedYears years() {
+            var years = previous == null ? new ArrayList<Integer>() : new ArrayList<>(previous.keySet());
+            if (current.hasMatches()) years.add(currentYear);
+            return new PublishedYears(refreshedAt, previous != null, years);
+        }
+
+        private Counts forYear(int year) throws IOException {
+            if (year == currentYear) return current;
+            if (year < currentYear && previous != null) return previous.getOrDefault(year, new Counts(0, 0, 0));
+            throw new IOException("The season has not been verified for this year");
+        }
+    }
+
+    Coverage coverage(long playerId) throws IOException {
         try {
             JSONObject index = new JSONObject(client.get(DIRECTORY + "index.json"));
+            int year = index.getInt("year");
             Instant refreshedAt = refreshDate(index, year);
-            int singlesCount = count(index.getJSONObject("players"), playerId);
-            boolean coversDoubles = index.has("doublesPlayers");
-            int doublesCount = coversDoubles ? count(index.getJSONObject("doublesPlayers"), playerId) : 0;
-            boolean coversDuels = index.has("duelPlayers");
-            int duelCount = coversDuels ? count(index.getJSONObject("duelPlayers"), playerId) : 0;
+            if (refreshedAt.atZone(BAKU).getYear() != year)
+                throw new IOException("Invalid season publication year");
+            var current = new Counts(count(index.getJSONObject("players"), playerId),
+                    optionalCount(index, "doublesPlayers", playerId), optionalCount(index, "duelPlayers", playerId));
+            Map<Integer, Counts> previous = null;
+            if (index.has("previousYears")) {
+                var history = index.getJSONObject("previousYears");
+                String key = Long.toString(playerId);
+                previous = history.has(key) ? previousYears(history.getJSONObject(key), year) : Map.of();
+            }
+            return new Coverage(refreshedAt, year, current, previous);
+        } catch (JSONException | DateTimeParseException invalid) {
+            throw new IOException("Unusable season coverage", invalid);
+        }
+    }
+
+    Recap load(long playerId, int year, Coverage coverage) throws IOException {
+        try {
+            Instant refreshedAt = coverage.refreshedAt();
+            Counts counts = coverage.forYear(year);
             ArrayList<MatchSummary> matches = new ArrayList<>();
             // Null coverage distinguishes older publications and saved recaps from verified zero results.
-            ArrayList<DoublesResult> doubles = coversDoubles ? new ArrayList<>() : null;
-            ArrayList<MatchSummary> duels = coversDuels ? new ArrayList<>() : null;
-            if (singlesCount == 0 && doublesCount == 0 && duelCount == 0)
+            ArrayList<DoublesResult> doubles = counts.doubles() == null ? null : new ArrayList<>();
+            ArrayList<MatchSummary> duels = counts.duels() == null ? null : new ArrayList<>();
+            if (!counts.hasMatches())
                 return new Recap(refreshedAt, 0, matches, doubles, duels, 0, null);
 
-            JSONObject document = new JSONObject(client.get(DIRECTORY + playerId + ".json"));
+            String path = year == coverage.currentYear() ? DIRECTORY : DIRECTORY + year + "/";
+            JSONObject document = new JSONObject(client.get(path + playerId + ".json"));
             JSONArray rows = document.getJSONArray("matches");
             JSONArray doublesRows = optionalRows(document, "doublesMatches");
             JSONArray duelRows = optionalRows(document, "duelMatches");
             if (!refreshedAt.equals(refreshDate(document, year)) || document.getLong("playerId") != playerId
-                    || rows.length() != singlesCount || doublesRows.length() != doublesCount || duelRows.length() != duelCount)
+                    || rows.length() != counts.singles() || doublesRows.length() != counts.doublesCount()
+                    || duelRows.length() != counts.duelCount())
                 throw new IOException("Unexpected season record");
             Set<Long> ids = new HashSet<>();
             int wins = 0;
@@ -127,6 +175,30 @@ final class SinglesSeasonSource {
 
     private JSONArray optionalRows(JSONObject document, String key) throws JSONException {
         return document.has(key) ? document.getJSONArray(key) : new JSONArray();
+    }
+
+    private Integer optionalCount(JSONObject index, String key, long playerId) throws JSONException, IOException {
+        return index.has(key) ? count(index.getJSONObject(key), playerId) : null;
+    }
+
+    private Map<Integer, Counts> previousYears(JSONObject player, int currentYear) throws JSONException, IOException {
+        var years = new HashMap<Integer, Counts>();
+        for (var keys = player.keys(); keys.hasNext();) {
+            String key = keys.next();
+            if (!key.matches("[1-9][0-9]{0,3}")) throw new IOException("Invalid playing season");
+            int year = Integer.parseInt(key);
+            if (year >= currentYear) throw new IOException("Invalid previous season coverage");
+            JSONObject counts = player.getJSONObject(key);
+            var coverage = new Counts(matchCount(counts, "singles"), matchCount(counts, "doubles"), matchCount(counts, "duels"));
+            if (!coverage.hasMatches()) throw new IOException("Empty previous season coverage");
+            years.put(year, coverage);
+        }
+        return years;
+    }
+
+    private int matchCount(JSONObject counts, String key) throws JSONException, IOException {
+        if (counts.get(key) instanceof Integer count && count >= 0) return count;
+        throw new IOException("Invalid previous season match count");
     }
 
     private int count(JSONObject coverage, long playerId) throws JSONException, IOException {
@@ -182,8 +254,7 @@ final class SinglesSeasonSource {
 
     private Instant refreshDate(JSONObject document, int year) throws JSONException, IOException {
         Instant refreshedAt = Instant.parse(document.getString("refreshedAt"));
-        if (document.getInt("schema") != 1 || document.getInt("year") != year
-                || refreshedAt.atZone(BAKU).getYear() != year)
+        if (document.getInt("schema") != 1 || document.getInt("year") != year)
             throw new IOException("The season has not been verified for this year");
         return refreshedAt;
     }

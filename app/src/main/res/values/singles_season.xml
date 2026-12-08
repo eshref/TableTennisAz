@@ -36,6 +36,7 @@
     <color name="season_ripple">#40DBF782</color>
     <color name="season_highlight_surface">#18E6F5E2</color>
     <item type="id" name="season_poster" />
+    <item type="id" name="season_year_selector" />
     <item type="id" name="season_record" />
     <item type="id" name="season_doubles_record" />
     <item type="id" name="season_highlight" />
