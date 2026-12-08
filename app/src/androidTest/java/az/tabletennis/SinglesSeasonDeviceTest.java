@@ -63,6 +63,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.util.AtomicFile;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.ScrollView;
@@ -606,6 +607,8 @@ public final class SinglesSeasonDeviceTest {
 
     private void givenPublishedResults(MockWebServer server, FixtureTestRunner.FixtureApplication application)
             throws Exception {
+        // Preflight can save a newer live catalogue before this fixture server starts.
+        new AtomicFile(new File(application.getFilesDir(), "saved-" + TournamentCatalogue.STORE_KEY)).delete();
         var pages = new HashMap<String, String>();
         SeasonProductionFixtures.publish(pages);
         SeasonProductionFixtures.publishPreviousSeason(pages);
