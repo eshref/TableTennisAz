@@ -12,6 +12,7 @@ import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
@@ -549,7 +550,8 @@ public final class SinglesSeasonDeviceTest {
 
             if (inspectScrolledPreview) {
                 // act
-                var scroll = onView(allOf(isAssignableFrom(ScrollView.class), isDisplayed())).inRoot(isDialog());
+                var scroll = onView(allOf(isAssignableFrom(ScrollView.class),
+                        hasDescendant(withId(R.id.season_share_image)))).inRoot(isDialog());
                 scroll.perform(swipeUp(), swipeUp(), swipeUp());
 
                 // assert
