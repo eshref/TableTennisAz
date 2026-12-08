@@ -7,6 +7,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
@@ -85,6 +86,7 @@ public class NativeAcceptanceDeviceTest {
             // assert
             onData(anything()).inAdapterView(withId(android.R.id.list)).atPosition(1)
                     .check(matches(withContentDescription("1. İlqar Həsənov — 891 xal")));
+            onView(withContentDescription("2. Xaliq Becanov — 889 xal")).check(doesNotExist());
             capture("singles-search");
 
             // act
