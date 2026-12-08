@@ -118,7 +118,7 @@ jobs:
       JOURNEY: ${{ matrix.journey }}
       VERIFY_MODE: >-
         ${{ github.event_name != 'pull_request' && 'matrix' ||
-            ((matrix.journey == 'results' || matrix.journey == 'head-to-head') && 'focused-landscape' || 'focused') }}
+            ((matrix.journey == 'results' || matrix.journey == 'head-to-head' || matrix.journey == 'singles-season') && 'focused-landscape' || 'focused') }}
       ANDROID_VERIFY_OUTPUT: ${{ github.workspace }}/android-fixture-evidence
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:

@@ -17,7 +17,7 @@ while IFS= read -r -d '' path; do
         app/src/main/java/az/tabletennis/SinglesSeasonActivity.java)
             screens=(singles-season results) ;;
         app/src/main/java/az/tabletennis/SinglesSeason*.java|app/src/main/java/az/tabletennis/MySeason*.java|\
-        app/src/main/res/values/singles_season.xml|\
+        app/src/main/res/values/singles_season.xml|app/src/main/res/xml/season_poster_paths.xml|\
         app/src/androidTest/java/az/tabletennis/SinglesSeasonDeviceTest.java|app/src/sharedTest/java/az/tabletennis/SinglesSeasonFixtures.java|\
         app/src/sharedTest/java/az/tabletennis/SeasonProductionFixtures.java|app/src/androidTest/assets/portraits/rahim.png)
             screens=(singles-season) ;;

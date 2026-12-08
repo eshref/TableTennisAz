@@ -5,8 +5,13 @@
     <string name="my_season_choose_profile">Oyunçu profilini seçin</string>
     <string name="my_season_change_profile">Profili dəyiş</string>
     <string name="season_year">%1$d mövsümü</string>
-    <string name="season_record">Şəxsi\n%1$d–%2$d</string>
-    <string name="season_doubles_record">Qoşa\n%1$d–%2$d</string>
+    <string name="season_singles_label">Şəxsi</string>
+    <string name="season_doubles_label">Qoşa</string>
+    <string name="season_doubles_unavailable">Məlumat yoxdur</string>
+    <string name="season_share">Paylaş</string>
+    <string name="season_share_preview">Paylaşım kartı</string>
+    <string name="season_share_failure">Mövsüm kartını paylaşmaq mümkün olmadı.</string>
+    <string name="season_share_highlight">Mövsümün seçilən nəticəsi</string>
     <string name="season_record_key">Qələbə / Məğlubiyyət</string>
     <string name="season_record_action">Şəxsi nəticələr. %1$d qələbə, %2$d məğlubiyyət.</string>
     <string name="season_doubles_action">Qoşa nəticələr. %1$d qələbə, %2$d məğlubiyyət.</string>
@@ -40,6 +45,8 @@
     <item type="id" name="season_record" />
     <item type="id" name="season_doubles_record" />
     <item type="id" name="season_highlight" />
+    <item type="id" name="season_share_action" />
+    <item type="id" name="season_share_image" />
     <item type="id" name="profile_season_action" />
     <item type="id" name="my_season" />
 </resources>
