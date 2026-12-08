@@ -1,6 +1,5 @@
 package az.tabletennis;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -16,10 +15,12 @@ import android.text.style.RelativeSizeSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
+import android.view.Menu;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
@@ -55,7 +56,6 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private SinglesSeasonSource.PublishedYears publishedYears;
     private TournamentAchievements publishedAchievements;
     private TournamentAchievementsView achievements;
-    private Button yearSelector;
     private LinearLayout highlightArea;
     private TextView catalogueDate;
     private TextView catalogueStatus;
@@ -66,10 +66,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private final Consumer<SavedData<TournamentCatalogue>> catalogueObserver = snapshot -> {
         publishedAchievements = TournamentAchievements.forPlayingSeasons(snapshot == null ? null : snapshot.value, playerId);
         if (publishedAchievements != null) catalogueRefreshFailed = false;
-        if (screen == Screen.POSTER) {
-            updateYearSelector();
-            renderHighlights();
-        }
+        if (screen == Screen.POSTER) renderHighlights();
     };
 
     static Intent open(ProfileActivity activity, PlayerProfile profile) {
@@ -201,9 +198,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         if (stored == null || !stored.value.equals(years))
             yearStore.write(new SavedData<>(years, application.clock().millis()));
         runOnUiThread(() -> {
-            if (isDestroyed()) return;
-            publishedYears = years;
-            if (screen == Screen.POSTER) updateYearSelector();
+            if (!isDestroyed()) publishedYears = years;
         });
     }
 
@@ -264,38 +259,58 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     private void addYearSelector() {
-        yearSelector = button(getString(R.string.season_selected_year, year), this::showYearChoices);
-        yearSelector.setId(R.id.season_year_selector);
-        yearSelector.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        yearSelector.setPaddingRelative(dp(12), 0, dp(12), 0);
+        var row = new LinearLayout(this);
+        row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        var spacing = new LinearLayout.LayoutParams(-1, -2);
+        spacing.bottomMargin = dp(10);
+        content.addView(row, spacing);
+
+        TextView title = label(getString(R.string.season), 14);
+        title.setTextColor(getColor(R.color.secondary));
+        title.setLabelFor(R.id.season_year_selector);
+        var titleSpacing = new LinearLayout.LayoutParams(-2, -2);
+        titleSpacing.setMarginEnd(dp(8));
+        row.addView(title, titleSpacing);
+
+        var selector = new Button(this);
+        Presentation.action(selector);
+        selector.setId(R.id.season_year_selector);
+        selector.setText(Integer.toString(year));
+        selector.setTextColor(getColor(R.color.text));
+        selector.setPaddingRelative(dp(10), 0, dp(8), 0);
+        selector.setOnClickListener(this::showYearChoices);
+
+        var outline = Presentation.shape(this, R.color.surface);
+        outline.setCornerRadius(dp(9));
+        outline.setStroke(dp(1), getColor(R.color.line));
+        selector.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.soft)), outline, null));
         var chevron = new RotateDrawable();
         chevron.setDrawable(getDrawable(R.drawable.ic_chevron));
         chevron.setFromDegrees(90);
         chevron.setToDegrees(90);
-        yearSelector.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, chevron, null);
-        var margin = new LinearLayout.LayoutParams(-1, -2);
-        margin.bottomMargin = dp(8);
-        content.addView(yearSelector, margin);
-        updateYearSelector();
+        chevron.setLevel(10_000);
+        selector.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, chevron, null);
+        selector.setCompoundDrawablePadding(dp(6));
+        row.addView(selector, new LinearLayout.LayoutParams(-2, -2));
     }
 
-    private void updateYearSelector() {
-        if (yearSelector != null) yearSelector.setVisibility(selectableYears().size() > 1 ? View.VISIBLE : View.GONE);
-    }
-
-    private void showYearChoices() {
-        List<Integer> choices = selectableYears();
-        CharSequence[] labels = choices.stream().map(String::valueOf).toArray(CharSequence[]::new);
-        new AlertDialog.Builder(this).setTitle(R.string.season_choose_year)
-                .setSingleChoiceItems(labels, choices.indexOf(year), (dialog, position) -> {
-                    dialog.dismiss();
-                    int selected = choices.get(position);
-                    if (selected == year) return;
-                    year = selected;
-                    achievements = new TournamentAchievementsView(this, null, this::openTournament);
-                    checkPublication = true;
-                    openSelection(seasonKey(), SinglesSeasonSource.Recap.class);
-                }).show();
+    private void showYearChoices(View anchor) {
+        var dropdown = new PopupMenu(this, anchor, Gravity.END);
+        Menu menu = dropdown.getMenu();
+        for (int available : selectableYears()) menu.add(Menu.NONE, available, Menu.NONE, Integer.toString(available));
+        menu.setGroupCheckable(Menu.NONE, true, true);
+        menu.findItem(year).setChecked(true);
+        dropdown.setOnMenuItemClickListener(item -> {
+            int selected = item.getItemId();
+            if (selected != year) {
+                year = selected;
+                achievements = new TournamentAchievementsView(this, null, this::openTournament);
+                checkPublication = true;
+                openSelection(seasonKey(), SinglesSeasonSource.Recap.class);
+            }
+            return true;
+        });
+        dropdown.show();
     }
 
     private void renderPoster(SinglesSeasonSource.Recap recap) {

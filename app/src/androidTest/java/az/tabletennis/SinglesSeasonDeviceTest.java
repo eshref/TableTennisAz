@@ -9,7 +9,7 @@ import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
@@ -45,6 +45,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.not;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
@@ -105,6 +106,13 @@ public final class SinglesSeasonDeviceTest {
                 awaitView(withText(VERIFIED_DATE));
                 onView(withText(ILQAR)).check(matches(isDisplayed()));
                 onView(withId(R.id.season_record)).check(matches(withText(ILQAR_RECORD)));
+                onView(withId(R.id.season_year_selector)).check(matches(withText("2026")));
+
+                // act
+                chooseYear("2026");
+
+                // assert
+                onView(withId(R.id.season_record)).check(matches(withText(ILQAR_RECORD)));
 
                 // act
                 onView(withId(R.id.season_record)).perform(scrollTo(), click());
@@ -154,7 +162,8 @@ public final class SinglesSeasonDeviceTest {
 
                 // assert
                 awaitView(withText(VERIFIED_DATE));
-                onView(withText(R.string.season)).check(matches(isDisplayed()));
+                onView(allOf(withText(R.string.season), not(isDescendantOfA(withId(R.id.main_scroll)))))
+                        .check(matches(isDisplayed()));
                 onView(withText(ILQAR)).check(matches(isDisplayed()));
                 capture("season-other-profile");
 
@@ -254,14 +263,16 @@ public final class SinglesSeasonDeviceTest {
 
                 // act
                 pressBack();
-                onView(withId(R.id.season_year_selector)).perform(scrollTo(), click());
+                onView(withId(R.id.season_year_selector)).perform(scrollTo()).check(matches(withText("2026")));
+                onView(withText(R.string.season)).check(matches(isDisplayed()));
+                onView(withId(R.id.season_year_selector)).perform(click());
 
                 // assert
-                onView(withText(R.string.season_choose_year)).inRoot(isDialog()).check(matches(isDisplayed()));
+                onView(withText("2025")).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
                 capture("season-year-selector", true);
 
                 // act
-                onData(equalTo("2025")).inRoot(isDialog()).perform(click());
+                onView(withText("2025")).inRoot(isPlatformPopup()).perform(click());
 
                 // assert
                 awaitView(allOf(withId(R.id.season_doubles_record), withText("Qoşa\n3–3")), scrollTo());
@@ -513,7 +524,7 @@ public final class SinglesSeasonDeviceTest {
 
     private void chooseYear(String year) {
         onView(withId(R.id.season_year_selector)).perform(scrollTo(), click());
-        onData(equalTo(year)).inRoot(isDialog()).perform(click());
+        onView(withText(year)).inRoot(isPlatformPopup()).perform(click());
     }
 
     private Matcher<View> dateInResult(String date, String result) {

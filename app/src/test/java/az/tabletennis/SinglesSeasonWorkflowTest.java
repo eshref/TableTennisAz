@@ -18,7 +18,7 @@ import static az.tabletennis.SinglesSeasonFixtures.SECOND_PAIR_EVENT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import android.view.View;
-import android.widget.ListView;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import java.time.Clock;
 import java.time.Instant;
@@ -30,7 +30,7 @@ import org.json.JSONObject;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowPopupMenu;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 36, qualifiers = "w411dp-h500dp", application = HeadToHeadWorkflowTest.IndexFixtureApplication.class)
@@ -61,11 +61,12 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         openSeason(13);
 
         // assert
-        awaitText("İl: 2027");
+        awaitText(VERIFIED);
+        assertThat(text(R.id.season_year_selector)).isEqualTo("2027");
         assertThat(visibleText()).contains("2027 mövsümü", VERIFIED, "Şəxsi\n0–0", activity().getString(R.string.season_no_matches));
 
         // act
-        chooseYear(2027, 2026);
+        chooseYear(2026);
 
         // assert
         awaitText(activity().getString(R.string.data_unavailable));
@@ -107,11 +108,21 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         website.put(SinglesSeasonFixtures.INDEX, coverage.toString());
 
         // act
-        chooseYear(2026, 2027);
+        chooseYear(2027);
 
         // assert
         awaitText(activity().getString(R.string.data_saved_failure));
-        assertThat(visibleText()).contains("2027 mövsümü", VERIFIED).doesNotContain("İl: 2027");
+        assertThat(visibleText()).contains("2027", "2027 mövsümü", VERIFIED);
+
+        // act
+        PopupMenu currentYearOnly = showYears();
+
+        // assert
+        assertThat(currentYearOnly.getMenu().size()).isEqualTo(1);
+        assertThat(currentYearOnly.getMenu().getItem(0).getTitle()).isEqualTo("2027");
+
+        // act
+        currentYearOnly.dismiss();
 
         // arrange
         FixtureApplication.online = false;
@@ -124,7 +135,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         assertThat(visibleText()).contains("2027 mövsümü", VERIFIED, "Şəxsi\n0–0");
 
         // act
-        chooseYear(2027, 2026);
+        chooseYear(2026);
         clickText("Şəxsi\n8–0");
 
         // assert
@@ -161,18 +172,18 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
         // act
         openSeason(etibar, ETIBAR);
-        awaitText("İl: 2027");
+        awaitText(VERIFIED);
         awaitText("Turnir kataloqunun yenilənmə tarixi: 03.01.2027");
-        ListView years = showYears(2027);
+        PopupMenu years = showYears();
 
         // assert
-        assertThat(years.getCount()).isEqualTo(3);
-        assertThat(years.getItemAtPosition(0)).isEqualTo("2027");
-        assertThat(years.getItemAtPosition(1)).isEqualTo("2026");
-        assertThat(years.getItemAtPosition(2)).isEqualTo("2025");
+        assertThat(years.getMenu().size()).isEqualTo(3);
+        assertThat(years.getMenu().getItem(0).getTitle()).isEqualTo("2027");
+        assertThat(years.getMenu().getItem(1).getTitle()).isEqualTo("2026");
+        assertThat(years.getMenu().getItem(2).getTitle()).isEqualTo("2025");
 
         // act
-        years.performItemClick(null, 1, years.getItemIdAtPosition(1));
+        selectYear(years, 2026);
         awaitText("Duellər");
         clickText(ETIBAR_DUELS);
 
@@ -182,7 +193,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
 
         // act
         activity().onBackPressed();
-        chooseYear(2026, 2025);
+        chooseYear(2025);
 
         // assert
         awaitText(VERIFIED);
@@ -200,7 +211,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         back();
 
         // assert
-        assertThat(visibleText()).contains("İl: 2025", "2025 mövsümü", "Yeni il kuboku");
+        assertThat(visibleText()).contains("2025", "2025 mövsümü", "Yeni il kuboku");
     }
 
     @Test public void featuresTheMostRecentCompetitionWinAndOpensItsMatch() throws Exception {
@@ -767,19 +778,19 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         followNavigation();
     }
 
-    private ListView showYears(int current) {
-        clickText("İl: " + current);
-        return ShadowAlertDialog.getLatestAlertDialog().getListView();
+    private PopupMenu showYears() {
+        activity().findViewById(R.id.season_year_selector).performClick();
+        return ShadowPopupMenu.getLatestPopupMenu();
     }
 
-    private void chooseYear(int current, int destination) {
-        ListView years = showYears(current);
-        for (int position = 0; position < years.getCount(); position++) {
-            if (!Integer.toString(destination).equals(years.getItemAtPosition(position))) continue;
-            years.performItemClick(null, position, years.getItemIdAtPosition(position));
-            return;
-        }
-        throw new IllegalStateException("Unavailable season " + destination);
+    private void chooseYear(int year) {
+        selectYear(showYears(), year);
+    }
+
+    private void selectYear(PopupMenu menu, int year) {
+        if (!menu.getMenu().performIdentifierAction(year, 0))
+            throw new IllegalStateException("Unavailable season " + year);
+        menu.dismiss();
     }
 
     private String text(int id) {

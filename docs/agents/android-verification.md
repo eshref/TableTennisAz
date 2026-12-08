@@ -43,8 +43,9 @@ Elçin’s recap through the menu. Both recaps use a captured set of 2026 matche
 and portraits served over loopback HTTPS. Elçin’s doubles record includes
 matches against Əlixan Əlizadə and Xəyal Həşimli, with Erhan Əliyev or Rəhim
 Hüseynov as his partner. The journey checks the filter and scroll position
-after returning from match details. It opens the year selector and switches
-to a fixture for Elçin's 2025 season, checks the different record, and verifies
+after returning from match details. It checks the year selector with only
+İlqar's current year, then uses the compact **Mövsüm** dropdown above Elçin's
+poster to open his 2025 season. It checks the different record and verifies
 that Back restores the historical partner results at the same scroll position.
 Find `season-year-selector`, `season-previous-poster`, `season-previous-results`,
 and `season-previous-return` in `captures/light/`. A second run after an offline
