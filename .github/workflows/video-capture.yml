@@ -1,0 +1,51 @@
+name: TableTennisAz video capture
+
+on:
+  push:
+    branches: [codex/tabletennis-video-capture]
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Capture ${{ matrix.journey }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        journey: [singles, doubles, season, extras, comparison]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :app:assembleDebug
+      - name: Enable hardware acceleration
+        run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          CAPTURE_JOURNEY: ${{ matrix.journey }}
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: false
+          script: python3 scripts/android/capture-video.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video-capture-${{ matrix.journey }}
+          path: video-captures/
+          retention-days: 7
+          if-no-files-found: error
