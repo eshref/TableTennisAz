@@ -20,6 +20,11 @@ PAIR_DIRECTORY = "doubles-index-v1/pairs.json"
 DOUBLES_RANKING = "doubles-index-v1/ranking.json"
 SINGLES_SEASON = "singles-season-v1"
 SEASON_INDEX = f"{SINGLES_SEASON}/index.json"
+SEASON_FIELDS = {
+    "singles": ("players", "matches"),
+    "doubles": ("doublesPlayers", "doublesMatches"),
+    "duels": ("duelPlayers", "duelMatches"),
+}
 BUCKETS = 256
 AZERBAIJANI_LETTERS = {letter: position for position, letter in
                       enumerate("abcçdeəfgğhxıijkqlmnoöprsştuüvwyz", 128)}
@@ -128,8 +133,8 @@ def stage_pair_directory(output, indexes, ranking, rebuild_history):
 
 
 def season_matches(output, current_year):
-    seasons = defaultdict(lambda: defaultdict(lambda: ({}, {}, {})))
-    for competition, index in enumerate(INDEXES):
+    seasons = defaultdict(lambda: defaultdict(lambda: defaultdict(dict)))
+    for competition, index in zip(("singles", "doubles"), INDEXES):
         for bucket in range(BUCKETS):
             path = output / index_path(index, bucket)
             for match in json.loads(path.read_bytes())["matches"]:
@@ -137,7 +142,7 @@ def season_matches(output, current_year):
                 left, right = map(int, match["score"].split("-"))
                 if year > current_year or left == right:
                     continue
-                kind = 2 if match["duel"] else competition
+                kind = "duels" if match["duel"] else competition
                 for side in (match["left"], match["right"]):
                     for player in side if isinstance(side, list) else (side,):
                         seasons[year][player["id"]][kind][match["id"]] = match
@@ -151,26 +156,25 @@ def stage_season(output, indexes):
     directory = output / SINGLES_SEASON
     directory.mkdir()
     snapshot = {"schema": 1, "year": current_year, "refreshedAt": refreshed}
-    coverage_keys = ("players", "doublesPlayers", "duelPlayers")
-    current_coverage = {key: {} for key in coverage_keys}
+    current_coverage = {coverage_key: {} for coverage_key, _ in SEASON_FIELDS.values()}
     previous_years = defaultdict(dict)
     for year, players in sorted(seasons.items()):
         current = year == current_year
         year_directory = directory if current else directory / str(year)
         year_directory.mkdir(exist_ok=True)
         for player, results in sorted(players.items()):
-            counts = [len(matches) for matches in results]
-            if current:
-                for key, count in zip(coverage_keys, counts):
-                    if count:
-                        current_coverage[key][player] = count
-            else:
-                previous_years[player][year] = counts
             # Retain the current-year filenames and fields for older Android clients.
             record = {**snapshot, "year": year, "playerId": player}
-            for key, matches in zip(("matches", "doublesMatches", "duelMatches"), results):
-                if matches or key == "matches":
-                    record[key] = [matches[identity] for identity in sorted(matches)]
+            counts = {}
+            for kind, (coverage_key, matches_key) in SEASON_FIELDS.items():
+                matches = results[kind]
+                counts[kind] = len(matches)
+                if current and matches:
+                    current_coverage[coverage_key][player] = len(matches)
+                if matches or kind == "singles":
+                    record[matches_key] = [matches[identity] for identity in sorted(matches)]
+            if not current:
+                previous_years[player][year] = counts
             publish(year_directory / f"{player}.json", record)
     coverage = output / SEASON_INDEX
     publish(coverage, {**snapshot, **current_coverage, "previousYears": dict(sorted(previous_years.items()))})

@@ -144,7 +144,7 @@ final class SeasonProductionFixtures {
                     .put("date", match.getString("date").replace("2026", "2025")));
         }
         var index = new JSONObject(pages.get(SinglesSeasonFixtures.INDEX));
-        index.put("previousYears", new JSONObject("{\"22\":{\"2025\":[0,6,0]}}"));
+        index.put("previousYears", new JSONObject("{\"22\":{\"2025\":{\"singles\":0,\"doubles\":6,\"duels\":0}}}"));
         pages.put(SinglesSeasonFixtures.INDEX, index.toString());
         pages.put("/singles-season-v1/2025/22.json", snapshot().put("year", 2025).put("playerId", ELCIN_ID)
                 .put("matches", new JSONArray()).put("doublesMatches", history).toString());

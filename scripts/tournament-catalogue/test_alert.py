@@ -220,9 +220,12 @@ class BatchAlertPublisher(unittest.TestCase):
             "schema": 1, "year": 2027, "refreshedAt": refreshed, "players": {"255": 2, "256": 2, "511": 1, "512": 1},
             "doublesPlayers": {}, "duelPlayers": {"255": 1, "256": 1},
             "previousYears": {
-                "255": {"2026": [1, 1, 0], "2025": [0, 0, 1]},
-                "256": {"2026": [1, 1, 0], "2025": [0, 0, 1]},
-                "257": {"2026": [0, 1, 0]}, "258": {"2026": [0, 1, 0]},
+                "255": {"2026": {"singles": 1, "doubles": 1, "duels": 0},
+                        "2025": {"singles": 0, "doubles": 0, "duels": 1}},
+                "256": {"2026": {"singles": 1, "doubles": 1, "duels": 0},
+                        "2025": {"singles": 0, "doubles": 0, "duels": 1}},
+                "257": {"2026": {"singles": 0, "doubles": 1, "duels": 0}},
+                "258": {"2026": {"singles": 0, "doubles": 1, "duels": 0}},
             },
         })
         record = {
@@ -279,7 +282,9 @@ class BatchAlertPublisher(unittest.TestCase):
             **historical, "refreshedAt": next_refresh, "matches": [corrected, late],
         })
         self.assertEqual(self.pages_json(profile), {**record, "refreshedAt": next_refresh})
-        self.assertEqual(self.pages_json(manifest)["previousYears"]["255"], {"2026": [2, 1, 0], "2025": [0, 0, 1]})
+        self.assertEqual(self.pages_json(manifest)["previousYears"]["255"], {
+            "2026": {"singles": 2, "doubles": 1, "duels": 0}, "2025": {"singles": 0, "doubles": 0, "duels": 1},
+        })
 
     def test_manual_scan_publishes_from_legacy_pages_and_sends_after_live_verification(self):
         # arrange

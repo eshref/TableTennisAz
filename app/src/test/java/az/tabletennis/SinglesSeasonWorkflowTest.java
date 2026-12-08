@@ -51,7 +51,9 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
                 .replace("01 Jan. 2026", "31 Dec. 2026")).put("year", 2026);
         var coverage = new JSONObject(website.get(SinglesSeasonFixtures.INDEX))
                 .put("players", new JSONObject()).put("doublesPlayers", new JSONObject())
-                .put("duelPlayers", new JSONObject()).put("previousYears", new JSONObject("{\"13\":{\"2026\":[8,0,0]}}"));
+                .put("duelPlayers", new JSONObject()).put("previousYears", new JSONObject("""
+                        {"13":{"2026":{"singles":8,"doubles":0,"duels":0}}}
+                        """));
         website.put(SinglesSeasonFixtures.INDEX, coverage.toString());
         website.put(CATALOGUE, EMPTY_CATALOGUE);
 
@@ -88,15 +90,28 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         historical.getJSONArray("matches").getJSONObject(7).put("score", "2-3");
         website.put(historicalPath, historical.put("refreshedAt", nextRefresh).toString());
         website.put(SinglesSeasonFixtures.INDEX, coverage.put("refreshedAt", nextRefresh).toString());
+        FixtureApplication.time = Clock.fixed(Instant.parse("2027-01-02T09:00:00Z"), ZoneOffset.UTC);
 
         // act
-        activity().findViewById(R.id.refresh).performClick();
+        recreateProductScreen();
         String updated = "Mənbənin yenilənmə tarixi: 02.01.2027";
         awaitText(updated);
         activity().onBackPressed();
 
         // assert
         assertThat(visibleText()).contains("2026 mövsümü", "Şəxsi\n8–0", updated).doesNotContain(VERIFIED);
+
+        // arrange
+        coverage.put("refreshedAt", "2027-01-03T08:00:00Z").put("previousYears", new JSONObject());
+        coverage.getJSONObject("players").put("13", 1);
+        website.put(SinglesSeasonFixtures.INDEX, coverage.toString());
+
+        // act
+        chooseYear(2026, 2027);
+
+        // assert
+        awaitText(activity().getString(R.string.data_saved_failure));
+        assertThat(visibleText()).contains("2027 mövsümü", VERIFIED).doesNotContain("İl: 2027");
 
         // arrange
         FixtureApplication.online = false;
@@ -130,7 +145,10 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         duel.remove("doublesMatches");
         website.put("/singles-season-v1/2026/20.json", duel.toString());
         var coverage = new JSONObject(website.get(SinglesSeasonFixtures.INDEX));
-        coverage.put("previousYears", new JSONObject("{\"20\":{\"2026\":[0,0,2]},\"13\":{\"2023\":[1,0,0]}}"));
+        coverage.put("previousYears", new JSONObject("""
+                {"20":{"2026":{"singles":0,"doubles":0,"duels":2}},
+                 "13":{"2023":{"singles":1,"doubles":0,"duels":0}}}
+                """));
         website.put(SinglesSeasonFixtures.INDEX, coverage.toString());
         long catalogueDate = Instant.parse("2027-01-03T07:00:00Z").toEpochMilli();
         website.put(CATALOGUE, """

@@ -39,6 +39,10 @@ final class SinglesSeasonSource {
 
         int doublesWins() { return countWins(doubles); }
 
+        boolean hasMatches() {
+            return !matches.isEmpty() || (doubles != null && !doubles.isEmpty()) || (duels != null && !duels.isEmpty());
+        }
+
         Map<Long, Partnership> partnerships() {
             var byPartner = doubles.stream().collect(Collectors.groupingBy(DoublesResult::partnerId,
                     LinkedHashMap::new, Collectors.toList()));
@@ -183,17 +187,18 @@ final class SinglesSeasonSource {
             String key = keys.next();
             if (!key.matches("[1-9][0-9]{0,3}")) throw new IOException("Invalid playing season");
             int year = Integer.parseInt(key);
-            JSONArray counts = player.getJSONArray(key);
-            if (year >= currentYear || counts.length() != 3
-                    || !(counts.get(0) instanceof Integer singles) || singles < 0
-                    || !(counts.get(1) instanceof Integer doubles) || doubles < 0
-                    || !(counts.get(2) instanceof Integer duels) || duels < 0)
-                throw new IOException("Invalid previous season coverage");
-            var coverage = new Counts(singles, doubles, duels);
+            if (year >= currentYear) throw new IOException("Invalid previous season coverage");
+            JSONObject counts = player.getJSONObject(key);
+            var coverage = new Counts(matchCount(counts, "singles"), matchCount(counts, "doubles"), matchCount(counts, "duels"));
             if (!coverage.hasMatches()) throw new IOException("Empty previous season coverage");
             years.put(year, coverage);
         }
         return years;
+    }
+
+    private int matchCount(JSONObject counts, String key) throws JSONException, IOException {
+        if (counts.get(key) instanceof Integer count && count >= 0) return count;
+        throw new IOException("Invalid previous season match count");
     }
 
     private int count(JSONObject coverage, long playerId) throws JSONException, IOException {

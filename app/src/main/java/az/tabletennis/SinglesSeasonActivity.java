@@ -62,6 +62,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     private TextView emptyRecord;
     private boolean catalogueLoading;
     private boolean catalogueRefreshFailed;
+    private boolean checkPublication = true;
     private final Consumer<SavedData<TournamentCatalogue>> catalogueObserver = snapshot -> {
         publishedAchievements = TournamentAchievements.forPlayingSeasons(snapshot == null ? null : snapshot.value, playerId);
         if (publishedAchievements != null) catalogueRefreshFailed = false;
@@ -155,7 +156,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     @Override protected boolean needsRefresh() {
-        if (super.needsRefresh()) return true;
+        if (checkPublication || super.needsRefresh()) return true;
         var recap = saved.value;
         if (publishedYears != null && publishedYears.refreshedAt().isAfter(recap.refreshedAt())) return true;
         // Older saved recaps lack the winning side's verified player identity for individual singles matches.
@@ -175,6 +176,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     @Override protected CompletableFuture<SavedData<SinglesSeasonSource.Recap>> request(
             SinglesSeasonSource.Recap previous, boolean more) {
+        checkPublication = false;
         int requestedYear = year;
         return fetchFromLatest(latest -> {
             var source = new SinglesSeasonSource(application.verifiedMatchesClient());
@@ -224,7 +226,11 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
     }
 
     private String seasonKey() {
-        return "singles-season-" + playerId + "-" + year;
+        return seasonKeyPrefix() + year;
+    }
+
+    private String seasonKeyPrefix() {
+        return "singles-season-" + playerId + "-";
     }
 
     private List<Integer> selectableYears() {
@@ -241,7 +247,20 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
                 if (ended < current) years.add(ended);
             }
         }
+        if (!application.isOnline()) addSavedYears(years, current);
         return new ArrayList<>(years);
+    }
+
+    private void addSavedYears(TreeSet<Integer> years, int current) {
+        String prefix = seasonKeyPrefix();
+        for (String key : SavedDataStore.keys(this, prefix)) {
+            String suffix = key.substring(prefix.length());
+            if (!suffix.matches("[1-9][0-9]{0,3}")) continue;
+            int cachedYear = Integer.parseInt(suffix);
+            if (cachedYear >= current || years.contains(cachedYear)) continue;
+            var cached = new SavedDataStore<>(this, key, SinglesSeasonSource.Recap.class).read();
+            if (cached != null && cached.value.hasMatches()) years.add(cachedYear);
+        }
     }
 
     private void addYearSelector() {
@@ -274,6 +293,7 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
                     if (selected == year) return;
                     year = selected;
                     achievements = new TournamentAchievementsView(this, null, this::openTournament);
+                    checkPublication = true;
                     openSelection(seasonKey(), SinglesSeasonSource.Recap.class);
                 }).show();
     }

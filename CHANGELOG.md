@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Switch years in **Mövsümüm** and public-profile **Mövsüm** to revisit
+  published matches, partners, duels, and tournament achievements. Previously
+  opened seasons keep their saved results and verification dates offline.
 - Season posters feature the best published medal or the latest verified
   competition win. **Nailiyyətlər** lists singles and doubles medals, names
   both partners, and opens the published tournament results. Saved highlights
