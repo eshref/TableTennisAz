@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journey: [comparison, extras]
+        journey: [final-pickups]
     steps:
       - uses: actions/checkout@v4
         with:

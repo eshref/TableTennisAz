@@ -256,6 +256,7 @@ def sharing():
 
 
 def direct(destination):
+    shell("am", "force-stop", APP)
     shell("am", "start", "-n", APP + "/.WalkthroughCaptureActivity",
           "--es", "destination", destination)
 
@@ -350,18 +351,33 @@ def extras():
     with record("alerts"):
         menu("Turnir bildirişləri")
         find("tournament_alerts_switch", limit=10)
-    reset()
-    find("İlqar Həsənov", part=True, limit=30)
-    tap("İlqar Həsənov", part=True)
-    find("Xal tarixçəsi", limit=45)
-    back()
+    offline()
+
+
+def offline():
+    direct("singles-profile")
+    find("Xal tarixçəsi", limit=55)
     with record("offline"):
         shell("svc", "wifi", "disable")
         shell("svc", "data", "disable")
-        reset()
-        find("İlqar Həsənov", part=True)
-        tap("İlqar Həsənov", part=True)
-        find("Xal tarixçəsi", limit=25)
+        direct("singles-profile")
+        find("Xal tarixçəsi", limit=28)
+
+
+def final_pickups():
+    def doubles_final():
+        direct("doubles-final")
+        find("Elçin Mustafayev", part=True, limit=50)
+        still("doubles-final")
+
+    def doubles_event():
+        direct("doubles-event")
+        find("Final", part=True, limit=55)
+        still("doubles-event")
+
+    attempt("doubles-final", doubles_final)
+    attempt("doubles-event", doubles_event)
+    attempt("offline", offline)
 
 
 def main():
@@ -379,6 +395,7 @@ def main():
         "season": season,
         "extras": extras,
         "named": named,
+        "final-pickups": final_pickups,
     }[os.environ["CAPTURE_JOURNEY"]]
     attempt(os.environ["CAPTURE_JOURNEY"], capture)
     if not list(OUT.glob("*.mp4")):
