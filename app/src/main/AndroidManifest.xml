@@ -7,7 +7,7 @@
         android:theme="@style/AppTheme" android:allowBackup="false" android:supportsRtl="true"
         android:usesCleartextTraffic="false">
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
-        <provider android:name="androidx.core.content.FileProvider"
+        <provider android:name=".SinglesSeasonPosterProvider"
             android:authorities="${applicationId}.season-posters"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/season_poster_paths" />

@@ -487,6 +487,9 @@ public final class SinglesSeasonDeviceTest {
 
     @Test public void opensTheSavedPosterAndSharePreviewWithLargeText() throws Exception {
         // arrange
+        String configuration = InstrumentationRegistry.getArguments().getString("capturePrefix");
+        assumeTrue("Requires the verifier's large-text phase",
+                "narrow-large".equals(configuration) || "landscape-large".equals(configuration));
         var application = (FixtureTestRunner.FixtureApplication) context().getApplicationContext();
         application.fixtureClock = CLOCK;
         try (ActivityScenario<RankingsActivity> rankings = ActivityScenario.launch(RankingsActivity.class)) {
