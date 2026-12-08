@@ -94,7 +94,7 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         Bitmap online = readSharedPoster(share, "movsum-22-2025.png");
         Bitmap displayed = ((BitmapDrawable) image.getDrawable()).getBitmap();
         assertThat(online.sameAs(displayed)).isTrue();
-        assertThat(online.getPixel(133, 220)).isNotEqualTo(online.getPixel(350, 220));
+        assertThat(online.getPixel(133, 151)).isEqualTo(activity().getColor(R.color.soft));
 
         // arrange
         FixtureApplication.online = false;
@@ -480,6 +480,15 @@ public class SinglesSeasonWorkflowTest extends ProductUiScenario {
         awaitText(SeasonProductionFixtures.VERIFIED_DATE);
         awaitText("Nailiyyət məlumatı mövcud deyil.");
         assertThat(activity().<View>findViewById(R.id.season_highlight)).isNull();
+
+        // act
+        clickText("Paylaş");
+
+        // assert
+        AlertDialog preview = ShadowAlertDialog.getLatestAlertDialog();
+        assertThat(preview.<ImageView>findViewById(R.id.season_share_image).getContentDescription().toString())
+                .endsWith("Qələbə · 3–0\nTəhsil Qoşa Reytinq Turniri\nMəryəm İmanova / Etibar Yunusov");
+        preview.dismiss();
 
         // arrange
         website.put(CATALOGUE, EMPTY_CATALOGUE);

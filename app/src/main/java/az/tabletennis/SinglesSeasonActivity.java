@@ -422,10 +422,16 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         boolean shareable = recap != null && (recap.hasMatches() || hasMedals);
         share.setVisibility(shareable ? View.VISIBLE : View.GONE);
         share.setOnClickListener(shareable ? view -> {
-            String singles = getString(R.string.season_record, recap.wins(), recap.losses());
-            String doubles = recap.doubles() == null ? getString(R.string.season_doubles_unavailable)
-                    : getString(R.string.season_doubles_record, recap.doublesWins(), recap.doubles().size() - recap.doublesWins());
-            var poster = new SinglesSeasonPoster(playerName, getString(R.string.season_year, year), singles, doubles, highlight);
+            var singles = recordCopy(true, recap.wins(), recap.losses());
+            var doubles = new SinglesSeasonPoster.Record(getString(R.string.season_doubles_label),
+                    getString(R.string.season_doubles_unavailable));
+            if (recap.doubles() != null) {
+                int wins = recap.doublesWins();
+                doubles = recordCopy(false, wins, recap.doubles().size() - wins);
+            }
+            var featured = highlight;
+            if (featured == null && recap.recentWin() != null) featured = winHighlight(recap.recentWin());
+            var poster = new SinglesSeasonPoster(playerName, getString(R.string.season_year, year), singles, doubles, featured);
             var portrait = posterPortrait.getDrawable() instanceof BitmapDrawable photo ? photo.getBitmap() : null;
             SinglesSeasonShare.preview(this, poster, portrait, playerId, year);
         } : null);
@@ -663,7 +669,8 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
 
     private Button recordButton(Screen destination, int wins, int losses) {
         boolean singles = destination == Screen.SINGLES;
-        String record = getString(singles ? R.string.season_record : R.string.season_doubles_record, wins, losses);
+        var copy = recordCopy(singles, wins, losses);
+        String record = copy.text();
         Button button = button(record, () -> switchView(destination, 0));
         button.setId(singles ? R.id.season_record : R.id.season_doubles_record);
         button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -675,11 +682,16 @@ public final class SinglesSeasonActivity extends SavedScreen<SinglesSeasonSource
         button.setCompoundDrawableTintList(ColorStateList.valueOf(getColor(R.color.season_accent)));
         button.setContentDescription(getString(singles ? R.string.season_record_action : R.string.season_doubles_action, wins, losses));
         SpannableString styled = new SpannableString(record);
-        int scoreStart = record.indexOf('\n') + 1;
+        int scoreStart = copy.label().length() + 1;
         styled.setSpan(new RelativeSizeSpan(1.9f), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         styled.setSpan(new ForegroundColorSpan(getColor(R.color.season_accent)), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         styled.setSpan(new StyleSpan(Typeface.BOLD), scoreStart, record.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         button.setText(styled);
         return button;
+    }
+
+    private SinglesSeasonPoster.Record recordCopy(boolean singles, int wins, int losses) {
+        return new SinglesSeasonPoster.Record(getString(singles ? R.string.season_singles_label : R.string.season_doubles_label),
+                getString(R.string.season_score, wins, losses));
     }
 }

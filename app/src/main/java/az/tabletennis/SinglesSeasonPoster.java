@@ -7,12 +7,11 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 
 /** The fixed-size poster uses the same copy and palette as the season cover. */
-record SinglesSeasonPoster(String name, String season, String singles, String doubles, Highlight highlight) {
+record SinglesSeasonPoster(String name, String season, Record singles, Record doubles, Highlight highlight) {
     private static final int WIDTH = 720;
     private static final int HEIGHT = 1280;
     private static final int INSET = 48;
@@ -22,8 +21,12 @@ record SinglesSeasonPoster(String name, String season, String singles, String do
         String text() { return title + "\n" + details; }
     }
 
+    record Record(String label, String score) {
+        String text() { return label + "\n" + score; }
+    }
+
     String description(Context context) {
-        String summary = String.join("\n", name, season, singles, doubles, context.getString(R.string.season_record_key));
+        String summary = String.join("\n", name, season, singles.text(), doubles.text(), context.getString(R.string.season_record_key));
         return highlight == null ? summary : summary + "\n" + highlight.text();
     }
 
@@ -81,11 +84,10 @@ record SinglesSeasonPoster(String name, String season, String singles, String do
         canvas.restore();
     }
 
-    private void drawRecord(Canvas canvas, String record, int x, int muted, int accent) {
-        String[] lines = record.split("\n", 2);
+    private void drawRecord(Canvas canvas, Record record, int x, int muted, int accent) {
         int width = BODY_WIDTH / 2 - 56;
-        drawText(canvas, lines[0], x, 550, width, 48, 33, muted, true);
-        drawText(canvas, lines[1], x, 615, width, 110, 94, accent, true);
+        drawText(canvas, record.label(), x, 550, width, 48, 33, muted, true);
+        drawText(canvas, record.score(), x, 615, width, 110, 94, accent, true);
     }
 
     private void drawText(Canvas canvas, String text, int x, int y, int width, int height, int size, int color,
@@ -96,8 +98,7 @@ record SinglesSeasonPoster(String name, String season, String singles, String do
         StaticLayout layout;
         do {
             paint.setTextSize(size);
-            layout = StaticLayout.Builder.obtain(text, 0, text.length(), paint, width)
-                    .setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY).build();
+            layout = StaticLayout.Builder.obtain(text, 0, text.length(), paint, width).setIncludePad(false).build();
             size -= 2;
         } while (layout.getHeight() > height && size >= 2);
         canvas.save();
