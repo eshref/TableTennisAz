@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -z "${PAGES_ARTIFACT_ID:-}" ]]; then
+  echo "::error::Pages upload returned no artifact ID for $PAGES_ARTIFACT_NAME."
+  exit 1
+fi
+
+status=0
+timeout 30s bash -euo pipefail <<'BASH' || status=$?
+while true; do
+  if visible=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+    -f name="$PAGES_ARTIFACT_NAME" | jq -r --arg id "$PAGES_ARTIFACT_ID" \
+    --arg name "$PAGES_ARTIFACT_NAME" 'any(.artifacts[];
+      (.id | tostring) == $id and .name == $name and .expired == false)') && [[ "$visible" == true ]]; then
+    exit 0
+  fi
+  sleep 2
+done
+BASH
+
+if [[ "$status" == 124 ]]; then
+  echo "::error::Could not confirm Pages artifact $PAGES_ARTIFACT_NAME (ID $PAGES_ARTIFACT_ID) through the Actions API within 30 seconds."
+  exit 1
+fi
+exit "$status"
