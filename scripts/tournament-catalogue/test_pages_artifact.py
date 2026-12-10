@@ -66,5 +66,8 @@ class PagesArtifactReadinessTest(unittest.TestCase):
         result, requests = self.run_gate([])
 
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("Pages artifact github-pages-2 (ID 408) was not listed within 30 seconds", result.stdout)
+        self.assertIn(
+            "Could not confirm Pages artifact github-pages-2 (ID 408) through the Actions API within 30 seconds",
+            result.stdout,
+        )
         self.assertGreater(len(requests), 1)

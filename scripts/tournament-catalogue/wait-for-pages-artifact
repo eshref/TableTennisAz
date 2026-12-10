@@ -20,7 +20,7 @@ done
 BASH
 
 if [[ "$status" == 124 ]]; then
-  echo "::error::Pages artifact $PAGES_ARTIFACT_NAME (ID $PAGES_ARTIFACT_ID) was not listed within 30 seconds."
+  echo "::error::Could not confirm Pages artifact $PAGES_ARTIFACT_NAME (ID $PAGES_ARTIFACT_ID) through the Actions API within 30 seconds."
   exit 1
 fi
 exit "$status"
