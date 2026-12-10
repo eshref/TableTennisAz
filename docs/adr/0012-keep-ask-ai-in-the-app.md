@@ -1,0 +1,9 @@
+# Keep Sİ-dən soruş in the app
+
+TableTennisAz will prepare and send questions and display the answers in Android so the conversation stays in the app. The app will verify the relevant records from the [existing public data publications](0010-publish-head-to-head-index-on-github-pages.md). Gemini will receive only the verified facts needed to explain the answer, using generic labels for players and pairs. Android will display real names and public source links from the verified records. If AI is unavailable, Android will still display the verified answer and links.
+
+Use the Step by step prototype for guided questions about amateur rankings, singles and doubles head-to-head records, and tournament podiums. The steps are Mövzu, Seçim, and Cavab. Native selection identifies the exact players, pairs, and events before Android prepares a prompt from the verified record. Follow-up suggestions use the current conversation's selection.
+
+Use Firebase AI Logic with the Gemini Developer API on an unbilled Spark project for the first version. Firebase's managed integration supports native Android without a separate application-operated backend or paid model usage. [Firebase AI Logic pricing](https://firebase.google.com/docs/ai-logic/pricing) · [Gemini API terms](https://ai.google.dev/gemini-api/terms)
+
+Keep AI disabled until the user confirms they are 18 or older and a recent Firebase Remote Config fetch allows the feature under the IP-based Azerbaijan country condition. Store age confirmation on the device to keep access account-free. Verify App Check on the signed GitHub APK first and on a Google Play install before enabling AI for Play distribution. [Remote Config country conditions](https://firebase.google.com/docs/remote-config/parameters/client) · [Android App Check](https://firebase.google.com/docs/app-check/android/play-integrity-provider)

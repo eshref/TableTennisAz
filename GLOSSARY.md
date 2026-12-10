@@ -126,3 +126,6 @@ The website's ordered list of doubles pairs, using its published pair positions 
 
 **Doubles ranking observation**:
 The published points and positions seen for doubles pairs when the doubles ranking was checked.
+
+**Ask AI (Sİ-dən soruş)**:
+An in-app feature for asking questions in Azerbaijani about published TableTennisAz records and receiving answers based on those records.

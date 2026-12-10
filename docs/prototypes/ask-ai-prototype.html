@@ -1,0 +1,817 @@
+<!doctype html>
+<!-- Throwaway prototype: which layout makes verified, guided AI questions easiest to ask and check?
+     The Android drawer and three layouts run in this file with ?variant=A, B, or C and in-memory sample data. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sİ-dən soruş · TableTennisAz prototype</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.5 system-ui, sans-serif;
+      --ink: #183125;
+      --muted: #536b5d;
+      --primary: #006b50;
+      --line: #dbe6de;
+      --surface: #fff;
+      --screen: #f5f9f6;
+      --soft: #dcefe2;
+      --dark: #173d30;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #edf2ec; }
+    button, select, input { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    button:disabled { cursor: default; opacity: .48; }
+    :focus-visible { outline: 3px solid #198768; outline-offset: 3px; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { line-height: 1.14; }
+    [hidden] { display: none !important; }
+
+    .workspace { width: min(calc(100% - 72px), 1130px); margin: auto; padding-bottom: 73px; }
+    .masthead {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 23px 0 17px; border-bottom: 1px solid #ccd9d0;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-size: .93rem; letter-spacing: -.015em; }
+    .brand-icon {
+      display: grid; place-items: center; width: 31px; height: 31px;
+      border-radius: 10px; background: var(--dark); font-size: 1rem;
+    }
+    .prototype-label { color: var(--muted); font-size: .77rem; font-weight: 700; }
+    .stage {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+      align-items: center; gap: clamp(36px, 10vw, 148px); max-width: 1000px; margin: 29px auto 0;
+    }
+    .guide h1 {
+      max-width: 11ch; font-size: clamp(2.55rem, 5.1vw, 4.45rem);
+      line-height: .99; letter-spacing: -.072em; text-wrap: balance;
+    }
+    .guide h1 span { color: var(--primary); }
+    .guide > p { max-width: 35ch; margin: 17px 0 24px; color: var(--muted); }
+    .control-panel {
+      display: grid; align-items: start; gap: 12px; width: min(100%, 330px);
+      padding: 18px; border: 1px solid #cfddd3; border-radius: 17px; background: #f8faf7;
+    }
+    .control-panel h2 { font-size: .98rem; }
+    .control-panel label { display: grid; gap: 5px; font-size: .76rem; font-weight: 700; }
+    .control-panel select, .field select {
+      width: 100%; min-height: 43px; padding: 8px 10px; color: var(--ink);
+      border: 1px solid #ceddd2; border-radius: 9px; background: var(--surface);
+    }
+    .control-panel select { font-size: .86rem; }
+    .control-panel p, .prototype-note { color: var(--muted); font-size: .77rem; }
+    .guide .prototype-note { margin: 13px 0 0; }
+
+    .phone-shell {
+      min-width: 0; padding: 7px; border: 1px solid #14362b; border-radius: 37px;
+      background: #14362b; box-shadow: 0 24px 68px #1b382b29, 0 3px 10px #1b382b17;
+    }
+    .phone {
+      display: flex; flex-direction: column; position: relative; isolation: isolate;
+      height: min(710px, max(610px, calc(100svh - 139px))); overflow: hidden;
+      border-radius: 29px; background: var(--screen); font-size: .91rem;
+    }
+    .statusbar {
+      display: flex; align-items: center; justify-content: space-between; flex: 0 0 27px;
+      padding: 4px 18px 0; background: var(--surface);
+      color: #253d31; font-size: .69rem; font-weight: 750;
+    }
+    .statusbar i { font-style: normal; font-size: .72rem; letter-spacing: .11em; }
+    .phone-app { display: flex; flex: 1; flex-direction: column; min-height: 0; position: relative; }
+    .screen-frame { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    .appbar {
+      display: grid; align-items: center; grid-template-columns: 44px minmax(0, 1fr) auto;
+      min-height: 52px; gap: 3px; padding: 0 9px; border-bottom: 1px solid var(--line); background: var(--surface);
+    }
+    .appbar h2 { font-size: 1.04rem; letter-spacing: -.02em; overflow-wrap: anywhere; }
+    .appbar h2 span { font-size: .88rem; margin-inline-end: 2px; }
+    .icon, .new-chat {
+      min-width: 44px; min-height: 44px; padding: 0 7px; border: 0; border-radius: 9px;
+      background: transparent; color: var(--primary);
+    }
+    .icon { font-size: 1.35rem; line-height: 1; }
+    .icon:hover, .new-chat:hover { background: var(--soft); }
+    .new-chat { font-size: .76rem; font-weight: 750; }
+    .gesture { display: grid; place-items: center; flex: 0 0 20px; background: var(--surface); }
+    .gesture::before { content: ""; width: 91px; height: 4px; border-radius: 8px; background: #293b32; }
+    .scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+    .status-note {
+      padding: 8px 10px; border: 1px solid #e9d8ae; border-radius: 9px;
+      color: #55421f; background: #fff6e1; font-size: .77rem; line-height: 1.4;
+    }
+    .button {
+      display: flex; justify-content: center; align-items: center; gap: 7px; min-height: 44px;
+      padding: 8px 13px; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--surface); color: var(--primary); font-weight: 740; text-align: center;
+    }
+    .button:hover:not(:disabled) { border-color: #9abda9; background: #eef8f0; }
+    .button.primary { color: white; background: var(--primary); border-color: var(--primary); }
+    .button.primary:hover:not(:disabled) { color: white; background: #065441; border-color: #065441; }
+    .button.wide { width: 100%; }
+    .compact { font-size: .8rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      min-height: 38px; padding: 7px 10px; border: 1px solid #c8dfd0; border-radius: 20px;
+      background: #eff7f1; color: #21533d; font-size: .76rem; font-weight: 700;
+    }
+    .chip:hover { border-color: #84af99; background: var(--soft); }
+    .overline { color: var(--muted); font-size: .71rem; font-weight: 750; }
+    .muted { color: var(--muted); }
+    .a-scroll { display: flex; flex-direction: column; gap: 14px; padding: 15px 13px; }
+    .turn { display: grid; gap: 10px; }
+    .question {
+      justify-self: end; max-width: 88%; padding: 9px 13px;
+      border-radius: 16px 16px 4px 16px; background: var(--soft);
+      font-size: .86rem; line-height: 1.38; overflow-wrap: anywhere;
+    }
+    .assistant-label {
+      display: flex; align-items: center; gap: 7px; margin-bottom: 5px;
+      color: #2e5746; font-size: .73rem; font-weight: 740;
+    }
+    .assistant-icon { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 9px; background: #e7f3ea; }
+    .answer {
+      display: grid; gap: 10px; padding: 11px 12px; border: 1px solid var(--line);
+      background: var(--surface); border-radius: 4px 14px 14px 14px;
+    }
+    .answer h3 { font-size: .91rem; }
+    .explanation { font-size: .8rem; line-height: 1.45; }
+    .explanation-label { color: var(--primary); font-size: .71rem; }
+    .ai-note { color: #675329; font-size: .76rem; }
+    .answer-source {
+      display: grid; gap: 4px; padding-top: 7px; border-top: 1px solid var(--line);
+      color: var(--muted); font-size: .7rem;
+    }
+    .source-button {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; min-height: 36px;
+      padding: 4px 0; border: 0; background: transparent; color: var(--primary);
+      font-size: .81rem; font-weight: 750; text-align: start;
+    }
+    .source-button:hover { text-decoration: underline; }
+    .source-button span { font-size: 1.28rem; }
+    .follow-ups { display: grid; gap: 5px; }
+    .a-dock {
+      display: grid; gap: 7px; flex: none; padding: 9px 12px 10px; border-top: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .welcome { display: grid; gap: 9px; align-content: center; flex: 1; padding: 20px 12px; text-align: center; }
+    .welcome h3 { font-size: 1.64rem; letter-spacing: -.045em; }
+    .welcome p { color: var(--muted); font-size: .84rem; }
+    .fact-score {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden;
+      border-radius: 10px; background: #edf6ef;
+    }
+    .score-side { padding: 8px 10px; text-align: center; }
+    .score-side + .score-side { border-inline-start: 1px solid #cce2d3; }
+    .score-side strong, .rank-value strong {
+      display: block; color: var(--primary); font-size: 1.72rem; font-weight: 800; line-height: 1.05;
+      letter-spacing: -.06em; font-variant-numeric: tabular-nums;
+    }
+    .score-side small, .rank-value small {
+      display: block; margin-top: 4px; color: #365b48; font-size: .72rem; line-height: 1.23; overflow-wrap: anywhere;
+    }
+    .answer .record-line { font-size: .85rem; font-weight: 650; }
+    .fact-list { display: grid; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+    .fact-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      min-height: 39px; padding: 6px 9px; font-size: .78rem;
+    }
+    .fact-row + .fact-row { border-top: 1px solid var(--line); }
+    .fact-row span { color: var(--muted); }
+    .fact-row strong { text-align: end; }
+    .b-scroll, .c-scroll, .native-body { padding: 14px 13px 18px; }
+    .b-scroll, .c-scroll { display: grid; align-content: start; gap: 13px; }
+    .b-result { display: grid; gap: 10px; }
+    .b-result > h3 { font-size: 1.15rem; letter-spacing: -.03em; }
+    .b-result .answer { border-radius: 14px; }
+    .b-result .fact-score { background: var(--dark); }
+    .b-result .score-side + .score-side { border-color: #527462; }
+    .b-result .score-side strong { color: #d0f6b4; font-size: 2.43rem; }
+    .b-result .score-side small { color: #f1fff2; }
+    .topic-list {
+      display: grid; overflow: hidden; border: 1px solid var(--line);
+      border-radius: 12px; background: var(--surface);
+    }
+    .topic-row {
+      display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 8px;
+      min-height: 48px; padding: 6px 9px; border: 0; background: var(--surface); text-align: start;
+    }
+    .topic-row + .topic-row { border-top: 1px solid var(--line); }
+    .topic-row:hover { background: #edf6ef; }
+    .topic-row strong { font-size: .83rem; }
+    .topic-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--soft); }
+    .chevron { color: var(--primary); font-size: 1.18rem; }
+    .c-progress {
+      display: flex; align-items: center; gap: 7px; min-height: 39px; padding: 4px 8px;
+      border-radius: 9px; background: var(--soft); color: #486659; font-size: .72rem;
+    }
+    .c-progress strong { color: var(--primary); }
+    .c-scroll h3 { font-size: 1.24rem; letter-spacing: -.035em; }
+    .c-result-question { color: var(--muted); font-size: .83rem; }
+    .c-scroll .answer { border-radius: 12px; }
+    .c-tiles { display: grid; gap: 8px; }
+    .c-tile {
+      display: grid; grid-template-columns: 39px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+      min-height: 62px; padding: 10px; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    }
+    .c-tile:hover { border-color: #83b299; }
+    .c-tile .topic-icon { width: 36px; height: 36px; font-size: 1.03rem; }
+    .c-tile small { display: block; color: var(--muted); font-size: .72rem; }
+    .c-footer { padding: 8px 13px; border-top: 1px solid var(--line); background: var(--surface); }
+    .fields { display: grid; gap: 10px; }
+    .field { display: grid; gap: 4px; text-align: start; color: #315243; font-size: .77rem; font-weight: 720; }
+    .field select { color: var(--ink); font-size: .86rem; font-weight: 550; }
+    .selection-note { color: #675329; font-size: .75rem; }
+    .overlay {
+      position: absolute; inset: 0; z-index: 5; display: flex; align-items: end; background: #172a21ad;
+    }
+    .sheet {
+      display: grid; align-content: start; gap: 13px; width: 100%; max-height: 90%;
+      overflow: auto; padding: 15px; border-radius: 19px 19px 0 0; background: var(--screen);
+    }
+    .sheet-header { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+    .sheet-header h3 { font-size: 1.16rem; }
+    .sheet-header .icon { min-width: 40px; }
+    .drawer-overlay { align-items: stretch; }
+    .drawer {
+      display: grid; align-content: start; gap: 2px; width: min(83%, 306px); padding: 12px 10px;
+      overflow: auto; border-radius: 0 18px 18px 0; background: var(--surface); box-shadow: 5px 0 15px #142c2630;
+    }
+    .drawer .sheet-header { padding-left: 8px; color: var(--primary); }
+    .drawer .overline { margin: 10px 8px 4px; }
+    .drawer-link {
+      display: flex; align-items: center; gap: 9px; width: 100%; min-height: 43px;
+      padding: 7px 10px; background: var(--surface); border: 0; border-radius: 10px; text-align: start; font-size: .83rem;
+    }
+    .drawer-link:hover, .drawer-link[aria-current="page"] { background: var(--soft); color: var(--primary); }
+    .drawer-link.ai-link { font-weight: 780; }
+    .age-card {
+      display: grid; align-content: start; gap: 12px; margin: 17px 13px; padding: 16px;
+      border: 1px solid var(--line); border-radius: 15px; background: var(--surface);
+    }
+    .age-card h3 { font-size: 1.23rem; }
+    .age-card p { color: var(--muted); font-size: .82rem; }
+    .age-check { display: flex; align-items: center; gap: 9px; min-height: 42px; font-size: .86rem; }
+    .age-check input { width: 20px; height: 20px; accent-color: var(--primary); }
+    .native-body { display: grid; align-content: start; gap: 11px; }
+    .native-body h3 { font-size: 1.09rem; letter-spacing: -.024em; }
+    .native-body .record-line { font-size: .85rem; }
+    .native-info { display: grid; gap: 5px; padding: 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+    .native-info p { color: var(--muted); font-size: .77rem; }
+    .native-body .rank-value { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 9px; }
+    .rank-value strong { font-size: 1.18rem; }
+    .rank-value p { color: var(--ink); font-size: .84rem; font-weight: 700; }
+    .native-body .fact-list { background: var(--surface); }
+    .state-focus { scroll-margin: 14px; }
+
+    .switcher {
+      position: fixed; z-index: 10; left: 50%; bottom: max(12px, env(safe-area-inset-bottom));
+      display: grid; grid-template-columns: 39px minmax(135px, auto) 39px; align-items: center;
+      transform: translateX(-50%); gap: 3px; min-height: 48px; padding: 4px;
+      border: 1px solid #476257; border-radius: 999px; background: #152e24; color: #f2f9f2;
+      box-shadow: 0 7px 17px #14362b30; text-align: center;
+    }
+    .switcher button {
+      min-height: 39px; padding: 0; border: 0; border-radius: 50%;
+      background: #294839; color: #f2f9f2; font-size: 1.14rem;
+    }
+    .switcher button:hover { background: #3e6050; }
+    .switcher span { padding: 0 4px; font-size: .75rem; font-weight: 750; white-space: nowrap; }
+
+    @media (max-width: 740px) {
+      .workspace { width: min(calc(100% - 30px), 480px); }
+      .masthead { padding: 12px 0 9px; }
+      .stage { grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+      .guide h1 { max-width: none; font-size: clamp(1.72rem, 6vw, 2.42rem); letter-spacing: -.052em; text-wrap: initial; }
+      .guide > p:not(.prototype-note) { display: none; }
+      .guide h1 { margin-bottom: 8px; }
+      .control-panel { display: flex; align-items: end; flex-wrap: wrap; width: 100%; gap: 7px 12px; padding: 6px 9px; }
+      .control-panel h2, .control-panel p { display: none; }
+      .control-panel label { flex: 1; min-width: 180px; }
+      .control-panel select { min-height: 36px; padding-block: 4px; }
+      .guide .prototype-note { margin: 6px 0 0; font-size: .69rem; }
+      .phone { height: min(690px, max(460px, calc(100svh - 306px))); }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <div class="workspace">
+    <header class="masthead">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">🏓</span><strong>TableTennisAz</strong></div>
+      <span class="prototype-label">Android UI prototype</span>
+    </header>
+    <main class="stage">
+      <section class="guide" aria-labelledby="title">
+        <h1 id="title">Ask AI, <span>inside the app.</span></h1>
+        <p>Try a verified answer, follow its source back into the app, then compare three ways to ask the next question.</p>
+        <div class="control-panel">
+          <h2>Try a scenario</h2>
+          <label for="scenario">Preview state
+            <select id="scenario">
+              <option value="ready">Ready · sample conversation</option>
+              <option value="age">First use · age confirmation</option>
+              <option value="quota">Gemini quota reached</option>
+              <option value="region">Outside Azerbaijan</option>
+            </select>
+          </label>
+          <p>Use the drawer to find the new menu item, or tap <strong>Yeni söhbət</strong> to start fresh.</p>
+        </div>
+        <p class="prototype-note">Sample records and simulated Gemini responses. Runs offline.</p>
+      </section>
+      <section class="phone-shell" lang="az" aria-label="TableTennisAz tətbiq prototipi">
+        <div class="phone">
+          <div class="statusbar" aria-hidden="true"><span>09:41</span><i>▴ ▮▮ ▰</i></div>
+          <div class="phone-app" id="phone"></div>
+          <div class="gesture" aria-hidden="true"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <nav class="switcher" aria-label="Compare prototype layouts">
+    <button type="button" id="previous" aria-label="Previous layout">←</button>
+    <span id="layout-label" aria-live="polite"></span>
+    <button type="button" id="next" aria-label="Next layout">→</button>
+  </nav>
+  <script>
+    const layouts = { A: "Conversation", B: "Answer cards", C: "Step by step" };
+    const topics = {
+      rank: { name: "Reytinq", icon: "↗", hint: "Həvəskar mövqeyi və xal" },
+      matchup: { name: "Üz-üzə", icon: "🏓", hint: "Tək və qoşa qarşılaşmalar" },
+      podium: { name: "Turnir podiumu", icon: "🏆", hint: "Qızıl, gümüş və bürünc yerlər" }
+    };
+    const players = [
+      { id: "ashraf", name: "Əşrəf Səfərov", rank: 12, points: 1428 },
+      { id: "etibar", name: "Etibar Yunusov", rank: 17, points: 1362 },
+      { id: "ilqar", name: "İlqar Həsənov", rank: 21, points: 1306 },
+      { id: "elcin", name: "Elçin Mustafayev", rank: 26, points: 1274 }
+    ];
+    const pairs = [
+      { id: "elcin-erhan", name: "Elçin Mustafayev / Erhan Əliyev" },
+      { id: "xeyal-elixan", name: "Xəyal Həşimli / Əlixan Əlizadə" },
+      { id: "vaqif-sakir", name: "Vaqif Babayev / Şakir Qədirov" }
+    ];
+    const events = [
+      { id: "baku", name: "Bakı Açıq turniri", places: ["İlqar Həsənov", "Əşrəf Səfərov", "Etibar Yunusov"] },
+      { id: "autumn", name: "Payız kuboku · Qoşa", places: pairs.map(pair => pair.name) },
+      { id: "club", name: "Klub turniri", places: [] }
+    ];
+    const matches = [
+      { first: "ashraf", second: "etibar", wins: [6, 3], recent: [
+        ["6 dekabr 2026", "Bakı Açıq turniri", "ashraf", "3–1"],
+        ["21 noyabr 2026", "Duellər", "etibar", "3–2"],
+        ["4 oktyabr 2026", "Bakı kuboku", "ashraf", "3–0"]
+      ] },
+      { first: "elcin-erhan", second: "xeyal-elixan", wins: [2, 4], recent: [
+        ["5 dekabr 2026", "Payız kuboku", "xeyal-elixan", "3–2"],
+        ["14 noyabr 2026", "Duellər", "elcin-erhan", "3–1"]
+      ] }
+    ];
+    const refreshDate = { rank: "10 dekabr 2026", matchup: "10 dekabr 2026", podium: "9 dekabr 2026" };
+    const sourceLabel = { rank: "Reytinqi aç", matchup: "Üz-üzə nəticələrini aç", podium: "Turnirin nəticələrini aç" };
+    const followUpOptions = {
+      rank: [["points", "Neçə xalı var?"], ["position", "Neçənci yerdədir?"]],
+      matchup: [["latest", "Son oyunu kim udub?"], ["total", "Neçə dəfə qarşılaşıblar?"]],
+      podium: [["silver", "Gümüşü kim qazanıb?"], ["bronze", "Bürüncü kim qazanıb?"]]
+    };
+    const phone = document.getElementById("phone");
+    const variantKey = new URLSearchParams(location.hash.slice(1)).get("variant") ?? new URLSearchParams(location.search).get("variant");
+    const state = {
+      variant: Object.hasOwn(layouts, variantKey) ? variantKey : "A",
+      scenario: "ready", page: "chat", overlay: null, confirmed: true, draft: null,
+      history: [example()], source: 0, scrollTop: 0, step: "answer"
+    };
+
+    function example() {
+      return { topic: "matchup", mode: "singles", first: "ashraf", second: "etibar" };
+    }
+
+    function safe(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[character]));
+    }
+
+    function sides(mode) { return mode === "doubles" ? pairs : players; }
+    function named(items, id) { return items.find(item => item.id === id); }
+
+    function evidence(turn) {
+      if (turn.topic === "rank") return { player: named(players, turn.first), available: true };
+      if (turn.topic === "podium") {
+        const event = named(events, turn.first);
+        return { event, available: event.places.length > 0 };
+      }
+      const matchup = matches.find(item => (
+        (item.first === turn.first && item.second === turn.second) ||
+        (item.first === turn.second && item.second === turn.first)
+      ));
+      return {
+        names: [turn.first, turn.second].map(id => named(sides(turn.mode), id).name),
+        wins: matchup ? (matchup.first === turn.first ? matchup.wins : [...matchup.wins].reverse()) : [],
+        recent: matchup?.recent ?? [], available: Boolean(matchup)
+      };
+    }
+
+    function question(turn) {
+      if (turn.follow) return followUpOptions[turn.topic].find(([id]) => id === turn.follow)[1];
+      const data = evidence(turn);
+      if (turn.topic === "rank") return `${data.player.name} · mövqe və xal?`;
+      if (turn.topic === "podium") return `${data.event.name} · podiumda kimlər var?`;
+      return `${data.names.join(" — ")}. Üz-üzə kim öndədir?`;
+    }
+
+    function scoreCard(values, labels) {
+      return `<div class="fact-score">${values.map((value, index) => `
+        <div class="score-side"><strong>${value}</strong><small>${safe(labels[index])}</small></div>
+      `).join("")}</div>`;
+    }
+
+    function factList(rows) {
+      return `<div class="fact-list">${rows.map(([label, value]) => `
+        <div class="fact-row"><span>${safe(label)}</span><strong>${safe(value)}</strong></div>
+      `).join("")}</div>`;
+    }
+
+    function verifiedAnswer(turn, data) {
+      if (turn.topic === "rank") {
+        const { rank, points } = data.player;
+        if (turn.follow === "points") return factList([["Xal", points]]);
+        if (turn.follow === "position") return factList([["Həvəskar mövqeyi", rank]]);
+        return scoreCard([`#${rank}`, points], ["Həvəskar mövqeyi", "Xal"]);
+      }
+      if (turn.topic === "podium") {
+        if (!data.available) return '<p class="record-line">Bu turnirin podiumu hələ dərc edilməyib.</p>';
+        const rows = ["Qızıl", "Gümüş", "Bürünc"].map((place, index) => [place, data.event.places[index]]);
+        if (turn.follow) return factList([rows[turn.follow === "silver" ? 1 : 2]]);
+        return factList(rows);
+      }
+      if (!data.available) return '<p class="record-line">Bu iştirakçılar arasında dərc edilmiş matç tapılmadı.</p>';
+      if (turn.follow === "latest") {
+        const [date, , winner, score] = data.recent[0];
+        return factList([["Qalib", named(sides(turn.mode), winner).name], ["Hesab", score], ["Tarix", date]]);
+      }
+      if (turn.follow === "total") return factList([["Dərc edilmiş qarşılaşmalar", data.wins[0] + data.wins[1]]]);
+      return scoreCard(data.wins, data.names);
+    }
+
+    function explanation(turn, data) {
+      if (!data.available || state.scenario === "region") return "";
+      if (state.scenario === "quota") return "Sİ izahı hazırda əlçatan deyil. Yoxlanmış cavab yuxarıdadır.";
+      if (turn.waiting) return "Sİ izahı hazırlanır…";
+      if (turn.follow) return "";
+      if (turn.topic === "rank") return "Mövqe həvəskar sıralamasındakı yeri, xal isə reytinq göstəricisini bildirir.";
+      if (turn.topic === "podium") return "Bu yerlər turnirin dərc edilmiş yekun nəticələrinə əsaslanır.";
+      const [first, second] = data.wins;
+      if (first === second) return "Hər iki tərəfin qələbə sayı bərabərdir.";
+      return `${data.names[first > second ? 0 : 1]} ${Math.abs(first - second)} qələbə fərqi ilə öndədir.`;
+    }
+
+    function answer(turn) {
+      const data = evidence(turn);
+      const text = explanation(turn, data);
+      return `<div class="answer">
+        <h3>${turn.topic === "matchup" && !turn.follow ? "Qələbə sayı" : "Yoxlanmış cavab"}</h3>
+        ${verifiedAnswer(turn, data)}
+        <p class="${state.scenario === 'quota' ? 'ai-note' : 'explanation'}" aria-live="polite" ${text ? "" : "hidden"}>
+          ${state.scenario === "quota" ? "" : '<strong class="explanation-label">Sİ izahı</strong> · '}
+          <span data-explanation="${state.history.indexOf(turn)}">${safe(text)}</span>
+        </p>
+        <div class="answer-source">
+          <span>Mənbənin yenilənmə tarixi · ${refreshDate[turn.topic]}</span>
+          <button type="button" class="source-button" data-action="source" data-value="${state.history.indexOf(turn)}">
+            ${sourceLabel[turn.topic]}<span aria-hidden="true">›</span>
+          </button>
+        </div>
+      </div>`;
+    }
+
+    function followUps(turn) {
+      if (!turn || !evidence(turn).available) return "";
+      return `<div class="follow-ups"><p class="overline">Davam edin</p><div class="chips">
+        ${followUpOptions[turn.topic].filter(([id]) => id !== turn.follow)
+          .map(([id, label]) => `<button type="button" class="chip" data-action="follow" data-value="${id}">${label}</button>`).join("")}
+      </div></div>`;
+    }
+
+    function topicChoices(style) {
+      return Object.entries(topics).map(([id, topic]) => {
+        if (style === "chip") return `<button type="button" class="chip" data-action="topic" data-value="${id}">${topic.name}</button>`;
+        return `<button type="button" class="${style === "tile" ? "c-tile" : "topic-row"}" data-action="topic" data-value="${id}">
+          <span class="topic-icon" aria-hidden="true">${topic.icon}</span>
+          <span><strong>${topic.name}</strong>${style === "tile" ? `<small>${topic.hint}</small>` : ""}</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </button>`;
+      }).join("");
+    }
+
+    function rolloutNote() {
+      return state.scenario === "region" ? '<p class="status-note">Sİ izahı hazırda yalnız Azərbaycanda aktivdir. Yoxlanmış cavablar əlçatandır.</p>' : "";
+    }
+
+    function variantA() {
+      const latest = state.history.at(-1);
+      return `<section class="scroll a-scroll" aria-label="Söhbət">
+        ${rolloutNote()}
+        ${latest ? state.history.map(turn => `<article class="turn">
+          <p class="question" tabindex="-1">${safe(question(turn))}</p>
+          <div><div class="assistant-label"><span class="assistant-icon" aria-hidden="true">🤖</span>Sİ-dən soruş</div>${answer(turn)}</div>
+        </article>`).join("") : '<div class="welcome"><h3>Stolüstü tennis barədə soruşun</h3><p>Başlamaq üçün aşağıdan mövzu seçin.</p></div>'}
+        ${followUps(latest)}
+      </section>
+      <div class="a-dock"><p class="overline">${latest ? "Başqa sual" : "Mövzular"}</p><div class="chips">${topicChoices("chip")}</div></div>`;
+    }
+
+    function variantB() {
+      const latest = state.history.at(-1);
+      return `<section class="scroll b-scroll" aria-label="Suallar və cavab">
+        ${rolloutNote()}
+        ${latest ? `<article class="b-result"><h3 class="state-focus" tabindex="-1">${safe(question(latest))}</h3>
+          ${answer(latest)}${followUps(latest)}</article>` : ""}
+        <section><p class="overline">${latest ? "Başqa sual seçin" : "Hansı məlumatı axtarırsınız?"}</p>
+          <div class="topic-list">${topicChoices("row")}</div></section>
+      </section>`;
+    }
+
+    function variantC() {
+      const steps = { topics: "Mövzu", fields: "Seçim", answer: "Cavab" };
+      const progress = Object.entries(steps).map(([key, label]) =>
+        key === state.step ? `<strong aria-current="step">${label}</strong>` : `<span>${label}</span>`
+      ).join('<span aria-hidden="true">›</span>');
+      const content = {
+        topics: () => `<h3 class="state-focus" tabindex="-1">Mövzu seçin</h3><div class="c-tiles">${topicChoices("tile")}</div>`,
+        fields: () => `<h3 class="state-focus" tabindex="-1">${topics[state.draft.topic].name}</h3>${pickerFields()}`,
+        answer: () => {
+          const latest = state.history.at(-1);
+          return `<h3 class="state-focus" tabindex="-1">Cavab</h3><p class="c-result-question">${safe(question(latest))}</p>
+            ${answer(latest)}${followUps(latest)}`;
+        }
+      };
+      return `<section class="scroll c-scroll" aria-label="Addım-addım sual">
+        ${rolloutNote()}<div class="c-progress" aria-label="Sual addımları">${progress}</div>${content[state.step]()}
+      </section>${state.step === "answer" ? '<div class="c-footer"><button type="button" class="button wide compact" data-action="topics">Başqa sual seçin</button></div>' : ""}`;
+    }
+
+    function selectField(label, key, items) {
+      return `<label class="field">${label}<select data-field="${key}">
+        ${items.map(item => `<option value="${item.id}" ${state.draft[key] === item.id ? "selected" : ""}>${safe(item.name)}</option>`).join("")}
+      </select></label>`;
+    }
+
+    function duplicateSelection() {
+      return state.draft.topic === "matchup" && state.draft.first === state.draft.second;
+    }
+
+    function pickerFields() {
+      const { topic, mode } = state.draft;
+      let fields;
+      if (topic === "matchup") {
+        const label = mode === "doubles" ? "qoşa" : "oyunçu";
+        fields = selectField("Matç növü", "mode", [{ id: "singles", name: "Tək" }, { id: "doubles", name: "Qoşa" }]) +
+          selectField(`1-ci ${label}`, "first", sides(mode)) + selectField(`2-ci ${label}`, "second", sides(mode));
+      } else {
+        fields = topic === "rank" ? selectField("Oyunçu", "first", players) : selectField("Turnir", "first", events);
+      }
+      const duplicate = duplicateSelection();
+      return `<div class="fields">${fields}
+        <p id="selection-note" class="selection-note" ${duplicate ? "" : "hidden"}>İki fərqli iştirakçı seçin.</p>
+        <button type="button" class="button wide primary" data-action="ask" ${duplicate ? "disabled" : ""}>Soruş <span aria-hidden="true">↑</span></button>
+        ${state.variant === "C" ? '<button type="button" class="button wide compact" data-action="topics">Mövzulara qayıt</button>' : ""}
+      </div>`;
+    }
+
+    function picker() {
+      return `<div class="overlay" data-action="close"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+        <div class="sheet-header"><h3 id="picker-title">${topics[state.draft.topic].name}</h3>
+          <button type="button" class="icon" data-action="close" aria-label="Bağla">×</button></div>
+        ${pickerFields()}
+      </section></div>`;
+    }
+
+    function drawer() {
+      const destinations = [["🏆", "Şəxsi turnirlər"], ["♧", "Qoşa turnirlər"], ["▤", "Liqalar"],
+        ["⚔", "Duellər"], ["🏓", "Üz-üzə"], ["▦", "Mövsümüm"], ["♢", "Turnir bildirişləri"]];
+      const contextRow = ([icon, name]) => `<span class="drawer-link"><span aria-hidden="true">${icon}</span>${name}</span>`;
+      return `<div class="overlay drawer-overlay" data-action="close">
+        <nav class="drawer" aria-labelledby="drawer-title" aria-modal="true" role="dialog">
+          <div class="sheet-header"><strong id="drawer-title">TableTennisAz</strong>
+            <button type="button" class="icon" data-action="close" aria-label="Menyunu bağla">×</button></div>
+          <p class="overline">Bölmələr</p>
+          <button type="button" class="drawer-link" data-action="rankings"><span aria-hidden="true">☷</span> Reytinq</button>
+          ${destinations.slice(0, 5).map(contextRow).join("")}
+          <button type="button" class="drawer-link ai-link" data-action="chat" ${state.page === "chat" ? 'aria-current="page"' : ""}>🤖 Sİ-dən soruş</button>
+          ${destinations.slice(5).map(contextRow).join("")}
+        </nav>
+      </div>`;
+    }
+
+    function ageGate() {
+      return `<section class="scroll"><div class="age-card">
+        <h3>Sİ-dən soruş · 18+</h3>
+        <p>Davam etmək üçün 18 yaşınızın tamam olduğunu təsdiqləyin. Təsdiq bu cihazda saxlanılır.</p>
+        <p>Sİ izahları Google Gemini ilə hazırlanır. Oyunçu adları və mənbə keçidləri tətbiqdə göstərilir.</p>
+        <label class="age-check"><input id="adult" type="checkbox"> 18 yaşım tamam olub</label>
+        <button type="button" class="button wide primary" data-action="confirm" disabled>Davam et</button>
+        <button type="button" class="button wide compact" data-action="rankings">Reytinqə qayıt</button>
+      </div></section>`;
+    }
+
+    function rankingPreview(items) {
+      return `<div class="native-info">${items.map(player => `<div class="rank-value">
+        <p>${safe(player.name)} <span class="muted">· ${player.rank}-ci yer</span></p><strong>${player.points}</strong>
+      </div>`).join("")}</div>`;
+    }
+
+    function sourcePreview() {
+      const turn = state.history[state.source];
+      const data = evidence(turn);
+      let detail;
+      if (turn.topic === "rank") {
+        detail = `<h3>Həvəskar reytinqi</h3>${rankingPreview([data.player])}`;
+      } else if (turn.topic === "podium") {
+        detail = `<h3>${safe(data.event.name)}</h3>${verifiedAnswer({ ...turn, follow: null }, data)}`;
+      } else {
+        const recent = data.recent.map(([date, event, winner, score]) => `<div class="native-info">
+          <strong>${safe(event)} · ${score}</strong><p>${date} · Qalib: ${safe(named(sides(turn.mode), winner).name)}</p></div>`).join("");
+        detail = `<h3>${safe(data.names.join(" — "))}</h3>${verifiedAnswer({ ...turn, follow: null }, data)}
+          ${recent ? "<h3>Son qarşılaşmalar</h3>" + recent : ""}`;
+      }
+      return `<section class="scroll native-body" aria-label="Mənbə">
+        <p class="overline">Nümunə məlumat · ${refreshDate[turn.topic]}</p>${detail}
+        <button type="button" class="button wide compact" data-action="chat">Söhbətə qayıt</button>
+      </section>`;
+    }
+
+    function screenContent() {
+      if (state.page === "rankings") return `<section class="scroll native-body"><h3>Həvəskar reytinqi</h3>${rankingPreview(players)}</section>`;
+      if (state.page === "source") return sourcePreview();
+      if (!state.confirmed) return ageGate();
+      return { A: variantA, B: variantB, C: variantC }[state.variant]();
+    }
+
+    function render({ focus, latest = false, restore = false } = {}) {
+      const onSource = state.page === "source";
+      const onChat = state.page === "chat";
+      const sourceTopic = onSource ? state.history[state.source].topic : null;
+      const title = onSource ? (sourceTopic === "podium" ? "Turnirin nəticələri" : topics[sourceTopic].name) :
+        onChat ? '<span aria-hidden="true">🤖</span> Sİ-dən soruş' : "Reytinq";
+      phone.innerHTML = `<div class="screen-frame" ${state.overlay ? "inert" : ""}>
+        <header class="appbar">
+          <button type="button" class="icon" data-action="${onSource ? "chat" : "drawer"}"
+            aria-label="${onSource ? "Söhbətə qayıt" : "Menyunu aç"}">${onSource ? "←" : "☰"}</button>
+          <h2>${title}</h2>
+          ${onChat && state.confirmed ? '<button type="button" class="new-chat" data-action="reset">Yeni söhbət</button>' : ""}
+        </header>
+        ${screenContent()}
+      </div>${state.overlay === "drawer" ? drawer() : state.overlay === "picker" ? picker() : ""}`;
+      document.getElementById("layout-label").textContent = `${state.variant} · ${layouts[state.variant]}`;
+      const scroll = phone.querySelector(".scroll");
+      if (restore) scroll.scrollTop = state.scrollTop;
+      if (latest && state.variant === "A") {
+        const turn = phone.querySelector(".turn:last-of-type");
+        if (turn) scroll.scrollTop = turn.offsetTop - scroll.offsetTop - 12;
+      }
+      if (focus) phone.querySelector(focus)?.focus({ preventScroll: true });
+    }
+
+    function rememberScroll() { state.scrollTop = phone.querySelector(".scroll").scrollTop; }
+
+    function startTopic(topic) {
+      const prior = state.history.findLast(turn => turn.topic === topic);
+      state.draft = prior ? { ...prior } : { ...example(), topic, first: topic === "podium" ? "baku" : "ashraf" };
+      rememberScroll();
+      if (state.variant === "C") state.step = "fields";
+      else state.overlay = "picker";
+      render({ focus: state.overlay ? ".sheet select" : ".state-focus", restore: Boolean(state.overlay) });
+    }
+
+    function addTurn(selection, follow = null) {
+      const waiting = !follow && state.scenario !== "quota" && state.scenario !== "region" && evidence(selection).available;
+      const turn = { ...selection, follow, waiting };
+      state.history.push(turn);
+      state.draft = null;
+      state.overlay = null;
+      state.step = "answer";
+      render({ latest: true, focus: state.variant === "A" ? ".turn:last-of-type .question" : ".state-focus" });
+      if (waiting) window.setTimeout(() => {
+        turn.waiting = false;
+        const index = state.history.indexOf(turn);
+        const element = phone.querySelector(`[data-explanation="${index}"]`);
+        if (element) element.textContent = explanation(turn, evidence(turn));
+      }, 480);
+    }
+
+    const actions = {
+      topic: startTopic,
+      ask: () => addTurn(state.draft),
+      follow: value => addTurn(state.history.at(-1), value),
+      source: value => {
+        rememberScroll();
+        state.source = Number(value);
+        state.page = "source";
+        render({ focus: ".appbar .icon" });
+      },
+      chat: () => {
+        const restore = state.page !== "rankings";
+        state.page = "chat";
+        state.overlay = null;
+        render({ restore, focus: ".appbar .icon" });
+      },
+      rankings: () => {
+        state.page = "rankings";
+        state.overlay = null;
+        render({ focus: ".appbar .icon" });
+      },
+      drawer: () => {
+        rememberScroll();
+        state.overlay = "drawer";
+        render({ restore: true, focus: ".drawer .ai-link" });
+      },
+      close: () => {
+        const focus = state.overlay === "picker" ? `[data-action="topic"][data-value="${state.draft.topic}"]` : ".appbar .icon";
+        state.overlay = null;
+        state.draft = null;
+        render({ restore: true, focus });
+      },
+      reset: () => {
+        state.history = [];
+        actions.topics();
+      },
+      topics: () => {
+        state.step = "topics";
+        state.draft = null;
+        render({ focus: '[data-action="topic"]' });
+      },
+      confirm: () => {
+        state.confirmed = true;
+        render({ focus: '[data-action="topic"]' });
+      }
+    };
+
+    phone.addEventListener("click", event => {
+      const item = event.target.closest("[data-action]");
+      if (!item || (item.classList.contains("overlay") && event.target !== item)) return;
+      actions[item.dataset.action](item.dataset.value);
+    });
+
+    phone.addEventListener("change", event => {
+      if (event.target.id === "adult") {
+        phone.querySelector('[data-action="confirm"]').disabled = !event.target.checked;
+        return;
+      }
+      const key = event.target.dataset.field;
+      if (!key) return;
+      state.draft[key] = event.target.value;
+      if (key === "mode") {
+        [state.draft.first, state.draft.second] = sides(state.draft.mode).slice(0, 2).map(item => item.id);
+        render({ focus: '[data-field="mode"]', restore: Boolean(state.overlay) });
+        return;
+      }
+      phone.querySelector("#selection-note").hidden = !duplicateSelection();
+      phone.querySelector('[data-action="ask"]').disabled = duplicateSelection();
+    });
+
+    document.getElementById("scenario").addEventListener("change", event => {
+      state.scenario = event.target.value;
+      state.page = "chat";
+      state.overlay = null;
+      state.draft = null;
+      state.confirmed = state.scenario !== "age";
+      state.history = state.confirmed ? [example()] : [];
+      state.step = state.confirmed ? "answer" : "topics";
+      render();
+    });
+
+    function switchLayout(direction) {
+      const keys = Object.keys(layouts);
+      state.variant = keys[(keys.indexOf(state.variant) + direction + keys.length) % keys.length];
+      state.overlay = null;
+      state.draft = null;
+      state.step = state.history.length ? "answer" : "topics";
+      const url = new URL(location.href);
+      url.searchParams.set("variant", state.variant);
+      url.hash = "";
+      try {
+        history.replaceState(null, "", url);
+      } catch {
+        location.hash = `variant=${state.variant}`;
+      }
+      render({ latest: true });
+    }
+
+    document.getElementById("previous").addEventListener("click", () => switchLayout(-1));
+    document.getElementById("next").addEventListener("click", () => switchLayout(1));
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && state.overlay) actions.close();
+      if (event.target.matches("input, select, textarea, [contenteditable]") || state.overlay) return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        switchLayout(event.key === "ArrowLeft" ? -1 : 1);
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
