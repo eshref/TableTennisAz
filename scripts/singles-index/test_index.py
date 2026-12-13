@@ -105,7 +105,10 @@ class DailySinglesIndexTest(unittest.TestCase):
         history = "/matches/results/player/15"
         directory = ('<main id="center"><div class="ranking-page-list">'
                      '<a href="/players/15">Əşrəf Səfərov</a></div></main>')
-        not_found = '<div class="not-found-page"><div class="page-not-found-div">Səhifə mövcud deyil</div></div>'
+        legacy_not_found = '<div class="not-found-page"><div class="page-not-found-div">Səhifə mövcud deyil</div></div>'
+        not_found = ('<main class="wrap"><div class="not-found panel">'
+                     '<h1>Xəta baş verdi</h1><p>Ünvanı yoxlayın və ya baş səhifəyə qayıdın.</p>'
+                     '</div></main>')
         pages = {
             "/players?level=amateur": directory,
             "/players?level=pro": directory,
@@ -203,16 +206,20 @@ class DailySinglesIndexTest(unittest.TestCase):
 
             # arrange
             pages[history] = results(row(11))
-            pages["/matches/results/player/20"] = not_found
             pages["/players/20"] = '<main id="center">Etibar Yunusov</main>'
 
-            # act
-            missing_history = refresh()
+            for markup, missing_page in (("legacy", legacy_not_found), ("current", not_found)):
+                with self.subTest(markup=markup):
+                    # arrange
+                    pages["/matches/results/player/20"] = missing_page
 
-            # assert
-            self.assertNotEqual(missing_history.returncode, 0)
-            self.assertIn("/matches/results/player/20: source page not found", missing_history.stderr)
-            self.assertEqual({path.name: path.read_bytes() for path in output.iterdir()}, snapshot)
+                    # act
+                    missing_history = refresh()
+
+                    # assert
+                    self.assertNotEqual(missing_history.returncode, 0)
+                    self.assertIn("/matches/results/player/20: source page not found", missing_history.stderr)
+                    self.assertEqual({path.name: path.read_bytes() for path in output.iterdir()}, snapshot)
 
     def test_publishes_doubles_from_later_duel_tournament_and_historical_player_pages(self):
         # arrange
