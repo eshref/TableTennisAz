@@ -8,6 +8,7 @@ import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -117,11 +118,12 @@ public class ProfileDeviceTest {
         // assert
         var olderResult = withContentDescription(olderMatch);
         awaitView(olderResult);
-        onView(olderResult).perform(scrollTo()).check(matches(withId(R.id.match_card)));
+        onView(allOf(withText("14 Nov. 2026"), isDescendantOfA(olderResult)))
+                .perform(scrollTo()).check(matches(isDisplayed()));
         capture("older-history");
 
         // act
-        onView(currentMatch).perform(scrollTo(), click());
+        onView(allOf(withText(OPPONENT), isDescendantOfA(currentMatch))).perform(scrollTo(), click());
 
         // assert
         awaitView(allOf(withId(R.id.match_score_left), withText("3")));
