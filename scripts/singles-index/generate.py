@@ -81,8 +81,8 @@ class Website:
             document = html.fromstring(self.body(path), parser=html.HTMLParser(encoding="utf-8"))
         except ParserError as error:
             raise ValueError(f"{path}: {error}") from error
-        # Removed profiles serve the website's standard not-found page with HTTP 200.
-        if select(document, ".not-found-page .page-not-found-div"):
+        # The website can serve either not-found layout with HTTP 200.
+        if select(document, ".not-found-page .page-not-found-div, main.wrap > .not-found.panel"):
             raise MissingPage(f"{path}: source page not found")
         center = select(document, "#center")
         if len(center) != 1:
