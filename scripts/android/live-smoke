@@ -5,10 +5,21 @@ evidence=live-smoke-evidence
 mkdir -p "$evidence"
 adb shell setprop log.tag.AmateurRanking DEBUG
 
+run_live_journeys() {
+    ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest || return
+    adb install -t app/build/outputs/apk/debug/app-debug.apk || return
+    adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || return
+    adb shell am instrument -w -r \
+        -e class az.tabletennis.LiveExperienceTest,az.tabletennis.LiveDoublesTest \
+        az.tabletennis.test/az.tabletennis.FixtureTestRunner
+}
+
 test_status=0
-./gradlew :app:connectedDebugAndroidTest \
-    -Pandroid.testInstrumentationRunnerArguments.class=az.tabletennis.LiveExperienceTest,az.tabletennis.LiveDoublesTest \
-    2>&1 | tee "$evidence/instrumentation.log" || test_status=$?
+run_live_journeys 2>&1 | tee "$evidence/instrumentation.log" || test_status=$?
+# Android can return zero from am instrument even when a test assertion fails.
+if (( test_status == 0 )) && ! grep -Fq 'OK (2 tests)' "$evidence/instrumentation.log"; then
+    test_status=1
+fi
 
 log_status=0
 adb logcat -d -v raw -s 'AmateurRanking:D' '*:S' > "$evidence/amateur-ranking.log" 2>&1 || log_status=$?
