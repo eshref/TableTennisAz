@@ -38,7 +38,7 @@ public class PlayerRankingLayoutTest extends PlayerPhotoScenario {
         // arrange
         RuntimeEnvironment.setQualifiers(qualifiers);
         RuntimeEnvironment.setFontScale(1.5f);
-        website.put("/players?level=amateur", ranking("/assets/img/person.png", "/assets/img/person.png").replace("İlqar Həsənov", LONG_NAME));
+        website.put("/players?level=amateur&scope=all", ranking("/assets/img/person.png", "/assets/img/person.png").replace("İlqar Həsənov", LONG_NAME));
 
         // act
         openScreen();
@@ -64,7 +64,7 @@ public class PlayerRankingLayoutTest extends PlayerPhotoScenario {
         assertThat(row.getContentDescription().toString()).isEqualTo("1. " + LONG_NAME + " — 800 xal");
         assertThat(rank.getText().toString()).isEqualTo("#1");
         assertThat(photo(LONG_NAME).getClipToOutline()).isTrue();
-        assertThat(requestedPaths()).containsExactly("/players?level=amateur");
+        assertThat(requestedPaths()).containsExactly("/players?level=amateur&scope=all");
 
         // arrange
         int width = photo(LONG_NAME).getWidth();

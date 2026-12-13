@@ -1,13 +1,15 @@
 package az.tabletennis;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.List;
 
 final class PlayerProfile implements Serializable {
     private static final long serialVersionUID = 2L;
     final long id;
     final String name;
-    final Integer points;
+    // Older saved profiles contain an Integer under this field name.
+    private final Number points;
     final List<MatchSummary> history;
     final List<String> historyPages;
     final String nextHistoryPage;
@@ -30,7 +32,7 @@ final class PlayerProfile implements Serializable {
         this(id, name, points, history, historyPages, nextHistoryPage, photoUrl, amateurPosition, achievements, false);
     }
 
-    PlayerProfile(long id, String name, Integer points, List<MatchSummary> history, List<String> historyPages,
+    PlayerProfile(long id, String name, Number points, List<MatchSummary> history, List<String> historyPages,
                   String nextHistoryPage, String photoUrl, Integer amateurPosition, TournamentAchievements achievements,
                   boolean achievementsRetryOnOpen) {
         this.id = id;
@@ -43,5 +45,10 @@ final class PlayerProfile implements Serializable {
         this.amateurPosition = amateurPosition;
         this.achievements = achievements;
         this.achievementsRetryOnOpen = achievementsRetryOnOpen;
+    }
+
+    BigDecimal rating() {
+        if (points instanceof BigDecimal rating) return rating;
+        return points == null ? null : BigDecimal.valueOf(points.longValue());
     }
 }

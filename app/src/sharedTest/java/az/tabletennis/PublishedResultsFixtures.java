@@ -69,6 +69,28 @@ final class PublishedResultsFixtures {
                 side(left), leftScore, rightScore, side(right));
     }
 
+    static String teamFixture(String event, String stage, String... games) {
+        return """
+                <details>
+                  <summary><span class='match-row'>
+                    <span class='match-context'><span>%s</span><strong>%s</strong></span>
+                    <span class='match-board'><span>XƏZƏR-ŞÜA</span><b>2</b><b>0</b><span>DOSTLAR</span></span>
+                    <span class='team-toggle'><span>%d oyun</span></span>
+                  </span></summary>
+                  %s
+                </details>
+                """.formatted(event, stage, games.length, String.join("", games));
+    }
+
+    static String teamGame(long id, String left, int leftScore, int rightScore, String right) {
+        return """
+                <a class='team-game' href='/matches/%d'>
+                  <span class='team-game-info'><span>1.</span></span>
+                  <span class='match-board'>%s<b>%d</b><b>%d</b>%s</span>
+                </a>
+                """.formatted(id, side(List.of(left)), leftScore, rightScore, side(List.of(right)));
+    }
+
     private static String side(List<String> names) {
         return "<span class='match-side'><span>" + String.join("</span><span>", names) + "</span></span>";
     }

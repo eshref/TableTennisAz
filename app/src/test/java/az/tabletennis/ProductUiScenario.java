@@ -21,8 +21,8 @@ public abstract class ProductUiScenario extends RankingsUiScenario {
     private final Deque<ActivityController<? extends Activity>> navigation = new ArrayDeque<>();
 
     @Before public void prepareProductWebsite() throws Exception {
-        website.put("/players?level=amateur", html("amateur.html").getBody().readUtf8());
-        website.put("/players?level=pro", html("pro.html").getBody().readUtf8());
+        website.put("/players?level=amateur&scope=all", html("amateur.html").getBody().readUtf8());
+        website.put("/players?level=pro&scope=all", html("pro.html").getBody().readUtf8());
         Dispatcher fixtures = new Dispatcher() {
             @Override public MockResponse dispatch(RecordedRequest request) {
                 java.util.function.Supplier<MockResponse> response = responses.get(request.getPath());

@@ -16,6 +16,9 @@
   order. Search works offline with a saved ranking.
 - Browse **Duellər** and completed singles and doubles tournament results
   from the redesigned TableTennis.az website and open match scores and participants.
+- Browse and search the full **Həvəskar** ranking from the redesigned website.
+  Open profiles for rating history and recent and older match results, including
+  individual matches from team fixtures. Saved rankings and profiles remain available offline.
 
 ## 0.16.0 - 2026-12-06
 

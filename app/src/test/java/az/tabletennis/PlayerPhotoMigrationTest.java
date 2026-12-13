@@ -50,7 +50,7 @@ public class PlayerPhotoMigrationTest extends PlayerPhotoScenario {
 
         // arrange
         FixtureApplication.online = true;
-        website.put("/players?level=amateur", ranking("/portraits/ilqar.png", "/assets/img/person.png"));
+        website.put("/players?level=amateur&scope=all", ranking("/portraits/ilqar.png", "/assets/img/person.png"));
         responses.put("/portraits/ilqar.png", () -> portrait(Color.RED));
 
         // act
@@ -60,6 +60,6 @@ public class PlayerPhotoMigrationTest extends PlayerPhotoScenario {
         // assert
         awaitText("Məlumat yeniləndi.");
         awaitPortrait("İlqar Həsənov", Color.RED);
-        assertThat(requestedPaths()).containsExactlyInAnyOrder("/players?level=amateur", "/portraits/ilqar.png");
+        assertThat(requestedPaths()).containsExactlyInAnyOrder("/players?level=amateur&scope=all", "/portraits/ilqar.png");
     }
 }

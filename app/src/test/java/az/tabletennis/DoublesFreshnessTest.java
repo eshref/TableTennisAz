@@ -76,7 +76,7 @@ public class DoublesFreshnessTest extends DoublesUiScenario {
         if (expectedRequests.isEmpty()) assertThat(server.takeRequest(1, TimeUnit.SECONDS)).isNull();
         awaitText(expectedRow);
         assertThat(visibleText()).contains(expectedUpdate);
-        assertThat(requestedPaths()).filteredOn(path -> !path.equals("/players?level=amateur"))
+        assertThat(requestedPaths()).filteredOn(path -> !path.equals("/players?level=amateur&scope=all"))
                 .containsExactlyElementsOf(expectedRequests);
     }
 }

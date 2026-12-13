@@ -21,12 +21,7 @@ public class RankingsWorkflowTest extends RankingsUiScenario {
 
     @Test public void amateurRankingsSearchAndOfflineRelaunch() throws Exception {
         // arrange
-        String amateurs = html("amateur.html").getBody().readUtf8().replace("</div></body></html>",
-                "<a href='/players/15'><div class='rank-name'>Nigar Əliyeva</div>"
-                        + "<div class='rank-points'>900 Xal</div></a>"
-                        + "<a href='/players/16'><div class='rank-name'>Əşrəf Səfərov</div>"
-                        + "<div class='rank-points'>550 Xal</div></a></div></body></html>");
-        server.enqueue(new okhttp3.mockwebserver.MockResponse().setBody(amateurs));
+        server.enqueue(new okhttp3.mockwebserver.MockResponse().setBody(AmateurProfileFixtures.AMATEURS));
         server.enqueue(html("pro.html"));
 
         // act
@@ -35,12 +30,12 @@ public class RankingsWorkflowTest extends RankingsUiScenario {
         // assert
         awaitText("1. Nigar Əliyeva — 900 xal");
         assertThat(visibleText()).containsSubsequence(
-                "1. Nigar Əliyeva — 900 xal", "2. İlqar Həsənov — 800 xal",
-                "2. Əli Məmmədov — 800 xal", "4. Işıl Əliyeva — 600 xal", ESREF_ROW);
+                "1. Nigar Əliyeva — 900 xal", "2. İlqar Həsənov — 800.75 xal",
+                "2. Əli Məmmədov — 800.75 xal", "4. Işıl Əliyeva — 800.5 xal", ESREF_ROW);
         assertThat(visibleText()).contains("Həvəskar oyunçular. Yerlər xal üzrə tətbiqdə hesablanır; eyni xallar eyni yeri bölüşür.")
                 .doesNotContain("Yan panel", "1. Şəms Quliyeva — 950 xal");
         assertThat(visibleText().stream().filter(t -> t.contains("İlqar Həsənov"))).hasSize(1);
-        assertThat(server.takeRequest(1, TimeUnit.SECONDS).getPath()).isEqualTo("/players?level=amateur");
+        assertThat(server.takeRequest(1, TimeUnit.SECONDS).getPath()).isEqualTo("/players?level=amateur&scope=all");
         assertThat(server.getRequestCount()).isEqualTo(1);
         String updated = ((TextView) screen.get().findViewById(R.id.updated)).getText().toString();
         assertThat(updated).startsWith("Son uğurlu yenilənmə: ");
@@ -50,15 +45,15 @@ public class RankingsWorkflowTest extends RankingsUiScenario {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
 
         // assert
-        assertThat(visibleText()).contains("2. İlqar Həsənov — 800 xal")
-                .doesNotContain("1. Nigar Əliyeva — 900 xal", "2. Əli Məmmədov — 800 xal");
+        assertThat(visibleText()).contains("2. İlqar Həsənov — 800.75 xal")
+                .doesNotContain("1. Nigar Əliyeva — 900 xal", "2. Əli Məmmədov — 800.75 xal");
 
         // act
         ((EditText) screen.get().findViewById(R.id.search)).setText("ışıl");
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
 
         // assert
-        assertThat(visibleText()).contains("4. Işıl Əliyeva — 600 xal");
+        assertThat(visibleText()).contains("4. Işıl Əliyeva — 800.5 xal");
 
         for (String query : List.of("esr", "sefer", "sefer esh")) {
             // act
@@ -67,7 +62,7 @@ public class RankingsWorkflowTest extends RankingsUiScenario {
 
             // assert
             assertThat(visibleText()).as("ranking rows for %s", query)
-                    .filteredOn(text -> text.matches("\\d+\\. .+ — \\d+ xal"))
+                    .filteredOn(text -> text.matches("\\d+\\. .+ — [0-9.]+ xal"))
                     .containsExactly(ESREF_ROW);
         }
 
@@ -77,7 +72,7 @@ public class RankingsWorkflowTest extends RankingsUiScenario {
 
         // assert
         assertThat(visibleText()).contains("Axtarışa uyğun oyunçu tapılmadı.")
-                .noneMatch(text -> text.matches("\\d+\\. .+ — \\d+ xal"));
+                .noneMatch(text -> text.matches("\\d+\\. .+ — [0-9.]+ xal"));
 
         // act
         screen.pause().stop().destroy();
@@ -90,7 +85,7 @@ public class RankingsWorkflowTest extends RankingsUiScenario {
         // assert
         awaitText("İnternet bağlantısı yoxdur. Saxlanmış məlumat göstərilir.");
         assertThat(visibleText()).contains("1. Nigar Əliyeva — 900 xal",
-                "2. İlqar Həsənov — 800 xal", "2. Əli Məmmədov — 800 xal", "4. Işıl Əliyeva — 600 xal", ESREF_ROW)
+                "2. İlqar Həsənov — 800.75 xal", "2. Əli Məmmədov — 800.75 xal", "4. Işıl Əliyeva — 800.5 xal", ESREF_ROW)
                 .doesNotContain("1. Şəms Quliyeva — 950 xal");
         assertThat(((TextView) screen.get().findViewById(R.id.updated)).getText().toString()).isEqualTo(updated);
 
@@ -99,7 +94,7 @@ public class RankingsWorkflowTest extends RankingsUiScenario {
         shadowOf(Looper.getMainLooper()).idle();
 
         // assert
-        assertThat(visibleText()).filteredOn(text -> text.matches("\\d+\\. .+ — \\d+ xal"))
+        assertThat(visibleText()).filteredOn(text -> text.matches("\\d+\\. .+ — [0-9.]+ xal"))
                 .containsExactly(ESREF_ROW);
     }
 

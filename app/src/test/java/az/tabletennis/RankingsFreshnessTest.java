@@ -35,7 +35,7 @@ public class RankingsFreshnessTest extends RankingsUiScenario {
         return Arrays.asList(new Object[][] {
                 {"below 48 hours", threshold.minusMillis(1), null, "1. İlqar Həsənov — 800 xal", savedUpdate},
                 {"exactly 48 hours", threshold, null, "1. İlqar Həsənov — 800 xal", savedUpdate},
-                {"above 48 hours", threshold.plusMillis(1), "/players?level=amateur", "1. Yeni ad — 800 xal",
+                {"above 48 hours", threshold.plusMillis(1), "/players?level=amateur&scope=all", "2. Yeni ad — 800.75 xal",
                         "Son uğurlu yenilənmə: 17 noy 2026 12:00"}
         });
     }
@@ -56,7 +56,7 @@ public class RankingsFreshnessTest extends RankingsUiScenario {
         // arrange
         screen.pause().stop().destroy();
         FixtureApplication.time = java.time.Clock.offset(FixtureApplication.time, age);
-        String changed = html("amateur.html").getBody().readUtf8().replace("İlqar Həsənov", "Yeni ad");
+        String changed = AmateurProfileFixtures.AMATEURS.replace("İlqar Həsənov", "Yeni ad");
         server.enqueue(new okhttp3.mockwebserver.MockResponse().setBody(changed).setBodyDelay(1, TimeUnit.SECONDS));
 
         // act

@@ -35,7 +35,7 @@ public class ChartActivity extends SavedScreen<RatingHistory> {
     }
 
     @Override protected CompletableFuture<SavedData<RatingHistory>> request(RatingHistory previous, boolean more) {
-        return fetch(() -> new WebsiteSource(application.websiteUrl()).ratingHistory(playerId), more);
+        return fetch(() -> new WebsiteSource(application.websiteClient()).ratingHistory(playerId), more);
     }
 
     @Override protected void render(RatingHistory history) {

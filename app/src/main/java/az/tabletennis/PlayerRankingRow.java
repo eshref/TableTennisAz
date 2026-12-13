@@ -57,7 +57,7 @@ final class PlayerRankingRow extends LinearLayout {
 
     void bind(RankingSnapshot.Player player, int position, String accessibleValues, RankingsApplication application) {
         name.setText(player.name);
-        points.setText(getContext().getString(R.string.points, player.points));
+        points.setText(getContext().getString(R.string.player_rating_points, player.points.toPlainString()));
         rank.setText(getContext().getString(R.string.rank_number, position));
         setContentDescription(accessibleValues);
         application.photos().bind(photo, player.id, player.photoUrl, application.isOnline());

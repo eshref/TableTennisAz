@@ -60,7 +60,7 @@ public class ProfilePhotosTest extends PlayerPhotoScenario {
         prepareProfile(12, "İlqar Həsənov");
         website.compute("/players/12", (path, body) -> body.replace("<div class='name-div'>",
                 "<div class='player-block-picture'><img src='" + profilePhoto + "'></div><div class='name-div'>"));
-        website.put("/players?level=amateur", ranking(rankingPhoto, "/assets/img/person.png"));
+        website.put("/players?level=amateur&scope=all", ranking(rankingPhoto, "/assets/img/person.png"));
         CountDownLatch release = new CountDownLatch(1);
         responses.put("/portraits/selected.png", () -> {
             try { release.await(10, TimeUnit.SECONDS); }
