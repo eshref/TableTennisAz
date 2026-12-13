@@ -166,7 +166,10 @@ and the playing screen or the last screen reached on failure.
 
 Choose `fixture_journey: none` and enable `live_site` under **Run workflow**.
 Open **live-smoke** to inspect the installed live website journeys on API 26.
-This check requires website access from Android. [Android Actions](https://github.com/eshref/TableTennisAz/actions/workflows/android.yml)
+The job summary shows the Amateur ranking refresh outcome from the installed
+app. Download the **live-smoke** artifact for the instrumentation and ranking
+logs, including after a test failure. The job fails if a live journey fails,
+including when the website denies the app's request. [Android Actions](https://github.com/eshref/TableTennisAz/actions/workflows/android.yml)
 
 After the daily Pages deployment succeeds, dispatch **Android** with
 **singles_index_live** to time Əşrəf Səfərov against Etibar Yunusov or

@@ -87,7 +87,15 @@ final class WebsiteClient {
                 .header("Accept", "text/html, application/json")
                 .header("Accept-Language", "az-AZ,az;q=0.9").build();
         try (Response response = client.newCall(request).execute()) {
-            if (!response.isSuccessful() || response.body() == null) throw new IOException("Website HTTP " + response.code());
+            if (!response.isSuccessful() || response.body() == null) {
+                String message = "Website HTTP " + response.code();
+                if ("challenge".equalsIgnoreCase(response.header("CF-Mitigated"))) {
+                    message += " (Cloudflare challenge)";
+                } else if ("cloudflare".equalsIgnoreCase(response.header("Server"))) {
+                    message += " via Cloudflare";
+                }
+                throw new IOException(message);
+            }
             return response.body().string();
         }
     }
