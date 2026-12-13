@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+evidence=live-smoke-evidence
+mkdir -p "$evidence"
+adb shell setprop log.tag.AmateurRanking DEBUG
+
+run_live_journeys() {
+    ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest || return
+    adb install -t app/build/outputs/apk/debug/app-debug.apk || return
+    adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || return
+    adb shell am instrument -w -r \
+        -e class az.tabletennis.LiveExperienceTest,az.tabletennis.LiveDoublesTest \
+        az.tabletennis.test/az.tabletennis.FixtureTestRunner
+}
+
+test_status=0
+run_live_journeys 2>&1 | tee "$evidence/instrumentation.log" || test_status=$?
+# Android can return zero from am instrument even when a test assertion fails.
+if (( test_status == 0 )) && ! grep -Fq 'OK (2 tests)' "$evidence/instrumentation.log"; then
+    test_status=1
+fi
+
+log_status=0
+adb logcat -d -v raw -s 'AmateurRanking:D' '*:S' > "$evidence/amateur-ranking.log" 2>&1 || log_status=$?
+
+{
+    printf '### Live Android website check (API 26)\n\n'
+    if (( test_status == 0 )); then
+        printf 'Both live journeys passed.\n\n'
+    else
+        printf 'The live test command failed.\n\n'
+    fi
+    if (( log_status != 0 )); then
+        printf 'Could not collect the emulator ranking log.\n\n'
+    elif grep -q '^Amateur ranking ' "$evidence/amateur-ranking.log"; then
+        printf 'Amateur ranking refreshes recorded by the installed app\n\n'
+        sed -n 's/^Amateur ranking /    Amateur ranking /p' "$evidence/amateur-ranking.log"
+        printf '\n'
+    else
+        printf 'The installed app recorded no Amateur ranking refresh outcome.\n\n'
+    fi
+    printf 'See the **live-smoke** artifact for the instrumentation and ranking logs.\n'
+} | tee "$evidence/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+if (( test_status != 0 )); then
+    exit "$test_status"
+fi
+test "$log_status" -eq 0
+grep -Fxq 'Amateur ranking refreshed' "$evidence/amateur-ranking.log"

@@ -2,6 +2,7 @@ package az.tabletennis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import android.util.Log;
 import android.widget.TextView;
 import java.util.Arrays;
 import java.util.Collection;
@@ -11,37 +12,47 @@ import org.junit.runner.RunWith;
 import org.robolectric.ParameterizedRobolectricTestRunner;
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLog;
 
 @RunWith(ParameterizedRobolectricTestRunner.class)
 @Config(sdk = 26, qualifiers = "w411dp-h891dp", application = RankingsUiScenario.FixtureApplication.class)
 public class RankingsFailureTest extends RankingsUiScenario {
-    private final int statusCode;
-    private final String responseBody;
+    private final MockResponse response;
+    private final String detail;
 
-    public RankingsFailureTest(String scenario, int statusCode, String responseBody) {
-        this.statusCode = statusCode;
-        this.responseBody = responseBody;
+    public RankingsFailureTest(String scenario, MockResponse response, String detail) {
+        this.response = response;
+        this.detail = detail;
     }
 
     @Parameters(name = "{0}") public static Collection<Object[]> unusableResponses() {
         return Arrays.asList(new Object[][] {
-                {"access denied", 403, "Forbidden"},
-                {"changed markup", 200, "<html><body>Sign in to continue</body></html>"},
-                {"partially malformed list", 200, AmateurProfileFixtures.AMATEURS.replace("<strong>550</strong>", "<strong>?</strong>")},
-                {"missing ranking row", 200, AmateurProfileFixtures.AMATEURS.replaceFirst("(?s)<a[^>]+data-place='2'>.*?</a>", "")},
-                {"active players only", 200, AmateurProfileFixtures.AMATEURS.replace("id='ranking-results'",
-                        "id='ranking-results' data-active-since='2026-09-13T12:00:00'")},
-                {"wrong category", 200, "<select id='category-filter'><option selected value='pro'>Peşəkarlar</option></select>"
-                        + AmateurProfileFixtures.PROFESSIONALS},
-                {"conflicting source identity", 200, "<div class='ranking-page-list'>"
+                {"access denied", new MockResponse().setResponseCode(403), "Website HTTP 403"},
+                {"access denied via Cloudflare", new MockResponse().setResponseCode(403).setHeader("Server", "cloudflare"),
+                        "Website HTTP 403 via Cloudflare"},
+                {"Cloudflare challenge", new MockResponse().setResponseCode(403).setHeader("Server", "cloudflare")
+                        .setHeader("CF-Mitigated", "challenge"), "Website HTTP 403 (Cloudflare challenge)"},
+                {"changed markup", new MockResponse().setBody("<html><body>Sign in to continue</body></html>"),
+                        "Missing source rankings"},
+                {"partially malformed list", new MockResponse().setBody(
+                        AmateurProfileFixtures.AMATEURS.replace("<strong>550</strong>", "<strong>?</strong>")), "Unusable source ranking row"},
+                {"missing ranking row", new MockResponse().setBody(
+                        AmateurProfileFixtures.AMATEURS.replaceFirst("(?s)<a[^>]+data-place='2'>.*?</a>", "")), "Incomplete source rankings"},
+                {"active players only", new MockResponse().setBody(AmateurProfileFixtures.AMATEURS.replace("id='ranking-results'",
+                        "id='ranking-results' data-active-since='2026-09-13T12:00:00'")), "Unexpected source ranking selection"},
+                {"wrong category", new MockResponse().setBody("<select id='category-filter'><option selected value='pro'>Peşəkarlar</option></select>"
+                        + AmateurProfileFixtures.PROFESSIONALS), "Unexpected source ranking selection"},
+                {"conflicting source identity", new MockResponse().setBody("<div class='ranking-page-list'>"
                         + "<a href='/players/12'><div class='rank-name'>İlqar Həsənov</div><div class='rank-points'>800 Xal</div></a>"
-                        + "<a href='/players/12'><div class='rank-name'>İlqar Həsənov</div><div class='rank-points'>801 Xal</div></a></div>"}
+                        + "<a href='/players/12'><div class='rank-name'>İlqar Həsənov</div><div class='rank-points'>801 Xal</div></a></div>"),
+                        "Conflicting source player identity"}
         });
     }
 
     @Test public void unavailableFirstVisitAndFailedRefreshNeverInventOrReplaceSavedRankings() throws Exception {
         // arrange
-        server.enqueue(new MockResponse().setResponseCode(statusCode).setBody(responseBody));
+        ShadowLog.setLoggable("AmateurRanking", Log.DEBUG);
+        server.enqueue(response);
 
         // act
         openScreen();
@@ -52,6 +63,8 @@ public class RankingsFailureTest extends RankingsUiScenario {
         assertThat(screen.get().findViewById(R.id.retry).isShown()).isTrue();
         assertThat(screen.get().findViewById(R.id.retry).isEnabled()).isTrue();
         assertThat(visibleText()).noneMatch(text -> text.matches("\\d+\\. .* — \\d+ xal"));
+        assertThat(ShadowLog.getLogsForTag("AmateurRanking")).extracting(item -> item.msg)
+                .containsExactly("Amateur ranking refresh failed: IOException: " + detail);
 
         // arrange
         server.enqueue(html("amateur.html"));
@@ -64,9 +77,11 @@ public class RankingsFailureTest extends RankingsUiScenario {
         assertThat(visibleText()).contains("Məlumat yeniləndi.");
         String successfulUpdate = ((TextView) screen.get().findViewById(R.id.updated)).getText().toString();
         assertThat(successfulUpdate).startsWith("Son uğurlu yenilənmə: ");
+        assertThat(ShadowLog.getLogsForTag("AmateurRanking")).extracting(item -> item.msg)
+                .contains("Amateur ranking refreshed");
 
         // arrange
-        server.enqueue(new MockResponse().setResponseCode(statusCode).setBody(responseBody));
+        server.enqueue(response);
 
         // act
         screen.get().findViewById(R.id.refresh).performClick();

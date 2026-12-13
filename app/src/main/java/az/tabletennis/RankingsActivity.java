@@ -3,6 +3,7 @@ package az.tabletennis;
 import android.app.Activity;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -24,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
 
 public class RankingsActivity extends Activity {
     private static final Locale AZERBAIJANI = Locale.forLanguageTag("az-AZ");
+    private static final String AMATEUR_RANKING_LOG = "AmateurRanking";
     private RankingsApplication application;
     private RankingsStore store;
     private RankingsSource source;
@@ -261,6 +263,9 @@ public class RankingsActivity extends Activity {
         try {
             RankingSnapshot retrieved = new RankingSnapshot(source.fetchAmateurs(), application.clock().millis());
             store.write(retrieved);
+            if (Log.isLoggable(AMATEUR_RANKING_LOG, Log.DEBUG)) {
+                Log.d(AMATEUR_RANKING_LOG, "Amateur ranking refreshed");
+            }
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 snapshot = retrieved;
@@ -270,6 +275,10 @@ public class RankingsActivity extends Activity {
                 render();
             });
         } catch (IOException failure) {
+            if (Log.isLoggable(AMATEUR_RANKING_LOG, Log.DEBUG)) {
+                Log.d(AMATEUR_RANKING_LOG, "Amateur ranking refresh failed: "
+                        + failure.getClass().getSimpleName() + ": " + failure.getMessage());
+            }
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 loading = false;
