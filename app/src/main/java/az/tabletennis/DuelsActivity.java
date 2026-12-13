@@ -15,7 +15,7 @@ public class DuelsActivity extends MatchFeedActivity {
     @Override protected MainScreenChrome.Destination mainDestination() { return MainScreenChrome.Destination.DUELS; }
 
     @Override protected CompletableFuture<SavedData<ResultsFeed>> request(ResultsFeed previous, boolean more) {
-        return fetch(() -> new WebsiteSource(application.websiteUrl())
+        return fetch(() -> new WebsiteSource(application.websiteClient())
                 .feed(previous, more, new EventCatalog(Collections.emptyList()), DUELS), more);
     }
 

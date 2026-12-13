@@ -14,6 +14,8 @@
   records and match lists are available offline.
 - Search the singles ranking with English-letter name fragments in any
   order. Search works offline with a saved ranking.
+- Browse **Duellər** and completed singles and doubles tournament results
+  from the redesigned TableTennis.az website and open match scores and participants.
 
 ## 0.16.0 - 2026-12-06
 

@@ -16,6 +16,8 @@ import org.jsoup.nodes.Element;
 final class WebsiteSource {
     static final ResultsFeed.Page FIRST_DUELS_PAGE = new ResultsFeed.Page("/matches/duellos", 0, "Duello", true);
     static final String LINKED_RESULT_ROWS = "a[href] > .match-box, a[href] > .team-matches-match";
+    private static final Pattern MATCH_PATH = Pattern.compile("/matches/(\\d+)/?");
+    private static final Pattern MATCH_COUNT = Pattern.compile("(\\d+)\\b.*");
     private static final Pattern GROUP_STAGE_LABEL = Pattern.compile("(?:(?:Group|Qrup) ([A-Z]+)|([A-Z]+) qrupu)");
     private final WebsiteClient client;
     private final HttpUrl website;
@@ -120,7 +122,13 @@ final class WebsiteSource {
 
     ResultPage resultPage(ResultsFeed.Page page) throws IOException {
         Document document = Jsoup.parse(client.get(page.path));
-        List<MatchSummary> matches = parseResults(document, page.eventId, page.eventName, page.duel);
+        var sections = document.select("#center .matches-box > *");
+        List<MatchSummary> matches = sections.is(".match-day")
+                ? redesignedResults(sections, page) : new ArrayList<>(legacyResultRows(document, page).values());
+        if (matches.isEmpty() && (page.duel || page.eventId != 0)
+                && document.selectFirst("#center .matches-box .no-info, #center .matches-box .team-match-box") == null) {
+            throw new IOException("Missing source result rows");
+        }
         return new ResultPage(matches, nextResultPage(document, page));
     }
 
@@ -130,8 +138,8 @@ final class WebsiteSource {
         int number = currentPage == null ? 1 : Integer.parseInt(currentPage);
         int nextNumber = Integer.MAX_VALUE;
         for (Element link : document.select(".pagination li:not(.disabled) a[href]")) {
-            HttpUrl target = website.resolve(link.attr("href"));
-            if (target == null || !target.encodedPath().equals(current.encodedPath())) continue;
+            HttpUrl target = current.resolve(link.attr("href"));
+            if (!client.allowed(target) || !target.encodedPath().equals(current.encodedPath())) continue;
             String value = target.queryParameter("page");
             if (value != null && value.matches("[0-9]{1,8}")) {
                 int candidate = Integer.parseInt(value);
@@ -363,19 +371,19 @@ final class WebsiteSource {
         Element box = document.selectFirst("#center .match-players-box");
         if (box == null) throw new IOException("Missing match details");
         List<Element> sides = box.select(".match-player-box");
-        List<Element> scores = box.select(".match-player-score");
+        List<Element> scores = box.select(".match-score > b");
+        if (scores.isEmpty()) scores = box.select(".match-player-score");
         Element date = box.selectFirst(".match-date");
         Element time = box.selectFirst(".match-hour");
         Element event = box.selectFirst(".match-tournament");
-        if (sides.size() != 2 || scores.size() != 2 || date == null || date.text().trim().isEmpty()
-                || !scores.get(0).text().matches("\\d+") || !scores.get(1).text().matches("\\d+")) {
+        if (sides.size() != 2 || date == null || date.text().isEmpty()) {
             throw new IOException("Unusable match details");
         }
         List<MatchDetails.PlayerLink> left = participants(sides.get(0));
         List<MatchDetails.PlayerLink> right = participants(sides.get(1));
         if (left.size() != right.size()) throw new IOException("Unbalanced match sides");
         return new MatchDetails(id, left, right, date.text(), time == null ? "" : time.text(),
-                scores.get(0).text() + "-" + scores.get(1).text(), event == null ? "" : event.text());
+                finalScore(scores), event == null ? "" : event.text());
     }
 
     private List<MatchDetails.PlayerLink> participants(Element side) throws IOException {
@@ -404,11 +412,35 @@ final class WebsiteSource {
         return players;
     }
 
-    private List<MatchSummary> parseResults(Document document, long eventId, String eventName, boolean duel) throws IOException {
-        return new ArrayList<>(resultRows(document, eventId, eventName, duel).values());
+    private List<MatchSummary> redesignedResults(List<Element> days, ResultsFeed.Page page) throws IOException {
+        List<MatchSummary> results = new ArrayList<>();
+        for (Element day : days) {
+            Element date = day.selectFirst("> .match-day-heading > time");
+            Element list = day.selectFirst("> .match-list");
+            if (!day.hasClass("match-day") || date == null || date.text().isEmpty()
+                    || list == null || list.childrenSize() == 0) {
+                throw new IOException("Unusable published result day");
+            }
+            Element count = day.selectFirst("> .match-day-heading > .match-count");
+            if (count != null) {
+                var published = MATCH_COUNT.matcher(count.text());
+                if (!published.matches() || !published.group(1).equals(Integer.toString(list.childrenSize()))) {
+                    throw new IOException("Incomplete published result day");
+                }
+            }
+            for (Element row : list.children()) {
+                if (!row.is("a.match-row[href]")) throw new IOException("Unusable published result row");
+                var sides = row.select("> .match-board > .match-side");
+                String score = finalScore(row.select("> .match-board > b"));
+                Element event = row.selectFirst("> .match-context > span");
+                Element stage = row.selectFirst("> .match-context > strong");
+                results.add(resultSummary(page, row.attr("href"), date.text(), sides, score, event, stage, false));
+            }
+        }
+        return results;
     }
 
-    Map<Element, MatchSummary> resultRows(Document document, long eventId, String eventName, boolean duel) throws IOException {
+    Map<Element, MatchSummary> legacyResultRows(Document document, ResultsFeed.Page page) throws IOException {
         List<Element> boxes = document.select("#center .matches-box");
         if (boxes.isEmpty()) throw new IOException("Missing source results");
         Map<Element, MatchSummary> results = new LinkedHashMap<>();
@@ -417,31 +449,18 @@ final class WebsiteSource {
             for (Element day : box.children()) {
                 Element date = day.selectFirst(".divs-header");
                 for (Element match : day.select(LINKED_RESULT_ROWS)) {
-                    var identity = Pattern.compile("/matches/(\\d+)/?").matcher(match.parent().attr("href"));
                     boolean teamChild = match.hasClass("team-matches-match");
                     List<Element> sides = match.select(teamChild ? ".col-5" : ".col-3");
                     Element score = match.selectFirst(".col-2 .center");
                     Element event = match.selectFirst(".col-4");
                     Element team = match.closest(".team-match-box");
                     if (event == null && team != null) event = team.selectFirst(".team-match-main > .col-4");
-                    if (!identity.matches() || date == null || date.text().trim().isEmpty() || sides.size() != 2
+                    if (date == null || date.text().isEmpty()
                             || score == null || !score.text().matches("\\d+\\s*-\\s*\\d+")) throw new IOException("Unusable result row");
-                    List<String> left = names(sides.get(0));
-                    List<String> right = names(sides.get(1));
-                    if (left.size() != right.size()) throw new IOException("Unbalanced result sides");
-                    String name = eventName.isEmpty() && event != null ? event.text() : eventName;
-                    Element stage = null;
-                    // Player and doubles histories publish the tournament name without its ID.
-                    if (!duel && (eventId != 0 || (!name.isEmpty() && !MatchSummary.isDuelEventName(name)))) {
-                        stage = match.selectFirst(".match-box-stage");
-                        if (stage == null && team != null) stage = team.selectFirst(".team-match-main > .match-box-stage");
-                    }
-                    String stageName = stage == null ? "" : stage.text();
-                    String groupLetter = eventId != 0 && !teamChild && left.size() == 2 ? groupLetter(stageName) : null;
-                    results.put(match, new MatchSummary(sourceId(identity.group(1)), left, right,
-                            date.text(), score.text().replaceAll("\\s", ""), eventId, name, duel, teamChild,
-                            groupLetter == null ? TournamentStage.fromSource(stageName) : TournamentStage.GROUP,
-                            groupLetter == null ? Collections.emptySet() : Collections.singleton(groupLetter)));
+                    Element stage = match.selectFirst(".match-box-stage");
+                    if (stage == null && team != null) stage = team.selectFirst(".team-match-main > .match-box-stage");
+                    results.put(match, resultSummary(page, match.parent().attr("href"), date.text(), sides,
+                            score.text().replaceAll("\\s", ""), event, stage, teamChild));
                 }
             }
             int count = box.select(".match-box, .team-matches-match").size();
@@ -449,6 +468,30 @@ final class WebsiteSource {
                     && box.selectFirst(".no-info, .team-match-box") == null)) throw new IOException("Incomplete source result list");
         }
         return results;
+    }
+
+    private MatchSummary resultSummary(ResultsFeed.Page page, String path, String date, List<Element> sides,
+                                       String score, Element event, Element stage, boolean teamChild) throws IOException {
+        var identity = MATCH_PATH.matcher(path);
+        if (!identity.matches() || sides.size() != 2) throw new IOException("Unusable result row");
+        List<String> left = names(sides.get(0));
+        List<String> right = names(sides.get(1));
+        if (left.size() != right.size()) throw new IOException("Unbalanced result sides");
+        String eventName = page.eventName.isEmpty() && event != null ? event.text() : page.eventName;
+        // Player and doubles histories publish the tournament name without its ID.
+        boolean tournament = !page.duel && (page.eventId != 0 || (!eventName.isEmpty() && !MatchSummary.isDuelEventName(eventName)));
+        String stageName = tournament && stage != null ? stage.text() : "";
+        String letter = page.eventId != 0 && !teamChild && left.size() == 2 ? groupLetter(stageName) : null;
+        return new MatchSummary(sourceId(identity.group(1)), left, right, date, score, page.eventId, eventName,
+                page.duel, teamChild, letter == null ? TournamentStage.fromSource(stageName) : TournamentStage.GROUP,
+                letter == null ? Collections.emptySet() : Collections.singleton(letter));
+    }
+
+    private String finalScore(List<Element> scores) throws IOException {
+        if (scores.size() != 2 || !scores.get(0).text().matches("\\d+") || !scores.get(1).text().matches("\\d+")) {
+            throw new IOException("Unusable final score");
+        }
+        return scores.get(0).text() + "-" + scores.get(1).text();
     }
 
     private String groupLetter(String stageName) {
