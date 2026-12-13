@@ -33,10 +33,9 @@ public class PublishedResultsWorkflowTest extends ProductUiScenario {
         String singles = "16 Nov. 2026 · İlqar Həsənov — Şəms Quliyeva · 3-1 · Duello · Tək · Duel";
         String doubles = "15 Nov. 2026 · İlqar Həsənov / Əli Məmmədov — Şəms Quliyeva / Işıl Əliyeva · 3-2 · Duello · Qoşalar · Duel";
         String older = "31 Oct. 2026 · Kamal Əliyev — Leyla Qasımova · 1-4 · Duello · Tək · Duel";
-        openScreen();
-        awaitText("1. İlqar Həsənov — 800 xal");
 
         // act
+        openScreen();
         activity().findViewById(R.id.open_menu).performClick();
         clickText("Duellər");
         followNavigation();
@@ -89,9 +88,11 @@ public class PublishedResultsWorkflowTest extends ProductUiScenario {
         assertScore("3", "2");
         assertThat(visibleText()).contains("İlqar Həsənov", "Əli Məmmədov", "Şəms Quliyeva");
 
+        // arrange
+        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(1));
+
         // act
         back();
-        FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(1));
         activity().findViewById(R.id.refresh).performClick();
 
         // assert
@@ -103,15 +104,24 @@ public class PublishedResultsWorkflowTest extends ProductUiScenario {
         // arrange
         FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofHours(1));
         website.put(duels, page(firstDay.replace("Şəms Quliyeva", "Yalnız ilk səhifədə"), next));
-        website.put(duels + "?page=2", page(day("2026-10-31", "31 Oct. 2026",
-                "<a class='match-row' href='/matches/490'><span class='match-board'></span></a>"), ""));
+        String malformedScore = day("2026-10-31", "31 Oct. 2026",
+                "<a class='match-row' href='/matches/490'><span class='match-board'></span></a>");
+        String missingMatch = secondDay.replace("1 matç", "2 matç");
+        String unrecognizedDay = secondDay.replace("class='match-day'", "class='unknown-layout'");
+        List<String> unusablePages = List.of(page("", ""), page(malformedScore, ""),
+                page(missingMatch, ""), page(olderDay + unrecognizedDay, ""));
 
-        // act
-        activity().findViewById(R.id.refresh).performClick();
+        for (String unusable : unusablePages) {
+            // arrange
+            website.put(duels + "?page=2", unusable);
 
-        // assert
-        awaitText("Yeniləmək mümkün olmadı. Saxlanmış məlumat göstərilir.");
-        assertThat(visibleText()).contains(singles, doubles, older, refreshed).doesNotContain("Yalnız ilk səhifədə");
+            // act
+            activity().findViewById(R.id.refresh).performClick();
+
+            // assert
+            awaitText("Yeniləmək mümkün olmadı. Saxlanmış məlumat göstərilir.");
+            assertThat(visibleText()).contains(singles, doubles, older, refreshed).doesNotContain("Yalnız ilk səhifədə");
+        }
 
         // arrange
         FixtureApplication.online = false;
@@ -155,14 +165,17 @@ public class PublishedResultsWorkflowTest extends ProductUiScenario {
         String groupACard = "14 Nov. 2026 · Kamal Əliyev / Nigar Həsənova — İlqar Həsənov / Əli Məmmədov · 1-3 · Qoşa Kuboku · Qoşalar · Turnir · Qrup oyunu";
         String groupBCard = "14 Nov. 2026 · Şəms Quliyeva / Işıl Əliyeva — Tural Vəliyev / Leyla Qasımova · 3-0 · Qoşa Kuboku · Qoşalar · Turnir · Qrup oyunu";
         String doublesCard = "15 Nov. 2026 · İlqar Həsənov / Əli Məmmədov — Şəms Quliyeva / Işıl Əliyeva · 3-2 · Qoşa Kuboku · Qoşalar · Turnir · Final";
-        openScreen();
-        awaitText("1. İlqar Həsənov — 800 xal");
 
         // act
+        openScreen();
         clickText("☰");
         clickText("Şəxsi turnirlər");
         followNavigation();
+
+        // assert
         awaitText("Payız Kuboku");
+
+        // act
         clickText("Payız Kuboku");
         followNavigation();
 
@@ -187,7 +200,11 @@ public class PublishedResultsWorkflowTest extends ProductUiScenario {
         clickText("☰");
         clickText("Qoşa turnirlər");
         followNavigation();
+
+        // assert
         awaitText("Qoşa Kuboku");
+
+        // act
         clickText("Qoşa Kuboku");
         followNavigation();
 

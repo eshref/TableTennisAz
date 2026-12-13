@@ -48,7 +48,7 @@ final class LeagueResultsSource {
 
     private ResultsFeed.Page appendPage(ResultsFeed.Page page, ArrayList<Entry> entries) throws IOException {
         var document = Jsoup.parse(client.get(page.path));
-        var matches = website.resultRows(document, page);
+        var matches = website.legacyResultRows(document, page);
         for (Element day : document.select("#center .matches-box > *")) {
             for (Element row : day.select(".team-match-box, " + WebsiteSource.LINKED_RESULT_ROWS)) {
                 if (row.hasClass("team-match-box")) {

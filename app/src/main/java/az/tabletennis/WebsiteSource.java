@@ -17,6 +17,7 @@ final class WebsiteSource {
     static final ResultsFeed.Page FIRST_DUELS_PAGE = new ResultsFeed.Page("/matches/duellos", 0, "Duello", true);
     static final String LINKED_RESULT_ROWS = "a[href] > .match-box, a[href] > .team-matches-match";
     private static final Pattern MATCH_PATH = Pattern.compile("/matches/(\\d+)/?");
+    private static final Pattern MATCH_COUNT = Pattern.compile("(\\d+)\\b.*");
     private static final Pattern GROUP_STAGE_LABEL = Pattern.compile("(?:(?:Group|Qrup) ([A-Z]+)|([A-Z]+) qrupu)");
     private final WebsiteClient client;
     private final HttpUrl website;
@@ -121,9 +122,9 @@ final class WebsiteSource {
 
     ResultPage resultPage(ResultsFeed.Page page) throws IOException {
         Document document = Jsoup.parse(client.get(page.path));
-        var days = document.select("#center .matches-box > .match-day");
-        List<MatchSummary> matches = days.isEmpty()
-                ? new ArrayList<>(resultRows(document, page).values()) : publishedResults(days, page);
+        var sections = document.select("#center .matches-box > *");
+        List<MatchSummary> matches = sections.is(".match-day")
+                ? redesignedResults(sections, page) : new ArrayList<>(legacyResultRows(document, page).values());
         if (matches.isEmpty() && (page.duel || page.eventId != 0)
                 && document.selectFirst("#center .matches-box .no-info, #center .matches-box .team-match-box") == null) {
             throw new IOException("Missing source result rows");
@@ -411,13 +412,21 @@ final class WebsiteSource {
         return players;
     }
 
-    private List<MatchSummary> publishedResults(List<Element> days, ResultsFeed.Page page) throws IOException {
+    private List<MatchSummary> redesignedResults(List<Element> days, ResultsFeed.Page page) throws IOException {
         List<MatchSummary> results = new ArrayList<>();
         for (Element day : days) {
             Element date = day.selectFirst("> .match-day-heading > time");
             Element list = day.selectFirst("> .match-list");
-            if (date == null || date.text().isEmpty() || list == null || list.childrenSize() == 0) {
+            if (!day.hasClass("match-day") || date == null || date.text().isEmpty()
+                    || list == null || list.childrenSize() == 0) {
                 throw new IOException("Unusable published result day");
+            }
+            Element count = day.selectFirst("> .match-day-heading > .match-count");
+            if (count != null) {
+                var published = MATCH_COUNT.matcher(count.text());
+                if (!published.matches() || !published.group(1).equals(Integer.toString(list.childrenSize()))) {
+                    throw new IOException("Incomplete published result day");
+                }
             }
             for (Element row : list.children()) {
                 if (!row.is("a.match-row[href]")) throw new IOException("Unusable published result row");
@@ -431,7 +440,7 @@ final class WebsiteSource {
         return results;
     }
 
-    Map<Element, MatchSummary> resultRows(Document document, ResultsFeed.Page page) throws IOException {
+    Map<Element, MatchSummary> legacyResultRows(Document document, ResultsFeed.Page page) throws IOException {
         List<Element> boxes = document.select("#center .matches-box");
         if (boxes.isEmpty()) throw new IOException("Missing source results");
         Map<Element, MatchSummary> results = new LinkedHashMap<>();
