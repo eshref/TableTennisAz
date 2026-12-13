@@ -19,6 +19,9 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static az.tabletennis.PublishedResultsFixtures.day;
+import static az.tabletennis.PublishedResultsFixtures.page;
+import static az.tabletennis.PublishedResultsFixtures.row;
 import static java.util.Arrays.asList;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anything;
@@ -122,11 +125,15 @@ public class ResultsDeviceTest {
         String singlesFinalPage = singlesPath + "?page=2";
         String doublesFinalPage = doublesPath + "?page=2";
         Map<String, String> pages = Map.of(
-                singlesPath, publishedResult(1803, "Sınaq G", "Sınaq H", "3-1", singles, "1/2") + nextPage(singlesFinalPage),
-                singlesFinalPage, publishedResult(1801, "Sınaq A", "Sınaq B", "3-0", singles, "Final"),
-                doublesPath, publishedResult(1804, "Sınaq C</div><div>Sınaq H", "Sınaq E</div><div>Sınaq G", "3-1", doubles, "1/2")
-                        + nextPage(doublesFinalPage),
-                doublesFinalPage, publishedResult(1802, "Sınaq C</div><div>Sınaq D", "Sınaq E</div><div>Sınaq F", "3-2", doubles, "Final"));
+                singlesPath, page(day("2026-11-16", "16 Nov. 2026",
+                        row(1803, singles, "1/2", List.of("Sınaq G"), 3, 1, List.of("Sınaq H"))), nextPage(singlesFinalPage)),
+                singlesFinalPage, page(day("2026-11-16", "16 Nov. 2026",
+                        row(1801, singles, "Final", List.of("Sınaq A"), 3, 0, List.of("Sınaq B"))), ""),
+                doublesPath, page(day("2026-11-16", "16 Nov. 2026",
+                        row(1804, doubles, "1/2", List.of("Sınaq C", "Sınaq H"), 3, 1, List.of("Sınaq E", "Sınaq G"))),
+                        nextPage(doublesFinalPage)),
+                doublesFinalPage, page(day("2026-11-16", "16 Nov. 2026",
+                        row(1802, doubles, "Final", List.of("Sınaq C", "Sınaq D"), 3, 2, List.of("Sınaq E", "Sınaq F"))), ""));
         List<String> resultRequests = new CopyOnWriteArrayList<>();
         new SavedDataStore<>(application, TournamentCatalogue.STORE_KEY, TournamentCatalogue.class)
                 .write(new SavedData<>(TournamentCatalogue.parse("{\"version\":1,\"tournaments\":[]}"), singlesId));
@@ -374,11 +381,6 @@ public class ResultsDeviceTest {
         var update = updates.poll(15, TimeUnit.SECONDS);
         if (update == null) throw new IllegalStateException("No Firebase topic " + operation + " to complete");
         return update;
-    }
-
-    private String publishedResult(int match, String left, String right, String score, String tournament, String stage) {
-        return "<div id='center'><div class='matches-box'>"
-                + publishedRow(match, "16 Nov. 2026", left, right, score, tournament, stage) + "</div></div>";
     }
 
     private String publishedRow(int match, String date, String left, String right, String score, String tournament,
@@ -941,63 +943,69 @@ public class ResultsDeviceTest {
 
     @Test public void menuOpensDuelsAndBackReturnsThroughItsMatchToRankings() throws Exception {
         // arrange
-        givenSavedDuels();
+        var application = (FixtureTestRunner.FixtureApplication) InstrumentationRegistry.getInstrumentation()
+                .getTargetContext().getApplicationContext();
+        long matchId = application.clock().millis();
+        String matchPath = "/matches/" + matchId;
+        new RankingsStore(application).write(new RankingSnapshot(
+                List.of(new RankingSnapshot.Player(12, "İlqar Həsənov", 800)), matchId));
+        application.deleteFile("saved-results-duels-0");
+        Map<String, String> pages = Map.of(
+                "/matches/duellos", page(day("2026-11-16", "16 Nov. 2026", PublishedResultsFixtures.SINGLES_DUEL)
+                        + day("2026-11-15", "15 Nov. 2026",
+                        PublishedResultsFixtures.DOUBLES_DUEL.replace("/matches/501", matchPath)), ""),
+                matchPath, PublishedResultsFixtures.DOUBLES_DETAIL);
 
-        try (ActivityScenario<RankingsActivity> scenario = ActivityScenario.launch(RankingsActivity.class)) {
-            // act
-            onView(withId(R.id.open_menu)).perform(click());
-            onView(withId(R.id.destination_duels)).perform(scrollTo(), click());
+        try (MockWebServer website = new MockWebServer()) {
+            givenResultsWebsite(website, application, pages, new CopyOnWriteArrayList<>());
+            try (ActivityScenario<RankingsActivity> scenario = ActivityScenario.launch(RankingsActivity.class)) {
+                // act
+                onView(withId(R.id.open_menu)).perform(click());
+                onView(withId(R.id.destination_duels)).perform(scrollTo(), click());
 
-            // assert
-            onView(withText(R.string.duel_results)).check(matches(isDisplayed()));
-            onView(withText("Tək · Duel")).check(matches(isDisplayed()));
-            capture("duels");
+                // assert
+                onView(withText(R.string.duel_results)).check(matches(isDisplayed()));
+                awaitDisplayed(withText("Tək · Duel"));
+                capture("duels");
 
-            // act
-            onView(withId(R.id.open_menu)).perform(click());
+                // act
+                onView(withId(R.id.open_menu)).perform(click());
 
-            // assert
-            onView(withId(R.id.destination_duels)).check(matches(isChecked()));
+                // assert
+                onView(withId(R.id.destination_duels)).check(matches(isChecked()));
 
-            // act
-            pressBack();
-            onView(withText("İlqar Həsənov\nƏli Məmmədov")).perform(scrollTo(), click());
-            onView(withText("Işıl Əliyeva")).perform(scrollTo());
+                // act
+                pressBack();
+                onView(withText("İlqar Həsənov\nƏli Məmmədov")).perform(scrollTo(), click());
 
-            // assert
-            onView(withId(R.id.match_score_left)).check(matches(withText("3")));
-            onView(withId(R.id.match_score_right)).check(matches(withText("2")));
-            onView(withText("Işıl Əliyeva")).check(matches(isDisplayed()));
-            capture("duel-match");
+                // assert
+                awaitDisplayed(withText(R.string.refresh_success));
 
-            // act
-            pressBack();
+                // act
+                onView(withText("Işıl Əliyeva")).perform(scrollTo());
 
-            // assert
-            onView(withContentDescription(DOUBLES_DUEL)).check(matches(hasDescendant(withText("Qoşalar · Duel"))));
+                // assert
+                onView(withId(R.id.match_score_left)).check(matches(withText("3")));
+                onView(withId(R.id.match_score_right)).check(matches(withText("2")));
+                onView(withText("Işıl Əliyeva")).check(matches(isDisplayed()));
+                capture("duel-match");
 
-            // act
-            pressBack();
+                // act
+                pressBack();
 
-            // assert
-            onView(withId(R.id.open_menu)).check(matches(isDisplayed()));
-            onView(withId(R.id.players_mode)).check(matches(isChecked()));
+                // assert
+                onView(withContentDescription(DOUBLES_DUEL)).check(matches(hasDescendant(withText("Qoşalar · Duel"))));
+
+                // act
+                pressBack();
+
+                // assert
+                onView(withId(R.id.open_menu)).check(matches(isDisplayed()));
+                onView(withId(R.id.players_mode)).check(matches(isChecked()));
+            }
+        } finally {
+            application.fixtureClient = null;
         }
-    }
-
-    private void givenSavedDuels() throws Exception {
-        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        long now = System.currentTimeMillis();
-        MatchSummary singles = new MatchSummary(502, asList("İlqar Həsənov"), asList("Şəms Quliyeva"),
-                "16 Nov. 2026", "3-1", 0, "Duello", true);
-        MatchSummary doubles = new MatchSummary(501, asList("İlqar Həsənov", "Əli Məmmədov"), asList("Şəms Quliyeva", "Işıl Əliyeva"),
-                "15 Nov. 2026", "3-2", 0, "Duello", true);
-        givenSavedDuelFeed(singles, doubles);
-        MatchDetails details = new MatchDetails(501,
-                asList(new MatchDetails.PlayerLink(12, "İlqar Həsənov"), new MatchDetails.PlayerLink(13, "Əli Məmmədov")),
-                asList(new MatchDetails.PlayerLink(11, "Şəms Quliyeva"), new MatchDetails.PlayerLink(14, "Işıl Əliyeva")),
-                "15 Nov. 2026", "18:00", "3-2", "Duello");
-        new SavedDataStore<>(context, "match-501", MatchDetails.class).write(new SavedData<>(details, now));
     }
 
     private void givenSavedDuelFeed(MatchSummary... matches) throws Exception {

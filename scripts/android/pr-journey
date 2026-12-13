@@ -53,7 +53,9 @@ while IFS= read -r -d '' path; do
         app/src/main/res/values/league_strings.xml|app/src/androidTest/java/az/tabletennis/LeagueDeviceTest.java|\
         app/src/sharedTest/java/az/tabletennis/LeagueFixtures.java)
             screens=(leagues) ;;
-        app/src/main/java/az/tabletennis/WebsiteClient.java|app/src/main/java/az/tabletennis/WebsiteSource.java|\
+        app/src/main/java/az/tabletennis/WebsiteSource.java)
+            screens=(match results native-acceptance head-to-head leagues singles-season) ;;
+        app/src/main/java/az/tabletennis/WebsiteClient.java|\
         app/src/main/java/az/tabletennis/MainScreenChrome.java|app/src/androidTest/java/az/tabletennis/FixtureTestRunner.java)
             screens=(native-acceptance head-to-head leagues singles-season) ;;
         app/src/main/java/az/tabletennis/SavedScreen.java|app/src/main/java/az/tabletennis/SavedDataStore.java|\
