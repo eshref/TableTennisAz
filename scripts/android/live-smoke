@@ -4,7 +4,6 @@ set -euo pipefail
 evidence=live-smoke-evidence
 mkdir -p "$evidence"
 adb shell setprop log.tag.AmateurRanking DEBUG
-adb logcat -c
 
 test_status=0
 ./gradlew :app:connectedDebugAndroidTest \
@@ -31,7 +30,7 @@ adb logcat -d -v raw -s 'AmateurRanking:D' '*:S' > "$evidence/amateur-ranking.lo
         printf 'The installed app recorded no Amateur ranking refresh outcome.\n\n'
     fi
     printf 'See the **live-smoke** artifact for the instrumentation and ranking logs.\n'
-} >> "$GITHUB_STEP_SUMMARY"
+} | tee "$evidence/summary.md" >> "$GITHUB_STEP_SUMMARY"
 
 if (( test_status != 0 )); then
     exit "$test_status"
