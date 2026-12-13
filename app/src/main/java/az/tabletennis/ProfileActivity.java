@@ -62,7 +62,7 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
             application.tournamentCatalogues().refreshOnForeground();
         }
         return fetchFromLatest(latest -> {
-            WebsiteSource.ProfileLoad load = new WebsiteSource(application.websiteUrl()).profile(playerId, latest, more);
+            WebsiteSource.ProfileLoad load = new WebsiteSource(application.websiteClient()).profile(playerId, latest, more);
             for (MatchDetails details : load.verifiedMatches) {
                 new SavedDataStore<>(this, "match-" + details.id, MatchDetails.class)
                         .write(new SavedData<>(details, application.clock().millis()));
@@ -96,8 +96,9 @@ public class ProfileActivity extends SavedScreen<PlayerProfile> {
         LinearLayout stats = new LinearLayout(this);
         stats.setPadding(dp(16), dp(12), dp(4), dp(12));
         stats.setBackground(Presentation.shape(this, R.color.soft));
-        TextView points = label(profile.points == null ? getString(R.string.points_unavailable)
-                : getString(R.string.points, profile.points), profile.points == null ? 16 : 28);
+        var rating = profile.rating();
+        TextView points = label(rating == null ? getString(R.string.points_unavailable)
+                : getString(R.string.player_rating_points, rating.toPlainString()), rating == null ? 16 : 28);
         points.setId(R.id.profile_points);
         stats.addView(stat(points, getString(R.string.current_points)), new LinearLayout.LayoutParams(0, -2, 1));
         TextView position = label(profile.amateurPosition == null ? "—"

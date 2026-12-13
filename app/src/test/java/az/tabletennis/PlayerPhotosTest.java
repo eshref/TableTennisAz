@@ -23,7 +23,7 @@ public class PlayerPhotosTest extends PlayerPhotoScenario {
     @Test public void aSlowOldPhotoUrlCannotReplaceTheNewPortraitOnAnOfflineRelaunch() throws Exception {
         // arrange
         CountDownLatch release = new CountDownLatch(1);
-        website.put("/players?level=amateur", ranking("/portraits/old.png", "/assets/img/person.png"));
+        website.put("/players?level=amateur&scope=all", ranking("/portraits/old.png", "/assets/img/person.png"));
         responses.put("/portraits/old.png", () -> {
             try { release.await(15, TimeUnit.SECONDS); }
             catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
@@ -39,7 +39,7 @@ public class PlayerPhotosTest extends PlayerPhotoScenario {
             assertThat(requestTo("/portraits/old.png")).isEqualTo("/portraits/old.png");
 
             // arrange
-            website.put("/players?level=amateur", ranking("/portraits/new.png", "/assets/img/person.png"));
+            website.put("/players?level=amateur&scope=all", ranking("/portraits/new.png", "/assets/img/person.png"));
             responses.put("/portraits/new.png", () -> portrait(Color.BLUE));
 
             // act
@@ -75,7 +75,7 @@ public class PlayerPhotosTest extends PlayerPhotoScenario {
 
     @Test public void aDelayedImageCannotOverwriteAnotherPlayerInTheRecycledSearchRow() throws Exception {
         // arrange
-        website.put("/players?level=amateur", ranking("/portraits/slow.png", "/portraits/ali.png"));
+        website.put("/players?level=amateur&scope=all", ranking("/portraits/slow.png", "/portraits/ali.png"));
         responses.put("/portraits/slow.png", () -> portrait(Color.RED).setBodyDelay(1, TimeUnit.SECONDS));
         responses.put("/portraits/ali.png", () -> portrait(Color.BLUE));
 
@@ -110,7 +110,7 @@ public class PlayerPhotosTest extends PlayerPhotoScenario {
 
     @Test public void rankingShowsSeparateNamesPointsRanksAndSourcePortraitsWithoutProfileRequests() throws Exception {
         // arrange
-        website.put("/players?level=amateur", ranking("/portraits/ilqar.png", "/portraits/ali.png"));
+        website.put("/players?level=amateur&scope=all", ranking("/portraits/ilqar.png", "/portraits/ali.png"));
         responses.put("/portraits/ilqar.png", () -> portrait(Color.RED));
         responses.put("/portraits/ali.png", () -> portrait(Color.BLUE));
 
@@ -133,13 +133,13 @@ public class PlayerPhotosTest extends PlayerPhotoScenario {
         // assert
         assertThat(Color.alpha(rendered.getPixel(0, 0))).isZero();
         assertThat(rendered.getPixel(rendered.getWidth() / 2, rendered.getHeight() / 2)).isEqualTo(Color.RED);
-        assertThat(requestedPaths()).containsExactlyInAnyOrder("/players?level=amateur", "/portraits/ilqar.png", "/portraits/ali.png");
+        assertThat(requestedPaths()).containsExactlyInAnyOrder("/players?level=amateur&scope=all", "/portraits/ilqar.png", "/portraits/ali.png");
     }
 
     @Test public void delayedPortraitStaysWithItsPlayerThroughRecyclingModeChangesRecreationAndNavigation() throws Exception {
         // arrange
         CountDownLatch release = new CountDownLatch(1);
-        website.put("/players?level=amateur", ranking("/portraits/slow.png", "/portraits/ali.png"));
+        website.put("/players?level=amateur&scope=all", ranking("/portraits/slow.png", "/portraits/ali.png"));
         responses.put("/portraits/slow.png", () -> {
             try {
                 if (!release.await(8, TimeUnit.SECONDS)) return new MockResponse().setResponseCode(504);
@@ -198,7 +198,7 @@ public class PlayerPhotosTest extends PlayerPhotoScenario {
 
     @Test public void failedReplacementKeepsTheDownloadedPortraitAndOfflineRelaunchReadsItFromDisk() throws Exception {
         // arrange
-        website.put("/players?level=amateur", ranking("/portraits/old.png", "/assets/img/person.png"));
+        website.put("/players?level=amateur&scope=all", ranking("/portraits/old.png", "/assets/img/person.png"));
         responses.put("/portraits/old.png", () -> portrait(Color.RED));
 
         // act
@@ -210,7 +210,7 @@ public class PlayerPhotosTest extends PlayerPhotoScenario {
 
         // arrange
         FixtureApplication.time = java.time.Clock.offset(FixtureApplication.time, java.time.Duration.ofMinutes(1));
-        website.put("/players?level=amateur", ranking("/portraits/new.png", "/assets/img/person.png").replace("800 Xal", "850 Xal"));
+        website.put("/players?level=amateur&scope=all", ranking("/portraits/new.png", "/assets/img/person.png").replace("800 Xal", "850 Xal"));
         responses.put("/portraits/new.png", () -> new MockResponse().setResponseCode(503));
 
         // act

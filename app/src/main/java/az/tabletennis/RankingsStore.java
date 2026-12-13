@@ -5,6 +5,7 @@ import android.util.AtomicFile;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,12 +29,13 @@ final class RankingsStore {
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.getJSONObject(i);
                 Object photo = row.opt("photoUrl");
-                players.add(new RankingSnapshot.Player(row.getLong("id"), row.getString("name"), row.getInt("points"),
+                players.add(new RankingSnapshot.Player(row.getLong("id"), row.getString("name"),
+                        new BigDecimal(row.getString("points")),
                         photo instanceof String ? (String) photo : null));
             }
             if (players.isEmpty() || saved.getLong("updatedAt") <= 0) return null;
             return new RankingSnapshot(players, saved.getLong("updatedAt"));
-        } catch (IOException | JSONException unusableSnapshot) {
+        } catch (IOException | JSONException | NumberFormatException unusableSnapshot) {
             return null;
         }
     }
@@ -43,7 +45,7 @@ final class RankingsStore {
         try {
             JSONArray rows = new JSONArray();
             for (RankingSnapshot.Player player : snapshot.players) {
-                rows.put(new JSONObject().put("id", player.id).put("name", player.name).put("points", player.points)
+                rows.put(new JSONObject().put("id", player.id).put("name", player.name).put("points", player.points.toPlainString())
                         .put("photoUrl", player.photoUrl));
             }
             byte[] bytes = new JSONObject().put("category", "amateur").put("updatedAt", snapshot.updatedAt).put("players", rows)

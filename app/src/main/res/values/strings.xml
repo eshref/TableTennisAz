@@ -47,6 +47,7 @@
     <string name="data_unavailable">Məlumat yüklənmədi. İnternet bağlantısını yoxlayın.</string>
     <string name="data_saved_failure">Yeniləmək mümkün olmadı. Saxlanmış məlumat göstərilir.</string>
     <string name="points">%1$d xal</string>
+    <string name="player_rating_points">%1$s xal</string>
     <string name="points_unavailable">Cari xal məlumatı mövcud deyil.</string>
     <string name="match_history">Matç tarixçəsi</string>
     <string name="history_coverage">Bu oyunçu üçün yüklənmiş fərdi matçlar. Daha köhnə nəticələr növbəti səhifələrdə ola bilər.</string>
@@ -113,10 +114,7 @@
     <string name="saved_offline">Yeniləmək mümkün olmadı. Saxlanmış reytinq göstərilir.</string>
     <string name="updated_at">Son uğurlu yenilənmə: %1$s</string>
     <string name="no_matches">Axtarışa uyğun oyunçu tapılmadı.</string>
-    <plurals name="player_row">
-        <item quantity="one">%1$d. %2$s — %3$d xal</item>
-        <item quantity="other">%1$d. %2$s — %3$d xal</item>
-    </plurals>
+    <string name="player_row">%1$d. %2$s — %3$s xal</string>
     <string name="open_menu">Əsas menyunu aç</string>
     <string name="new_tournaments_description">%1$s, yeni turnirlər var</string>
     <string name="close_menu">Menyunu bağla</string>

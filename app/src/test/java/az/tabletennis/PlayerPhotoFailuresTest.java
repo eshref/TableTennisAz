@@ -32,8 +32,8 @@ public class PlayerPhotoFailuresTest extends PlayerPhotoScenario {
     }
 
     @Parameters(name = "{0}") public static Collection<Object[]> unavailablePhotos() {
-        List<String> noPhoto = List.of("/players?level=amateur", "/portraits/ali.png");
-        List<String> attemptedPhoto = List.of("/players?level=amateur", "/portraits/ali.png", "/portraits/bad.png");
+        List<String> noPhoto = List.of("/players?level=amateur&scope=all", "/portraits/ali.png");
+        List<String> attemptedPhoto = List.of("/players?level=amateur&scope=all", "/portraits/ali.png", "/portraits/bad.png");
         return Arrays.asList(new Object[][] {
                 {"missing metadata", "", 200, "", "", noPhoto},
                 {"source placeholder", "<img src='/assets/img/person.png'>", 200, "", "", noPhoto},
@@ -48,7 +48,7 @@ public class PlayerPhotoFailuresTest extends PlayerPhotoScenario {
 
     @Test public void unavailablePortraitUsesLocalSilhouetteWhileTheOtherPhotoAndRankingRemainUsable() throws Exception {
         // arrange
-        website.put("/players?level=amateur", ranking("/unused.png", "/portraits/ali.png").replace("<img src='/unused.png'>", markup));
+        website.put("/players?level=amateur&scope=all", ranking("/unused.png", "/portraits/ali.png").replace("<img src='/unused.png'>", markup));
         responses.put("/portraits/ali.png", () -> portrait(Color.BLUE));
         responses.put("/assets/img/person.png", () -> portrait(Color.GREEN));
         responses.put("/portraits/bad.png", () -> new MockResponse().setResponseCode(status).setBody(body).setHeader("Location", redirect));

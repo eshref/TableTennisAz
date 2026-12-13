@@ -1,6 +1,7 @@
 package az.tabletennis;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -121,11 +122,16 @@ final class WebsiteSource {
     }
 
     ResultPage resultPage(ResultsFeed.Page page) throws IOException {
+        return resultPage(page, false);
+    }
+
+    private ResultPage resultPage(ResultsFeed.Page page, boolean playerHistory) throws IOException {
         Document document = Jsoup.parse(client.get(page.path));
         var sections = document.select("#center .matches-box > *");
-        List<MatchSummary> matches = sections.is(".match-day")
-                ? redesignedResults(sections, page) : new ArrayList<>(legacyResultRows(document, page).values());
-        if (matches.isEmpty() && (page.duel || page.eventId != 0)
+        boolean redesigned = sections.is(".match-day");
+        List<MatchSummary> matches = redesigned ? redesignedResults(sections, page, playerHistory)
+                : new ArrayList<>(legacyResultRows(document, page).values());
+        if (!redesigned && matches.isEmpty() && (playerHistory || page.duel || page.eventId != 0)
                 && document.selectFirst("#center .matches-box .no-info, #center .matches-box .team-match-box") == null) {
             throw new IOException("Missing source result rows");
         }
@@ -242,7 +248,7 @@ final class WebsiteSource {
 
     ProfileLoad profile(long id, PlayerProfile previous, boolean more) throws IOException {
         String name = previous == null ? "" : previous.name;
-        Integer points = previous == null ? null : previous.points;
+        BigDecimal points = previous == null ? null : previous.rating();
         String photoUrl = previous == null ? null : previous.photoUrl;
         Integer amateurPosition = previous == null ? null : previous.amateurPosition;
         TournamentAchievements achievements = previous == null ? null : previous.achievements;
@@ -257,13 +263,13 @@ final class WebsiteSource {
             photoUrl = header.photoUrl();
             points = null;
             amateurPosition = null;
-            RankingsSource rankings = new RankingsSource(website);
+            RankingsSource rankings = new RankingsSource(client);
             List<RankingSnapshot.Player> amateurs = rankings.fetchAmateurs();
             int position = 0;
-            Integer previousPoints = null;
+            BigDecimal previousPoints = null;
             for (int i = 0; i < amateurs.size(); i++) {
                 RankingSnapshot.Player player = amateurs.get(i);
-                if (previousPoints == null || previousPoints != player.points) position = i + 1;
+                if (!player.points.equals(previousPoints)) position = i + 1;
                 previousPoints = player.points;
                 if (player.id == id) {
                     points = player.points;
@@ -280,7 +286,7 @@ final class WebsiteSource {
         }
         List<String> loaded = previous == null ? new ArrayList<>() : new ArrayList<>(previous.historyPages);
         List<String> requested = new ArrayList<>();
-        if (previous == null) requested.add("/matches/results/player/" + id);
+        if (previous == null || (!more && loaded.isEmpty())) requested.add("/matches/results/player/" + id);
         else if (more) {
             if (previous.nextHistoryPage == null) return new ProfileLoad(previous, new ArrayList<>());
             requested.add(previous.nextHistoryPage);
@@ -290,7 +296,7 @@ final class WebsiteSource {
         List<MatchDetails> verified = new ArrayList<>();
         String next = previous == null ? null : previous.nextHistoryPage;
         for (String path : requested) {
-            ResultPage page = resultPage(playerHistoryPage(path));
+            ResultPage page = resultPage(playerHistoryPage(path), true);
             List<MatchSummary> owned = new ArrayList<>();
             for (MatchSummary summary : page.matches) {
                 if (!summary.teamChild) owned.add(summary);
@@ -412,7 +418,7 @@ final class WebsiteSource {
         return players;
     }
 
-    private List<MatchSummary> redesignedResults(List<Element> days, ResultsFeed.Page page) throws IOException {
+    private List<MatchSummary> redesignedResults(List<Element> days, ResultsFeed.Page page, boolean playerHistory) throws IOException {
         List<MatchSummary> results = new ArrayList<>();
         for (Element day : days) {
             Element date = day.selectFirst("> .match-day-heading > time");
@@ -422,22 +428,44 @@ final class WebsiteSource {
                 throw new IOException("Unusable published result day");
             }
             Element count = day.selectFirst("> .match-day-heading > .match-count");
-            if (count != null) {
-                var published = MATCH_COUNT.matcher(count.text());
-                if (!published.matches() || !published.group(1).equals(Integer.toString(list.childrenSize()))) {
-                    throw new IOException("Incomplete published result day");
-                }
-            }
+            if (count != null) requirePublishedMatchCount(count, list.childrenSize());
             for (Element row : list.children()) {
-                if (!row.is("a.match-row[href]")) throw new IOException("Unusable published result row");
-                var sides = row.select("> .match-board > .match-side");
-                String score = finalScore(row.select("> .match-board > b"));
-                Element event = row.selectFirst("> .match-context > span");
-                Element stage = row.selectFirst("> .match-context > strong");
-                results.add(resultSummary(page, row.attr("href"), date.text(), sides, score, event, stage, false));
+                if (playerHistory && row.is("details")) {
+                    appendTeamGames(results, page, row, date.text());
+                } else {
+                    if (!row.is("a.match-row[href]")) throw new IOException("Unusable published result row");
+                    results.add(publishedResult(page, row, row, date.text(), false));
+                }
             }
         }
         return results;
+    }
+
+    private void appendTeamGames(List<MatchSummary> results, ResultsFeed.Page page, Element fixture, String date) throws IOException {
+        var summary = fixture.selectFirst("> summary > .match-row");
+        var count = summary == null ? null : summary.selectFirst("> .team-toggle");
+        var games = fixture.select("> :not(summary)");
+        requirePublishedMatchCount(count, games.size());
+        for (Element game : games) {
+            if (!game.is("a.team-game[href]")) throw new IOException("Unusable published team game");
+            results.add(publishedResult(page, game, summary, date, true));
+        }
+    }
+
+    private void requirePublishedMatchCount(Element count, int rows) throws IOException {
+        var published = MATCH_COUNT.matcher(count == null ? "" : count.text());
+        if (!published.matches() || !published.group(1).equals(Integer.toString(rows))) {
+            throw new IOException("Incomplete published match list");
+        }
+    }
+
+    private MatchSummary publishedResult(ResultsFeed.Page page, Element link, Element context, String date,
+                                         boolean teamChild) throws IOException {
+        var sides = link.select("> .match-board > .match-side");
+        String score = finalScore(link.select("> .match-board > b"));
+        Element event = context.selectFirst("> .match-context > span");
+        Element stage = context.selectFirst("> .match-context > strong");
+        return resultSummary(page, link.attr("href"), date, sides, score, event, stage, teamChild);
     }
 
     Map<Element, MatchSummary> legacyResultRows(Document document, ResultsFeed.Page page) throws IOException {
