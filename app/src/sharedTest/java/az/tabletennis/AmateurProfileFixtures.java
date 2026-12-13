@@ -17,16 +17,18 @@ final class AmateurProfileFixtures {
     static final String FIRST_MATCH = "16 Nov. 2026 · İlqar Həsənov — Şəms Quliyeva · 3-1 · Bakı Kuboku · Tək · Turnir · Qrup oyunu";
     static final String TEAM_MATCH = "15 Nov. 2026 · İlqar Həsənov — Şəms Quliyeva · 3-1 · Komanda Liqası · Tək · Turnir · 1/4";
     static final String OLDER_MATCH = "14 Nov. 2026 · İlqar Həsənov / Əli Məmmədov — Şəms Quliyeva / Işıl Əliyeva · 3-2 · Duello · Qoşalar · Duel";
-    static final String PROFILE_HISTORY = page(
+    static final String PROFILE_HISTORY = history(PLAYER,
             day("2026-11-16", "16 Nov. 2026", row(502, "Bakı Kuboku", "Play-in", List.of(PLAYER), 3, 1, List.of(OPPONENT)))
                     + day("2026-11-15", "15 Nov. 2026", teamFixture("Komanda Liqası", "1/4",
                     teamGame(601, PLAYER, 3, 1, OPPONENT), teamGame(603, PLAYER, 3, 1, "Eyni ada rəqib"),
                     teamGame(604, "Başqa oyunçu", 3, 0, OPPONENT))).replace("1 matç", "1 komanda matçı"),
             "<ul class='pagination'><li><a href='" + OLDER_HISTORY + "'>&gt;</a></li></ul>");
-    static final String PROFILE_OLDER_HISTORY = page(day("2026-11-14", "14 Nov. 2026", PublishedResultsFixtures.DOUBLES_DUEL), "");
+    static final String PROFILE_OLDER_HISTORY = history(PLAYER,
+            day("2026-11-14", "14 Nov. 2026", PublishedResultsFixtures.DOUBLES_DUEL), "");
     static final String TEAM_DETAIL = PublishedResultsFixtures.SINGLES_DETAIL
             .replace("16 Nov. 2026", "15 Nov. 2026").replace("Duello", "Komanda Liqası");
-    static final String EMPTY_HISTORY = page("<div class='no-info'>Göstərilən kriteriyalara uyğun matçlar mövcud deyil.</div>", "");
+    static final String EMPTY_HISTORY = history(OPPONENT,
+            "<div class='no-info'>Göstərilən kriteriyalara uyğun matçlar mövcud deyil.</div>", "");
     static final String PROFESSIONALS = """
             <main id='center'><div class='ranking-board' id='ranking-results'>
               <a class='ranking-row' href='/players/11?scope=all' data-place='1'>
@@ -42,6 +44,11 @@ final class AmateurProfileFixtures {
                   <div id='chart-user-id'>%d</div>
                 </main>
                 """.formatted(name, id);
+    }
+
+    private static String history(String name, String days, String next) {
+        return page(days, next).replace("<main id='center'>",
+                "<main id='center'><h1 class='divs-header-big'>" + name + " - NƏTİCƏLƏRİ</h1>");
     }
 
     static final String AMATEURS = """

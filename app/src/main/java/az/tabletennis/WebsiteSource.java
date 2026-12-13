@@ -122,13 +122,20 @@ final class WebsiteSource {
     }
 
     ResultPage resultPage(ResultsFeed.Page page) throws IOException {
-        return resultPage(page, false);
+        return resultPage(page, null);
     }
 
-    private ResultPage resultPage(ResultsFeed.Page page, boolean playerHistory) throws IOException {
+    private ResultPage resultPage(ResultsFeed.Page page, String playerName) throws IOException {
         Document document = Jsoup.parse(client.get(page.path));
         var sections = document.select("#center .matches-box > *");
         boolean redesigned = sections.is(".match-day");
+        boolean playerHistory = playerName != null;
+        if (playerHistory) {
+            Element heading = document.selectFirst("#center > h1.divs-header-big");
+            if (heading == null ? redesigned : !heading.text().equals(playerName + " - NƏTİCƏLƏRİ")) {
+                throw new IOException("Result history does not describe this player");
+            }
+        }
         List<MatchSummary> matches = redesigned ? redesignedResults(sections, page, playerHistory)
                 : new ArrayList<>(legacyResultRows(document, page).values());
         if (!redesigned && matches.isEmpty() && (playerHistory || page.duel || page.eventId != 0)
@@ -264,17 +271,13 @@ final class WebsiteSource {
             points = null;
             amateurPosition = null;
             RankingsSource rankings = new RankingsSource(client);
-            List<RankingSnapshot.Player> amateurs = rankings.fetchAmateurs();
-            int position = 0;
-            BigDecimal previousPoints = null;
-            for (int i = 0; i < amateurs.size(); i++) {
-                RankingSnapshot.Player player = amateurs.get(i);
-                if (!player.points.equals(previousPoints)) position = i + 1;
-                previousPoints = player.points;
+            for (RankingSnapshot.AmateurStanding standing : RankingSnapshot.amateurStandings(rankings.fetchAmateurs())) {
+                RankingSnapshot.Player player = standing.player();
                 if (player.id == id) {
                     points = player.points;
-                    amateurPosition = position;
+                    amateurPosition = standing.position();
                     if (photoUrl == null) photoUrl = player.photoUrl;
+                    break;
                 }
             }
             if (points == null) {
@@ -296,7 +299,7 @@ final class WebsiteSource {
         List<MatchDetails> verified = new ArrayList<>();
         String next = previous == null ? null : previous.nextHistoryPage;
         for (String path : requested) {
-            ResultPage page = resultPage(playerHistoryPage(path), true);
+            ResultPage page = resultPage(playerHistoryPage(path), name);
             List<MatchSummary> owned = new ArrayList<>();
             for (MatchSummary summary : page.matches) {
                 if (!summary.teamChild) owned.add(summary);

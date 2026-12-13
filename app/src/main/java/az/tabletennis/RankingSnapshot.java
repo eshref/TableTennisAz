@@ -14,6 +14,21 @@ final class RankingSnapshot {
         this.updatedAt = updatedAt;
     }
 
+    record AmateurStanding(int position, Player player) {}
+
+    static List<AmateurStanding> amateurStandings(List<Player> players) {
+        List<AmateurStanding> standings = new ArrayList<>(players.size());
+        int position = 0;
+        BigDecimal previousPoints = null;
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
+            if (!player.points.equals(previousPoints)) position = i + 1;
+            previousPoints = player.points;
+            standings.add(new AmateurStanding(position, player));
+        }
+        return standings;
+    }
+
     static final class Player {
         final long id;
         final String name;

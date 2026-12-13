@@ -30,7 +30,11 @@ public class RedesignedProfileWorkflowTest extends ProductUiScenario {
         website.put("/matches/603", TEAM_DETAIL.replace("/players/12", "/players/99"));
         String incompleteHistory = PublishedResultsFixtures.page("", "");
         website.put(HISTORY, incompleteHistory);
+
+        // act
         openScreen();
+
+        // assert
         awaitText(RANKING_ROW);
 
         // act
@@ -108,7 +112,7 @@ public class RedesignedProfileWorkflowTest extends ProductUiScenario {
         // arrange
         FixtureApplication.time = Clock.offset(FixtureApplication.time, Duration.ofMinutes(2));
         website.put("/players?level=amateur&scope=all", AMATEURS.replace("800.75", "810.75"));
-        website.put(OLDER_HISTORY, incompleteHistory);
+        website.put(OLDER_HISTORY, PROFILE_OLDER_HISTORY.replace(PLAYER, "Başqa oyunçu"));
 
         // act
         activity().findViewById(R.id.refresh).performClick();
@@ -123,7 +127,11 @@ public class RedesignedProfileWorkflowTest extends ProductUiScenario {
 
         // act
         restart();
+
+        // assert
         awaitText(RANKING_ROW);
+
+        // act
         clickText(RANKING_ROW);
         followNavigation();
 

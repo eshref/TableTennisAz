@@ -15,7 +15,6 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -378,16 +377,12 @@ public class RankingsActivity extends Activity {
         } else if (!doublesMode && snapshot != null) {
             PlayerNameSearch query = new PlayerNameSearch(search.getText().toString());
             hasQuery = !query.isEmpty();
-            int rank = 0;
-            BigDecimal previousPoints = null;
-            for (int i = 0; i < snapshot.players.size(); i++) {
-                RankingSnapshot.Player player = snapshot.players.get(i);
-                if (!player.points.equals(previousPoints)) rank = i + 1;
-                previousPoints = player.points;
+            for (RankingSnapshot.AmateurStanding standing : RankingSnapshot.amateurStandings(snapshot.players)) {
+                RankingSnapshot.Player player = standing.player();
                 if (query.matches(player.name)) {
                     visiblePlayers.add(player);
-                    visibleRanks.add(rank);
-                    visible.add(getString(R.string.player_row, rank, player.name, player.points.toPlainString()));
+                    visibleRanks.add(standing.position());
+                    visible.add(getString(R.string.player_row, standing.position(), player.name, player.points.toPlainString()));
                 }
             }
         }

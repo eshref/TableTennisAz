@@ -19,32 +19,12 @@ final class RankingsSource {
 
     RankingsSource(WebsiteClient client) { this.client = client; }
 
-    List<RankingSnapshot.Player> fetch() throws IOException {
-        return fetchCategories("amateur", "pro");
-    }
-
     List<RankingSnapshot.Player> fetchAmateurs() throws IOException {
-        return fetchCategories("amateur");
+        return fetchCategory("amateur");
     }
 
     List<RankingSnapshot.Player> fetchProfessionals() throws IOException {
-        return fetchCategories("pro");
-    }
-
-    private List<RankingSnapshot.Player> fetchCategories(String... categories) throws IOException {
-        Map<Long, RankingSnapshot.Player> combined = new LinkedHashMap<>();
-        for (String category : categories) {
-            for (RankingSnapshot.Player player : fetchCategory(category)) {
-                RankingSnapshot.Player previous = combined.putIfAbsent(player.id, player);
-                if (previous != null && (!previous.points.equals(player.points) || !previous.name.equals(player.name))) {
-                    throw new IOException("Conflicting source player identity");
-                }
-            }
-        }
-        List<RankingSnapshot.Player> players = new ArrayList<>(combined.values());
-        players.sort(Comparator.comparing((RankingSnapshot.Player p) -> p.points).reversed()
-                .thenComparingLong(p -> p.id));
-        return players;
+        return fetchCategory("pro");
     }
 
     private List<RankingSnapshot.Player> fetchCategory(String category) throws IOException {
@@ -58,8 +38,12 @@ final class RankingsSource {
         }
         var rows = board == null ? document.select(".ranking-page-list > a") : board.children();
         if (rows.isEmpty()) throw new IOException("Missing source rankings");
-        List<RankingSnapshot.Player> players = new ArrayList<>();
+        Map<Long, RankingSnapshot.Player> playersById = new LinkedHashMap<>();
+        int sourcePosition = 0;
         for (Element row : rows) {
+            if (board != null && (!row.is("a.ranking-row") || !row.attr("data-place").equals(Integer.toString(++sourcePosition)))) {
+                throw new IOException("Incomplete source rankings");
+            }
             Matcher identity = PLAYER_PATH.matcher(row.attr("href"));
             Element name = row.selectFirst(board == null ? ".rank-name" : ".ranking-name");
             Element points = row.selectFirst(board == null ? ".rank-points" : ".ranking-value");
@@ -69,13 +53,20 @@ final class RankingsSource {
             }
             try {
                 Element photo = row.selectFirst("img[src]");
-                players.add(new RankingSnapshot.Player(Long.parseLong(identity.group(1)),
+                var player = new RankingSnapshot.Player(Long.parseLong(identity.group(1)),
                         name.text(), new BigDecimal(numericPoints.group(1)),
-                        photo == null ? null : client.photoUrl(photo.attr("src"))));
+                        photo == null ? null : client.photoUrl(photo.attr("src")));
+                RankingSnapshot.Player previous = playersById.putIfAbsent(player.id, player);
+                if (previous != null && (!previous.points.equals(player.points) || !previous.name.equals(player.name))) {
+                    throw new IOException("Conflicting source player identity");
+                }
             } catch (NumberFormatException invalidNumber) {
                 throw new IOException("Invalid source ranking number", invalidNumber);
             }
         }
+        List<RankingSnapshot.Player> players = new ArrayList<>(playersById.values());
+        players.sort(Comparator.comparing((RankingSnapshot.Player player) -> player.points).reversed()
+                .thenComparingLong(player -> player.id));
         return players;
     }
 }

@@ -28,8 +28,11 @@ public class RankingsFailureTest extends RankingsUiScenario {
                 {"access denied", 403, "Forbidden"},
                 {"changed markup", 200, "<html><body>Sign in to continue</body></html>"},
                 {"partially malformed list", 200, AmateurProfileFixtures.AMATEURS.replace("<strong>550</strong>", "<strong>?</strong>")},
+                {"missing ranking row", 200, AmateurProfileFixtures.AMATEURS.replaceFirst("(?s)<a[^>]+data-place='2'>.*?</a>", "")},
                 {"active players only", 200, AmateurProfileFixtures.AMATEURS.replace("id='ranking-results'",
                         "id='ranking-results' data-active-since='2026-09-13T12:00:00'")},
+                {"wrong category", 200, "<select id='category-filter'><option selected value='pro'>Peşəkarlar</option></select>"
+                        + AmateurProfileFixtures.PROFESSIONALS},
                 {"conflicting source identity", 200, "<div class='ranking-page-list'>"
                         + "<a href='/players/12'><div class='rank-name'>İlqar Həsənov</div><div class='rank-points'>800 Xal</div></a>"
                         + "<a href='/players/12'><div class='rank-name'>İlqar Həsənov</div><div class='rank-points'>801 Xal</div></a></div>"}
